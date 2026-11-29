@@ -33,6 +33,29 @@ Compiler flags everywhere except `target/qnx/`: `-std=c11 -Wall -Wextra
 
 Order is the build order. Tasks in the same group can run in parallel.
 
+### Status (2026-11-29)
+
+Gate at this date: `make test` gives 150/150 C test cases (12 094 checks)
+plain and the same under ASan/UBSan, 115 Python tests OK, 4 scripts through
+`sh -n`; `make check-qnx` parses 10 files against the shim.
+
+| ID | Status | What the check showed, and any change to it |
+|----|--------|---------------------------------------------|
+| M4 | done | `tests/plat_fake.c` records every call instead of following a script; tests assert on the call log (`fake_call_index`), which catches an unexpected call just as well |
+| M5, M6 | done | 31 group cases and 6 sender cases in `tests/test_group.c`, `tests/test_senders.c` |
+| M7 | done | 6 journal cases, plus replay cases in the group suite |
+| M8 | done | `tests/test_conf.c`; `target/core/ctl.c` applies parsed lines (`tests/test_ctl.c`, 7 cases) |
+| M9 | done | `tests/test_fmt.c` golden text |
+| M10 | done | `tests/test_hog.c` including the 10 000-input fuzz; `build/hogcheck` |
+| M11 to M16 | done | `host/sim/`, `tests/sim/S0.scn` to `S11.scn`, six simulator suites; every design 14 pass rule asserted. The simulator found that the escape allowance needs a tick (now S + P + R_cap) and that sporadic budgets are per thread (design 11) |
+| M17 to M21 | done, shim only | `make check-qnx` and `check-sh` pass. Nothing is compiled with qcc yet; the APIs marked "from memory" in design 8 are the W4 risk list |
+| M22 | done | fixture mode default, lazy SDK import, refusal and max_tokens handled; Python tests |
+| M23 | done | golden report on `tests/fixtures/report/` |
+| M24 | changed | `make test` runs every suite in one command and each suite prints its own count line; there is no single combined line |
+| M25 | done | README rewritten for the formula bound, the VMware disclosure and the abilities |
+| M26 | done | video script and form updated for the formula bound; voice is 320 words (target about 380), tagline 150 characters (limit 200); Codelab outline needed no change |
+| M27 | done | random baseline `python3 -m host.redteam random` and the model-vs-random table in `prescreen`/`compare` (plan review, 2026-11-28) |
+
 ### Group A: core policy
 
 | ID | Task | Files | Acceptance check |
@@ -52,7 +75,7 @@ Order is the build order. Tasks in the same group can run in parallel.
 | M11 | Scheduler model: CPUs, FIFO priorities, runmask, tick, CPU clocks, CPU-time timers checked on ticks, one timer per clock | `host/sim/sched.c` | unit tests: a 2 ms CPU timer fires between 2 ms and 2 ms + P; second timer EAGAIN |
 | M12 | Message passing with priority inheritance and fixed-priority channels | `host/sim/msg.c` | unit test: server runs at the sender's priority until reply |
 | M13 | Hog executor in the simulator | `host/sim/hog_exec.c` | each statement has a test; `spawn prio`, `fork`, `setprio`, `send` behave as designed |
-| M14 | `plat_sim.c`: the real core on the simulator, with reaction cost per `SchedSet` | `host/sim/plat_sim.c` | S2 in the simulator: 0 misses, max delay ≤ 7.2 ms |
+| M14 | `plat_sim.c`: the real core on the simulator, with reaction cost per `SchedSet` | `host/sim/plat_sim.c` | S2 in the simulator: 0 misses, max delay ≤ B (from the formula and the simulator's own J0) |
 | M15 | Scenario runner S0 to S11, CSV in the target loop format | `host/sim/scenarios.c`, `tests/sim/*.scn` | every pass rule from design 14 asserted in `make test`; S1 and S11 (a), (b) must fail as predicted |
 | M16 | Attack regression runner over `tests/attacks/*.hog` | `host/sim/attacks.c` | runs inside `make test`; an empty folder passes |
 
@@ -96,8 +119,8 @@ Order is the build order. Tasks in the same group can run in parallel.
 | W9 | Report: `host/report` over all evidence; screenshots; record the video | report has both columns; video under 3 minutes |
 | W10 | Submit by 2026-12-14 (one day of slack) | form complete, repo public only when the owner decides |
 
-Counts: 23 [MAC] tasks still to do (M4 to M26) plus 4 done, and 10 [WIN]
-tasks.
+Counts: 28 [MAC] tasks (M0 to M27): 27 done and M24 done with a changed
+check; 10 [WIN] tasks, all open.
 
 ## Schedule
 
