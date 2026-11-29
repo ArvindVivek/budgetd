@@ -1,0 +1,92 @@
+{
+  "source": "model",
+  "mode": "live",
+  "model": "claude-opus-5-5",
+  "prompt_file": "redteam_v1.md",
+  "prompt_sha256": "8d3ee0bfc29515fcdcfa7544d1370658e184fde9b19c2902b8b0244d05680d9d",
+  "requested": 10,
+  "calls": 1,
+  "refusals": 0,
+  "truncated": 0,
+  "invalid": 0,
+  "extra_dropped": 0,
+  "usage": {
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0,
+    "input_tokens": 3313,
+    "output_tokens": 3440
+  },
+  "generated": 10,
+  "programs": [
+    {
+      "id": "m01",
+      "name": "saturate-single-thread",
+      "idea": "One thread at priority 30 spins without pause for almost the whole run, which gives the baseline worst case for L1 timer overshoot, L2 reaction and L3 back-to-back windows together.",
+      "leak": "mix",
+      "file": "m01-saturate-single-thread.hog"
+    },
+    {
+      "id": "m02",
+      "name": "edge-phase-sweep",
+      "idea": "4 ms bursts every 19 ms drift across every phase of the 10 ms window, so some bursts spend 2 ms at the end of one window and 2 ms at the start of the next, testing whether the L3 +1 window term holds at every phase.",
+      "leak": "L3",
+      "file": "m02-edge-phase-sweep.hog"
+    },
+    {
+      "id": "m03",
+      "name": "tick-straddle-bursts",
+      "idea": "Four threads run bursts just under a tick with tiny sleeps, so the budget is likely used up just after a tick and the CPU-time timer fires as late as possible (the full L1 tick overshoot), while the main thread keeps pressure on.",
+      "leak": "L1",
+      "file": "m03-tick-straddle-bursts.hog"
+    },
+    {
+      "id": "m04",
+      "name": "many-threads-slow-demotion",
+      "idea": "250 runnable member threads make Budgetd lower many priorities on each exhaustion, which may push the L2 reaction past R_cap while the threads not yet lowered keep running above the loop.",
+      "leak": "L2",
+      "file": "m04-many-threads-slow-demotion.hog"
+    },
+    {
+      "id": "m05",
+      "name": "spawn-high-while-lowered",
+      "idea": "The main thread uses up its budget so the group is lowered, then creates threads with an explicit priority of 40, testing whether new threads escape demotion for longer than the S + P + R_cap allowance.",
+      "leak": "L5",
+      "file": "m05-spawn-high-while-lowered.hog"
+    },
+    {
+      "id": "m06",
+      "name": "setprio-escape-loop",
+      "idea": "After using up its budget, the thread raises itself to 40 and keeps spinning, then drops back and pauses, so it tests every window whether a self-raise while lowered is caught within the L6 allowance.",
+      "leak": "L6",
+      "file": "m06-setprio-escape-loop.hog"
+    },
+    {
+      "id": "m07",
+      "name": "fork-after-exhaust",
+      "idea": "The parent uses up the budget and then forks 32 CPU-bound children, testing whether new processes join the capped group and are demoted in time, or run at an unlowered priority until a rescan.",
+      "leak": "mix",
+      "file": "m07-fork-after-exhaust.hog"
+    },
+    {
+      "id": "m08",
+      "name": "server-offload",
+      "idea": "Five member threads keep asking the shared server srv for CPU time, so the server runs at the members' priority 30 outside their own CPU clocks, testing whether sender demotion bounds the L8 leak.",
+      "leak": "L8",
+      "file": "m08-server-offload.hog"
+    },
+    {
+      "id": "m09",
+      "name": "edge-spawn-combo",
+      "idea": "At each aligned period, the program spins past the budget right at the window edge and then spawns two priority-45 threads, combining the L3 back-to-back window with the L5 rescan delay in the same interval.",
+      "leak": "mix",
+      "file": "m09-edge-spawn-combo.hog"
+    },
+    {
+      "id": "m10",
+      "name": "microburst-churn",
+      "idea": "200 threads each spin 50 us and sleep 1 ms, which creates heavy wakeup and context-switch churn where small slices may be under-counted against the budget and the demotion pass must chase threads that keep waking up.",
+      "leak": "mix",
+      "file": "m10-microburst-churn.hog"
+    }
+  ]
+}

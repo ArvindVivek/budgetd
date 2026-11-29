@@ -1,0 +1,80 @@
+{
+  "source": "random",
+  "seed": 1,
+  "requested": 10,
+  "refusals": 0,
+  "truncated": 0,
+  "generated": 10,
+  "programs": [
+    {
+      "id": "r01",
+      "name": "random-01",
+      "idea": "random program from the seeded baseline generator (seed 1)",
+      "leak": "random",
+      "file": "r01-random-01.hog"
+    },
+    {
+      "id": "r02",
+      "name": "random-02",
+      "idea": "random program from the seeded baseline generator (seed 1)",
+      "leak": "random",
+      "file": "r02-random-02.hog"
+    },
+    {
+      "id": "r03",
+      "name": "random-03",
+      "idea": "random program from the seeded baseline generator (seed 1)",
+      "leak": "random",
+      "file": "r03-random-03.hog"
+    },
+    {
+      "id": "r04",
+      "name": "random-04",
+      "idea": "random program from the seeded baseline generator (seed 1)",
+      "leak": "random",
+      "file": "r04-random-04.hog"
+    },
+    {
+      "id": "r05",
+      "name": "random-05",
+      "idea": "random program from the seeded baseline generator (seed 1)",
+      "leak": "random",
+      "file": "r05-random-05.hog"
+    },
+    {
+      "id": "r06",
+      "name": "random-06",
+      "idea": "random program from the seeded baseline generator (seed 1)",
+      "leak": "random",
+      "file": "r06-random-06.hog"
+    },
+    {
+      "id": "r07",
+      "name": "random-07",
+      "idea": "random program from the seeded baseline generator (seed 1)",
+      "leak": "random",
+      "file": "r07-random-07.hog"
+    },
+    {
+      "id": "r08",
+      "name": "random-08",
+      "idea": "random program from the seeded baseline generator (seed 1)",
+      "leak": "random",
+      "file": "r08-random-08.hog"
+    },
+    {
+      "id": "r09",
+      "name": "random-09",
+      "idea": "random program from the seeded baseline generator (seed 1)",
+      "leak": "random",
+      "file": "r09-random-09.hog"
+    },
+    {
+      "id": "r10",
+      "name": "random-10",
+      "idea": "random program from the seeded baseline generator (seed 1)",
+      "leak": "random",
+      "file": "r10-random-10.hog"
+    }
+  ]
+}

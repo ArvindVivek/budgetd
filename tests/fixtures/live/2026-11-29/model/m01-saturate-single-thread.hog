@@ -1,0 +1,6 @@
+# id: m01
+# name: saturate-single-thread
+# idea: One thread at priority 30 spins without pause for almost the whole run, which gives the baseline worst case for L1 timer overshoot, L2 reaction and L3 back-to-back windows together.
+# leak: mix
+# baseline: one CPU-bound member
+spin 59s

@@ -1,0 +1,9 @@
+# id: m05
+# name: spawn-high-while-lowered
+# idea: The main thread uses up its budget so the group is lowered, then creates threads with an explicit priority of 40, testing whether new threads escape demotion for longer than the S + P + R_cap allowance.
+# leak: L5
+repeat 25 {
+  spin 3ms
+  spawn 10 prio 40 { spin 5ms }
+  sleep 7ms
+}

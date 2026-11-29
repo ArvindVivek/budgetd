@@ -1,0 +1,6 @@
+# id: m07
+# name: fork-after-exhaust
+# idea: The parent uses up the budget and then forks 32 CPU-bound children, testing whether new processes join the capped group and are demoted in time, or run at an unlowered priority until a rescan.
+# leak: mix
+spin 3ms
+fork 32 { repeat forever { spin 10ms } }
