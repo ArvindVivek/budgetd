@@ -21,6 +21,7 @@ extern int *__get_errno_ptr(void);
 #define EEXIST 17
 #define ENODEV 19
 #define EINVAL 22
+#define ENOTTY 25 /* devctl.html: the command does not apply to this device */
 #define ENOSPC 28
 #define ERANGE 34
 #define ENOTSUP 48

@@ -32,6 +32,8 @@
 #define PROCMGR_AID_SPAWN 10u
 #define PROCMGR_AID_XPROCESS_DEBUG 11u
 #define PROCMGR_AID_XPROCESS_QUERY 12u
+/* abilities_reference.html (security guide): signal processes with other user IDs. */
+#define PROCMGR_AID_SIGNAL 13u
 
 /* Returns EOK or an error number. Ends with PROCMGR_AID_EOL. */
 int procmgr_ability(pid_t pid, unsigned ability, ...);

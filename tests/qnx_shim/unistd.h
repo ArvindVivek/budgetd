@@ -17,5 +17,7 @@ int pipe(int fds[2]);
 int execvp(const char *file, char *const argv[]);
 int unlink(const char *path);
 int ftruncate(int fd, off_t len);
+/* alarm.html: alarms are not inherited by fork() children. */
+unsigned alarm(unsigned seconds);
 
 #endif

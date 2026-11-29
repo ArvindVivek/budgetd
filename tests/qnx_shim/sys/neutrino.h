@@ -39,6 +39,16 @@ struct _msg_info {
 
 #define _PULSE_CODE_MINAVAIL 0
 #define _PULSE_CODE_MAXAVAIL 127
+/* Kernel pulses a name_attach() server sees (name_attach.html example). */
+#define _PULSE_CODE_UNBLOCK (-32)
+#define _PULSE_CODE_DISCONNECT (-33)
+
+/* ClockPeriod.html: the tick, read with new = NULL. */
+struct _clockperiod {
+    uint32_t nsec;
+    int32_t fract;
+};
+int ClockPeriod(clockid_t id, const struct _clockperiod *new, struct _clockperiod *old, int reserved);
 
 /* ChannelCreate.html flags. */
 #define _NTO_CHF_FIXED_PRIORITY 0x0001

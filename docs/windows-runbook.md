@@ -39,21 +39,26 @@ blocks the common names; check `git status` before every commit anyway.
 
 From the repo root in the SDP shell:
 
-    make qnx                  # probes now; budgetd and tools when M18 to M20 are done
+    make qnx                  # probes, budgetd, budget, loop, hog and srv
     make check-qnx            # same shim check as the Mac, as a sanity check
 
 Outputs go to `build/qnx/`.
 
 ## 4. Day-1 probes
 
-    scp build/qnx/p1_cputimer build/qnx/p2_schedset build/qnx/p3_ipcflood root@<vm-ip>:/tmp/
-    ssh root@<vm-ip> /tmp/p1_cputimer > evidence/day1/p1_cputimer.txt
-    ssh root@<vm-ip> /tmp/p2_schedset > evidence/day1/p2_schedset.txt
-    ssh root@<vm-ip> /tmp/p3_ipcflood > evidence/day1/p3_ipcflood.txt
-    grep '^p1,' evidence/day1/p1_cputimer.txt > evidence/day1/p1_overshoot.csv
-    grep -h '^PROBE' evidence/day1/*.txt | grep -v ' PASS \| INFO '
+Copy the build and the scripts (step 6 repeats this after every rebuild),
+then run all three probes:
 
-The last command lists every failing check. Look each one up in
+    ssh root@<vm-ip> rm -rf /tmp/budgetd
+    ssh root@<vm-ip> mkdir -p /tmp/budgetd
+    scp -r build/qnx root@<vm-ip>:/tmp/budgetd/bin
+    scp -r scripts/qnx root@<vm-ip>:/tmp/budgetd/scripts
+    ssh root@<vm-ip> sh /tmp/budgetd/scripts/run_probes.sh
+    scp -r root@<vm-ip>:/tmp/evidence/day1 evidence/
+
+`run_probes.sh` writes each probe's output, `p1_overshoot.csv`, `env.txt`
+and `failing.txt` to `/tmp/evidence/day1/`, and prints every check that did
+not pass. Look each one up in
 `docs/day1-probes.md` and apply its fallback before step 5. Commit
 `evidence/day1/`.
 
@@ -74,19 +79,28 @@ section 5.3 of the design to hide the change.
 
 ## 6. Scenarios
 
-Each scenario is one script on the VM. It writes CSV and event logs into
-`/tmp/evidence/<scenario>/`:
+Each scenario is one script on the VM. It writes the loop CSV, the event
+log, the hog program it ran and a one-line `verdict.txt` into
+`/tmp/evidence/<scenario>/` (S9 into `S9/1`, `S9/4`, `S9/16`; S11 into
+`S11a`, `S11b`, `S11c`). After every rebuild, remove the old copy first so
+no stale binary (budgetd, budget, loop, hog, srv or a probe) survives:
 
+    ssh root@<vm-ip> rm -rf /tmp/budgetd
     ssh root@<vm-ip> mkdir -p /tmp/budgetd
     scp -r build/qnx root@<vm-ip>:/tmp/budgetd/bin
     scp -r scripts/qnx root@<vm-ip>:/tmp/budgetd/scripts
-    scp -r tests/attacks root@<vm-ip>:/tmp/budgetd/attacks
     ssh root@<vm-ip> sh /tmp/budgetd/scripts/run_scenario.sh S0
     ssh root@<vm-ip> sh /tmp/budgetd/scripts/run_scenario.sh S1
     ssh root@<vm-ip> sh /tmp/budgetd/scripts/run_scenario.sh S2
     ...
     ssh root@<vm-ip> sh /tmp/budgetd/scripts/run_scenario.sh S11
+    ssh root@<vm-ip> sh /tmp/budgetd/scripts/collect.sh
     scp -r root@<vm-ip>:/tmp/evidence evidence/<yyyy-mm-dd>/
+
+`collect.sh` adds `env.txt` (OS, CPUs, procnto options) and `summary.txt`
+(releases, misses and longest start delay for every `loop.csv`) and prints
+every verdict. It never deletes anything. S10 is not a `run_scenario.sh`
+argument; it is step 7.
 
 Order and length:
 
@@ -112,9 +126,18 @@ On the Windows host, with `ANTHROPIC_API_KEY` set in that shell only:
     scp root@<vm-ip>:/tmp/evidence/redteam.csv evidence/<yyyy-mm-dd>/
     python -m host.redteam ingest evidence/<yyyy-mm-dd>/redteam.csv
 
+`redteam_judge.sh QUEUE_DIR` runs each `*.hog` in the folder for 60 s
+under a fresh budgetd (about an hour for 50 attacks) and writes
+`/tmp/evidence/redteam.csv` (`id,file,releases,misses,max_delay_ns,rule_ns,breach`)
+plus per-attack logs in `/tmp/evidence/redteam/<id>/`. An attack that uses
+`send` runs with the S11 arm (c) server setup.
+
 `ingest` writes each confirmed breach to `tests/attacks/NNN.hog`. Fix the
 cause on the Mac side if possible, rerun `make test`, rebuild, and run the
-final judge pass over all of `tests/attacks/`. Never commit the API key, and
+final judge pass over all of `tests/attacks/`:
+
+    scp -r tests/attacks root@<vm-ip>:/tmp/budgetd/attacks
+    ssh root@<vm-ip> sh /tmp/budgetd/scripts/redteam_judge.sh /tmp/budgetd/attacks Never commit the API key, and
 never commit raw model responses that contain it.
 
 ## 8. Report and video

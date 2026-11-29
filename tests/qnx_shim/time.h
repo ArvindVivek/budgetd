@@ -22,6 +22,9 @@ struct sigevent;
 
 #define CLOCK_REALTIME 0
 #define CLOCK_MONOTONIC 2
+/* timer_create.html and clock_gettime.html: the caller's own CPU-time clocks. */
+#define CLOCK_PROCESS_CPUTIME_ID 3
+#define CLOCK_THREAD_CPUTIME_ID 4
 #define TIMER_ABSTIME 0x80000000
 
 int clock_gettime(clockid_t clk, struct timespec *tp);

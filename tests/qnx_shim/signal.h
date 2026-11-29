@@ -43,6 +43,7 @@ struct sigevent {
 
 #define SIGINT 2
 #define SIGKILL 9
+#define SIGALRM 14 /* alarm.html: the default action ends the process */
 #define SIGTERM 15
 #define SIGCHLD 18
 

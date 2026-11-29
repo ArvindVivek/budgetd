@@ -2,7 +2,9 @@
  * qnx_shim: sys/procfs.h. DCMD_PROC_INFO and DCMD_PROC_TIDSTATUS with the
  * fields budgetd reads. Field names follow the procfs docs (7.1 "Controlling
  * processes via the /proc filesystem" and the 8.0 DCMD_PROC_* pages).
- * The `blocked` union is FROM MEMORY of debug_thread_t; probe D3 checks it.
+ * The `blocked` union follows debug_thread_t; review of 2026-11-28 verified
+ * that blocked.connect.pid is the server's pid for a SEND- or REPLY-blocked
+ * thread. Probe D3 still measures it on the VM.
  */
 #ifndef QNX_SHIM_SYS_PROCFS_H
 #define QNX_SHIM_SYS_PROCFS_H
