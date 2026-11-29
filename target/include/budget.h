@@ -2,7 +2,7 @@
  * budget.h - the public contract between budgetd, the `budget` CLI, and any
  * program that wants to talk to /dev/budget/ctl in binary.
  *
- * Frozen 2026-11-28. Change it only together with docs/design.md section 6.
+ * Frozen 2026-11-28. Change it only together with docs/design.md section 7.
  *
  * Everything here is plain C11 so the host tests and the simulator use the
  * same structs as the QNX daemon. The devctl command numbers are mapped to
@@ -51,7 +51,7 @@ typedef enum {
 /* Member kinds. A server member's CPU counts toward the group, and when the
  * group is exhausted budgetd also demotes the client threads that are blocked
  * sending to it, because QNX priority inheritance would otherwise lift the
- * server straight back up (docs/design.md section 4.4). */
+ * server straight back up (docs/design.md section 6). */
 typedef enum {
     BUDGET_MEMBER_PROCESS = 0,
     BUDGET_MEMBER_SERVER  = 1
@@ -77,7 +77,7 @@ typedef struct {
 } budget_join_t;
 
 /* Live numbers for one group; the same fields are printed as text by
- * `cat /dev/budget/<group>` (docs/design.md section 6.2). */
+ * `cat /dev/budget/<group>` (docs/design.md section 7.4). */
 typedef struct {
     budget_group_cfg_t cfg;
     uint32_t state;            /* budget_state_t */
