@@ -1,0 +1,89 @@
+/*
+ * plat.h - the small platform interface under the portable core.
+ *
+ * The core (accounting, state machine, demotion policy) calls only these
+ * functions. Three implementations exist or are planned:
+ *   target/qnx/plat_qnx.c   real QNX 8.0 calls (ClockId, timer_create, SchedSet, procfs)
+ *   host/sim/plat_sim.c     the discrete-event scheduler simulator on macOS
+ *   tests/plat_fake.c       a scripted fake for unit tests
+ *
+ * Frozen 2026-11-28. Every function returns 0 on success or a positive errno
+ * value on failure (the same convention as QNX devctl()), never -1.
+ */
+#ifndef BUDGET_PLAT_H
+#define BUDGET_PLAT_H
+
+#include <stdint.h>
+
+typedef struct {
+    int32_t  tid;
+    int32_t  prio;        /* current effective priority (includes inheritance) */
+    int32_t  real_prio;   /* the thread's own priority (what SchedSet changed) */
+    int32_t  policy;      /* SCHED_FIFO / SCHED_RR / SCHED_OTHER / SCHED_SPORADIC */
+    int32_t  state;       /* PLAT_TS_* below */
+    int32_t  blocked_pid; /* when state is SEND or REPLY: the server's pid, else 0 */
+    uint64_t start_ns;    /* thread start time (identity against tid reuse) */
+    uint64_t cpu_ns;      /* thread CPU time so far (procfs sutime) */
+} plat_thread_t;
+
+enum { PLAT_TS_OTHER = 0, PLAT_TS_RUNNING = 1, PLAT_TS_READY = 2,
+       PLAT_TS_SEND = 3, PLAT_TS_REPLY = 4, PLAT_TS_RECEIVE = 5 };
+
+typedef struct {
+    int32_t  pid;
+    int32_t  parent;
+    uint64_t start_ns;    /* process start time: (pid, start_ns) is the identity */
+    uint32_t nthreads;
+} plat_proc_t;
+
+/* Opaque per-member timer handle owned by the platform. */
+typedef struct plat_timer plat_timer_t;
+
+typedef struct plat_ops {
+    void *ctx;
+
+    /* Monotonic time in ns (CLOCK_MONOTONIC on QNX, sim clock in the simulator). */
+    int64_t (*now_ns)(void *ctx);
+
+    /* Process identity and CPU time (process CPU-time clock: all threads summed). */
+    int (*proc_info)(void *ctx, int32_t pid, plat_proc_t *out);
+    int (*proc_cpu_ns)(void *ctx, int32_t pid, int64_t *out);
+
+    /* Enumerate threads; calls cb once per thread, stops early if cb returns nonzero. */
+    int (*threads)(void *ctx, int32_t pid,
+                   int (*cb)(void *arg, const plat_thread_t *t), void *arg);
+
+    /* Enumerate every process (used for parent-ID rescans and sender discovery). */
+    int (*procs)(void *ctx, int (*cb)(void *arg, const plat_proc_t *p), void *arg);
+
+    /* Set one thread's own priority, keeping its policy (QNX: SchedSet SCHED_SETPRIO). */
+    int (*set_prio)(void *ctx, int32_t pid, int32_t tid, int32_t prio);
+
+    /* Put one thread under SCHED_SPORADIC (mode=sporadic). */
+    int (*set_sporadic)(void *ctx, int32_t pid, int32_t tid, int32_t hi_prio,
+                        int32_t lo_prio, int64_t budget_ns, int64_t period_ns);
+
+    /* One-shot timer on a process CPU-time clock that fires after delta_ns more
+     * CPU time and delivers BUDGET_PULSE_EXHAUSTED with value=cookie.
+     * Returns EAGAIN if that clock already has a timer (then the core uses poll mode). */
+    int (*cpu_timer_create)(void *ctx, int32_t pid, int32_t cookie, plat_timer_t **out);
+    int (*cpu_timer_arm)(void *ctx, plat_timer_t *t, int64_t delta_ns);
+    int (*cpu_timer_destroy)(void *ctx, plat_timer_t *t);
+
+    /* Durable journal of demoted threads so a restarted budgetd can restore them. */
+    int (*journal_put)(void *ctx, int32_t pid, int32_t tid, int32_t saved_prio);
+    int (*journal_del)(void *ctx, int32_t pid, int32_t tid);
+
+    /* One line to /dev/budget/events (already formatted, no newline). */
+    void (*event)(void *ctx, const char *line);
+} plat_ops_t;
+
+/* Pulse codes on budgetd's channel (offsets from _PULSE_CODE_MINAVAIL on QNX). */
+enum {
+    BUDGET_PULSE_EXHAUSTED = 0,  /* value: member cookie */
+    BUDGET_PULSE_WINDOW    = 1,  /* value: group index */
+    BUDGET_PULSE_PROC      = 2,  /* value: pid (procmgr create/death event) */
+    BUDGET_PULSE_RESCAN    = 3   /* value: group index (rescan while DEMOTED) */
+};
+
+#endif /* BUDGET_PLAT_H */

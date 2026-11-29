@@ -1,0 +1,31 @@
+# Build output
+build/
+*.o
+*.d
+*.dSYM/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Red-team scratch (raw model responses can hold request metadata)
+host/redteam/.cache/
+.env
+
+# QNX SDP, images and licenses must never be committed
+qnx800/
+qnxsdp-env.*
+*.ifs
+*.vmdk
+*.vmx
+*.iso
+*.qlic
+*license*.txt
+*.lic
+
+# OS and editor noise
+.DS_Store
+*.swp
+.vscode/
+.idea/
