@@ -73,7 +73,9 @@ int bound_compute(const bound_group_t *g, int n, const bound_sys_t *s,
 
     out->wake_ns = fixed_point(g, n, s, loop->jitter_ns);
     out->response_ns = fixed_point(g, n, s, loop->jitter_ns + loop->work_ns);
-    out->escape_ns = s->rescan_ns + s->reaction_ns;
+    /* The rescan is a timer armed for now + S, and timers expire on the next
+     * tick boundary, so a rescan can land up to S + P after the last one. */
+    out->escape_ns = s->rescan_ns + s->tick_ns + s->reaction_ns;
     out->schedulable = out->response_ns >= 0 && out->response_ns <= loop->period_ns;
     return 0;
 }
@@ -128,7 +130,7 @@ size_t bound_explain(char *buf, size_t cap, const bound_group_t *g, int n,
     APPEND(" ms (x = J0 + sum (ceil(x/W)+1) * L)\n");
     APPEND("response bound = "); APPEND_MS(r->response_ns);
     APPEND(" ms -> %s\n", r->schedulable ? "meets the deadline" : "MISSES the deadline");
-    APPEND("escape allowance S + R = "); APPEND_MS(r->escape_ns); APPEND(" ms\n");
+    APPEND("escape allowance S + P + R = "); APPEND_MS(r->escape_ns); APPEND(" ms\n");
     APPEND("CPU share of capped groups %lld ppm + loop %lld ppm -> %s\n",
            (long long)r->share_ppm, (long long)r->loop_ppm,
            r->admitted ? "admitted" : "REJECTED (over 100%)");

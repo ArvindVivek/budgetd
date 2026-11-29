@@ -18,8 +18,9 @@
  *     Response bound:  smallest x with x = J0 + e + I(x); the loop meets its
  *     deadline (= period T) if that x <= T.
  *   - A thread that escapes demotion (born with an explicit priority, or
- *     raises its own) runs above the loop for at most S + R more, where S is
- *     the rescan period while demoted.
+ *     raises its own) runs above the loop for at most S + P + R more, where S
+ *     is the rescan period while demoted (the rescan timer expires on a tick
+ *     boundary, hence the P).
  *
  * All times are int64_t nanoseconds. Pure C11, no platform calls.
  */
@@ -54,7 +55,7 @@ typedef struct {
     int64_t leak_ns[BOUND_MAX_GROUPS];  /* L_g per group (same order as input) */
     int64_t wake_ns;      /* B */
     int64_t response_ns;  /* worst wake-to-finish; -1 if no fixed point <= limit */
-    int64_t escape_ns;    /* S + R: extra allowance for an escaped thread */
+    int64_t escape_ns;    /* S + P + R: extra allowance for an escaped thread */
     int64_t share_ppm;    /* sum of L_g / W_g in parts per million */
     int64_t loop_ppm;     /* e / T in parts per million */
     int     admitted;     /* share_ppm + loop_ppm <= 1,000,000 */

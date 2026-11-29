@@ -21,7 +21,7 @@ static void test_demo_config(void)
     CHECK_I64(r.share_ppm, 350000);
     CHECK_I64(r.loop_ppm, 100000);
     CHECK(r.admitted);
-    CHECK_I64(r.escape_ns, MS(5.5));           /* S + R */
+    CHECK_I64(r.escape_ns, MS(6.5));           /* S + P + R */
 }
 
 static void test_no_groups_is_baseline(void)
