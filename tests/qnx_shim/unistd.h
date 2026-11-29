@@ -1,0 +1,21 @@
+/* qnx_shim: unistd.h subset. */
+#ifndef QNX_SHIM_UNISTD_H
+#define QNX_SHIM_UNISTD_H
+
+#include <sys/types.h>
+
+pid_t fork(void);
+pid_t getpid(void);
+pid_t getppid(void);
+_Noreturn void _exit(int status);
+int usleep(useconds_t us);
+unsigned sleep(unsigned s);
+int close(int fd);
+ssize_t read(int fd, void *buf, size_t n);
+ssize_t write(int fd, const void *buf, size_t n);
+int pipe(int fds[2]);
+int execvp(const char *file, char *const argv[]);
+int unlink(const char *path);
+int ftruncate(int fd, off_t len);
+
+#endif
