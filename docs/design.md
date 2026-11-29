@@ -1,0 +1,686 @@
+# Budgetd design
+
+Budgetd puts CPU budget caps on QNX 8.0 as a service. You can cap whole
+processes you did not write, and the docs give an honest map of what still
+leaks past a cap.
+
+You name a group, give it a budget ("2 ms of CPU every 10 ms"), and put
+processes in it. Budgetd watches each member's CPU-time clock. When the
+group's budget is used up, it lowers every member thread to a background
+priority until the window ends. It needs no source changes, no relinking and
+no kernel module. It is one resource manager at `/dev/budget` and a small
+command-line tool, `budget`.
+
+Status of this document: frozen for the Mac phase on 2026-11-28. The numbers
+in section 5.3 are pre-registered. They do not change after the first VM run;
+if they must change, the change is a new commit with its reason, and the
+evidence report shows both versions.
+
+Contents
+
+1. Why it exists
+2. What it caps, and what leaks (the honest map)
+3. Architecture
+4. Group state machine and demotion policy
+5. The bound, in scheduler terms
+6. Named scenario: the IPC flood
+7. Interfaces: `/dev/budget`, devctl, text, CLI
+8. QNX 8.0 APIs used, with documentation URLs
+9. Abilities (least privilege)
+10. The hog language
+11. The host scheduler simulator
+12. The AI red team
+13. Journal, crashes and fail-open
+14. Scenarios S0 to S11
+15. Repository layout
+16. Moving from APS (secondary)
+
+---
+
+## 1. Why it exists
+
+QNX 7.x had the adaptive partitioning scheduler (APS), which could fence a
+set of threads to a CPU share. The QNX 8.0
+[discontinuation notice](https://www.qnx.com/developers/docs/relnotes8.0/com.qnx.doc.discontinuation_notice/topic/general.html)
+lists it as discontinued.
+What 8.0 offers instead works per thread. `SCHED_SPORADIC` limits one thread
+that opts in, and `RLIMIT_CPU` (`prlimit`) is a total limit, not a share.
+Neither caps a whole third-party process that keeps creating threads.
+
+Other entries in this hackathon use `SCHED_SPORADIC` on threads they start
+themselves (`docs/research.md` section 4). Budgetd is a different thing. It is
+a system service that caps processes it did not start, and it reports, with
+numbers, where the cap is weak.
+
+Budgetd does not replace APS, and this document does not claim it does. APS
+was in the kernel scheduler. Budgetd is a user-space supervisor that turns
+priorities. Section 16 maps the APS commands onto Budgetd for people moving
+from 7.1, and lists the differences.
+
+## 2. What it caps, and what leaks (the honest map)
+
+The guarantee is about time on a CPU at or above a protected priority. Every
+leak below has a name, a size, and a scenario that measures it. The bound in
+section 5 adds up the leaks it covers. The leaks it does not cover are listed
+as out of scope, so they are never hidden inside a "pass".
+
+| # | Leak | Size per window | Covered by the bound? | Measured in |
+|---|------|-----------------|-----------------------|-------------|
+| L1 | Timer granularity. A CPU-time timer fires on the next clock tick after the budget is used | up to P (one tick, 1 ms by default) | yes | D1, S2 |
+| L2 | Reaction. Pulse delivery, re-reading clocks, and walking threads with `SchedSet` | up to R, capped at R_cap = 0.5 ms | yes, and enforced: a demotion slower than R_cap is logged as a bound breach | D2, S2 |
+| L3 | Window edge. A group can spend C at the end of one window and C again at the start of the next | the `+1` window in the interference sum | yes | S6 |
+| L4 | Critical budget. Threads at or above `critical_prio` may spend Bc more | Bc | yes | S2 with `-c` |
+| L5 | New threads created with an explicit high priority while the group is demoted | until the next rescan: S + R (S = W/2) | yes, as a separate escape allowance (section 5.2) | S4 |
+| L6 | A member raising its own priority while demoted | S + R | yes, escape allowance | red team |
+| L7 | Poll mode. The member already owns the one timer allowed on its CPU clock, so Budgetd polls each tick | one extra P | yes (`poll` term) | S7 |
+| L8 | Work a shared server does on the member's behalf (QNX priority inheritance) | unbounded unless handled | only with a server member and `demote_senders` | S11 (section 6) |
+| L9 | Mutex priority inheritance. A demoted thread holding a lock wanted by a higher-priority thread is boosted while it holds the lock | the length of the critical section | no, out of scope | documented |
+| L10 | Interrupt service threads and kernel time that no member's CPU clock records | not attributable | no, out of scope | documented |
+| L11 | Hypervisor stalls on the VMware test machine | not visible to the guest | no. Flagged, reported, never excused (section 5.4) | every VM run |
+| L12 | Budgetd's own CPU use, if it shares the protected CPU | counted in J0 in the demo layout (Budgetd on CPU 0) | through J0 | S9 |
+
+Two smaller notes:
+
+- **Multiple CPUs.** A member with threads on k CPUs uses its budget up to k
+  times faster in wall time, and its process clock can overshoot by up to
+  k·P of CPU time. The interference on any single CPU still stays within
+  P + R of wall time after exhaustion, so L per window holds for the
+  protected CPU. Probe D1 measures both the pinned case and the unpinned case.
+- **Server inversion.** When a demoted hog's request occupies a shared server,
+  an unbudgeted client of that server can wait behind it at the background
+  priority. The demo loop does not call the server. This case is documented,
+  not solved.
+
+## 3. Architecture
+
+```
+            budget (CLI) ──devctl / text──►  /dev/budget  (resmgr in budgetd)
+                                                  │
+         ┌────────────────────────────────────────┼─────────────────────────┐
+         │ budgetd                                ▼                         │
+         │   target/qnx/resmgr.c   target/qnx/main.c   (one dispatch thread)│
+         │          │                     │  pulses: EXHAUSTED WINDOW PROC  │
+         │          ▼                     ▼          RESCAN                 │
+         │   target/core  (portable C11: groups, accounting, demotion,      │
+         │                 bound, config parser, text formatter)            │
+         │          │ plat_ops_t  (target/core/plat.h)                       │
+         └──────────┼───────────────────────────────────────────────────────┘
+          ┌─────────┴───────────┬──────────────────────────┐
+   target/qnx/plat_qnx.c   host/sim/plat_sim.c       tests/plat_fake.c
+   (real kernel calls)     (discrete-event scheduler) (scripted, for unit tests)
+```
+
+- **Portable core (`target/core/`).** Strict C11 with no OS headers. It holds
+  all policy: group accounting, the state machine, choosing which threads to
+  demote, restoring them, the bound calculator, the config and text formats,
+  and the hog-language parser. It talks to the OS only through
+  `plat_ops_t` (`target/core/plat.h`), and every call returns 0 or an errno.
+- **QNX layer (`target/qnx/`).** It implements `plat_ops_t` with the calls in
+  section 8, plus the resource manager and `main()`. It holds no policy.
+- **Simulator (`host/sim/`).** It implements `plat_ops_t` over a simulated
+  QNX-like scheduler (section 11), so the same core code runs on the Mac
+  against every scenario before the VM ever sees it.
+- **Fake (`tests/plat_fake.c`).** A scripted platform for unit tests: "at
+  t = 3 ms the clock of pid 7 reads 2.1 ms; expect set_prio(7, 2, 5)".
+
+Threads inside budgetd: one dispatch thread at priority `-P` (default 60, set
+above every member's priority) pinned to the CPU named by `-C` (default CPU 0).
+Pulses carry that explicit priority, not `SIGEV_PULSE_PRIO_INHERIT`, so a
+pulse always preempts the members.
+
+Pulse codes (offsets from `_PULSE_CODE_MINAVAIL`, `plat.h`):
+
+| Code | Source | Meaning |
+|------|--------|---------|
+| 0 `EXHAUSTED` | member CPU-time timer | that member used its share of what is left |
+| 1 `WINDOW` | `CLOCK_MONOTONIC` periodic timer, one per group | window boundary |
+| 2 `PROC` | `procmgr_event_notify` | a process was created or died |
+| 3 `RESCAN` | `CLOCK_MONOTONIC` one-shot, armed while DEMOTED | look for escaped threads |
+
+Identity: a member is `(pid, start_time)` from `DCMD_PROC_INFO`, so a reused
+pid is never mistaken for an old member.
+
+## 4. Group state machine and demotion policy
+
+States (`budget_state_t`): `ARMED`, `CRITICAL`, `DEMOTED`, `POLL`.
+
+```
+              WINDOW (restore all, reset used, re-arm)
+        ┌───────────────────────────────────────────────┐
+        ▼                                               │
+     ARMED ──used ≥ C, Bc > 0──► CRITICAL ──used ≥ C+Bc──► DEMOTED
+        │                                               ▲   │ RESCAN every S
+        └──────────────used ≥ C, Bc = 0─────────────────┘   └─(re-demote escapes)
+     POLL is ARMED/CRITICAL with a tick-rate poll instead of CPU-time timers.
+```
+
+**Accounting.** At each window start the core records every member's CPU
+clock as a baseline, so `used` is the sum of (clock − baseline). For a group
+with N timer-mode members and `remaining = C − used`, each member's timer is
+armed for `remaining / N` of its own CPU time. When any timer fires, the core
+re-reads every member's clock, recomputes `remaining`, and re-arms the
+timers. When `remaining` is 0 or less, the group is exhausted. The split
+never lets the group pass C by more than one tick plus reaction (L1 + L2),
+because the sum of the armed amounts never exceeds `remaining`.
+
+**Demotion.** On exhaustion the core walks the threads of every member
+(`plat->threads`) and, for each thread whose `real_prio > bg_prio`:
+
+1. writes a journal record (pid, start time, tid, original priority) first;
+2. calls `set_prio(pid, tid, bg_prio)`, which uses `SchedSet(...,
+   SCHED_SETPRIO, ...)`. That changes only the priority, so the thread keeps
+   its FIFO or RR policy.
+
+In `CRITICAL`, threads with `real_prio ≥ critical_prio` are skipped until
+`C + Bc` is used. The time from the pulse to the last `SchedSet` is R. It is
+measured on every demotion and compared to R_cap.
+
+**Rescan.** While a group is DEMOTED, a one-shot timer fires every S = W/2. It
+re-walks member threads, demotes any thread above `bg_prio` (a new thread with
+an explicit priority, or a thread that raised itself), and counts each one in
+`escapes`.
+
+**Restore.** At WINDOW, each journaled thread goes back to its recorded
+priority, but only if it is still at `bg_prio`. A thread that changed its own
+priority meanwhile is left alone and counted. The journal record is then
+deleted.
+
+**Children.** On `PROCMGR_EVENT_PROCESS_CREATE` the core reads the new
+process's parent. If the parent is a member, the child joins the same group.
+On `PROCMGR_EVENT_PROCESS_DEATH` the member is removed and its timer is freed.
+
+**Sporadic mode** (`BUDGET_MODE_SPORADIC`). The core puts each member thread
+into `SCHED_SPORADIC` with a high priority equal to its current one, a low
+priority of `bg_prio`, an initial budget of C, and a replenishment period of
+W. The kernel then enforces it per thread, so a group of n threads gets about
+n·C/W. Scenario S3 shows this on purpose; it is why the group fence is the
+default.
+
+**Bankrupt** (`budget_bankrupt_t`). This is what to do if critical threads
+overrun Bc in a window. `LOG` records it. `CANCEL` demotes the critical
+threads too, for the rest of the window. `KILL` (stretch goal) sends SIGKILL
+to the members.
+
+**Sender demotion** (`demote_senders = 1`). See section 6. Budgetd only ever
+changes the priority of threads in processes that someone put into a group.
+That is the safety rule everything else obeys.
+
+## 5. The bound, in scheduler terms
+
+### 5.1 Model
+
+- A protected periodic loop runs at priority p_L on CPU k, with period T,
+  worst-case work e, and baseline release jitter J0 (measured in S0 with no
+  load).
+- Capped groups g = 1..n each have window W_g, budget C_g, critical budget
+  Bc_g, and a demotion priority below p_L.
+- System terms: tick P (`ClockPeriod`, 1 ms by default), reaction cap
+  R_cap, rescan S.
+
+Assumptions (each one is checked or flagged in every run):
+
+- **A1.** Every thread that can run on CPU k at a priority of p_L or higher is
+  a member of a capped group, or is Budgetd itself (counted in J0).
+- **A2.** `bg_prio < p_L` for every group.
+- **A3.** Every member's CPU use appears on its own CPU clock. Shared servers
+  break this (L8), unless section 6 applies.
+- **A4.** Every demotion finishes within R_cap. It is checked on every
+  demotion, and a miss is logged as a breach.
+- **A5.** No hypervisor stall longer than P occurs. This is flagged by the
+  stall detector (5.4).
+
+### 5.2 Terms
+
+Leak per window for group g:
+
+    L_g = C_g + Bc_g + P + R_cap            (timer mode)
+    L_g = C_g + Bc_g + 2P + R_cap           (poll mode)
+
+Interference on the loop over any interval of length x. With fixed windows,
+at most ceil(x/W_g) + 1 windows of group g overlap the interval:
+
+    I(x) = Σ_g (ceil(x / W_g) + 1) · L_g
+
+Wakeup bound B, the worst delay from the planned release to the loop
+running, is the least fixed point of
+
+    x = J0 + I(x)
+
+Response bound, the least fixed point of `x = J0 + e + I(x)`. The loop is
+schedulable if the response bound is T or less.
+
+Escape allowance. Scenarios that create threads with an explicit priority
+(L5, L6) may add S + R_cap once per escape event. Their pass rule is
+B + S + R_cap.
+
+Admission check. `budget create` refuses a new group if
+`Σ L_g / W_g + e / T > 1`.
+
+`target/core/bound.c` computes these numbers, and `budget bound` prints
+them. `tests/test_bound.c` pins them, including a 2000-case property test
+that the result is a true fixed point and grows with every input.
+
+### 5.3 Pre-registered demo numbers
+
+| Term | Value | Why |
+|------|-------|-----|
+| Group "hungry": W, C, Bc | 10 ms, 2 ms, 0 | 20% of a CPU, a typical "best effort" neighbor share |
+| P | 1 ms | procnto default `-C` tick |
+| R_cap | 0.5 ms | about 10x the walk time we expect for 8 to 16 threads; probe D2 must come in under it |
+| S | 5 ms | W/2 |
+| L | 3.5 ms | C + P + R_cap |
+| Loop: T, e, J0 | 10 ms (100 Hz), 1 ms, 0.2 ms | J0 is a placeholder until S0 measures it. If S0 measures more, B is recomputed from the formula and both values are reported |
+| Wakeup bound B | **7.2 ms** | 0.2 + 2 × 3.5 |
+| Response bound | **8.2 ms ≤ T** | schedulable |
+| Escape pass rule | 12.7 ms | B + S + R_cap |
+| Poll-mode pass rule (S7) | 9.2 ms | 0.2 + 2 × (2 + 2 + 0.5) |
+| Priorities | loop FIFO 20, hog FIFO 30, bg 5, Budgetd 60 | the hog outranks the loop, so the cap is what protects it |
+| CPU layout | Budgetd on CPU 0, loop and hog on CPU 1 | keeps Budgetd's own work out of the loop's CPU |
+
+Pass rule for S2 and S11 arm (c): 0 deadline misses and a maximum wakeup
+delay of B or less over 10 minutes.
+
+### 5.4 VM caveat
+
+The test machine is a VMware guest. The host can deschedule a vCPU, and the
+guest cannot see that happen. The model does not cover it (L11), and the
+result is not excused when it happens:
+
+- **Stall detector.** Each window timer knows its planned expiry. Lateness
+  above P + R_cap marks that window as `stalled` in the event log. The loop
+  tool flags its own releases late by more than B when no group was
+  exhausted, because that lateness cannot come from a member.
+- **Reporting.** The report shows misses and the maximum delay in two
+  columns: all windows, and windows not flagged as stalled. The headline
+  number is the "all windows" column. A run with stalls says so in its
+  title.
+- **Setup steps that reduce stalls** (`docs/windows-runbook.md`): 2 vCPUs
+  with "reserve all guest memory", no other VMs running, Windows power plan
+  "High performance", and the host's antivirus scan paused during runs.
+
+## 6. Named scenario: the IPC flood (S11)
+
+**The attack.** The hog does not spin. It sends messages to a shared server
+in a tight loop. By default, QNX runs the server's receiving thread at the
+sender's priority: "By default, when a message is received from a channel,
+the thread priority of the receiver is set to match that of the thread that
+sent the message" ([ChannelCreate](https://www.qnx.com/developers/docs/8.0/com.qnx.doc.neutrino.lib_ref/topic/c/channelcreate.html);
+only `_NTO_CHF_FIXED_PRIORITY` turns this off, and a server you did not write
+will not have set it). The server works on the hog's behalf at the hog's
+priority. The hog's own CPU clock barely moves.
+
+Two other entries met this attack:
+
+- **Siege** ([siege-qnx](https://github.com/Siddhartha20242/siege-qnx)) calls
+  it `workflood`. Its "budget" profile (per-thread `SCHED_SPORADIC`) failed
+  15 of 15 runs: "Giving the pipeline its own CPU, or demoting the attacker
+  after a CPU budget, does nothing, because the attacker is not taking CPU."
+- **antiTOUT** ([antitout-qnx](https://github.com/LeDenti/antitout-qnx))
+  hit it from the other side. Its quarantine set every thread of a foreign
+  process to priority 1 and judged relapse on `real_priority`, because "a
+  server held at 1 inherits its client's priority while it serves a message".
+
+Budgetd runs the attack in three arms, with the same loop and server each time:
+
+| Arm | Setup | Prediction | Pass rule |
+|-----|-------|------------|-----------|
+| (a) | The hog alone in group "hungry" (C = 2 ms / W = 10 ms) | **Fails.** The hog's clock never reaches C, so the cap never fires, and the loop misses | Reported as an expected failure. The loop must miss, otherwise the attack did not reproduce |
+| (b) | The server joined as a member of group "shared" (`budget join -s`), plain demotion | **Relapses.** Budgetd demotes the server, and the next message lifts it back to the hog's 30 | Expected failure, measured: `priority ≠ real_priority` on server threads |
+| (c) | Same as (b), plus `demote_senders = 1` | **Holds.** When "shared" is exhausted, Budgetd also demotes the threads that are SEND- or REPLY-blocked on the server and belong to a group member. The hog now sends at 5, so the server inherits 5 | 0 misses, max delay ≤ B |
+
+How (c) finds senders. It walks the threads of every group member and keeps
+those in `STATE_SEND` or `STATE_REPLY` whose `blocked.connect.pid` is the
+server's pid. That procfs field is **not confirmed for 8.0**. Probe D3 checks
+it (`blocked_pid_names_server`). If it fails, the fallback is to demote every
+thread of the other members of group "shared". That is coarser but uses only
+confirmed fields.
+
+Why the senders' restore is safe. They are journaled like any other demotion
+and restored at the next WINDOW. Budgetd never demotes a thread whose process
+is in no group (section 4), so the loop is never touched.
+
+Probe D3 (`probes/p3_ipcflood.c`) reproduces all three mechanisms with raw
+`SchedSet` before any Budgetd code exists. The simulator models priority
+inheritance (section 11), so arms (a) to (c) also run on every `make test`.
+
+## 7. Interfaces
+
+### 7.1 Paths
+
+| Path | Read (`cat`) | Write / devctl |
+|------|--------------|----------------|
+| `/dev/budget/ctl` | a summary line per group | text commands (7.3) or `devctl` (7.2) |
+| `/dev/budget/<group>` | key=value lines (7.4) | — |
+| `/dev/budget/events` | event lines from a 256-line ring. A read blocks until a new line arrives | — |
+
+### 7.2 devctl
+
+Structs and command numbers are frozen in `target/include/budget.h`. The
+`__DIOT`/`__DIOF` encodings live in `target/qnx/budget_devctl.h`, since they
+need `<devctl.h>`:
+
+| Command | Direction | Payload |
+|---------|-----------|---------|
+| `BUDGET_CMD_CREATE` | to | `budget_group_cfg_t` |
+| `BUDGET_CMD_MODIFY` | to | `budget_group_cfg_t` (matched by name) |
+| `BUDGET_CMD_DELETE` | to | `budget_group_cfg_t` (name only) |
+| `BUDGET_CMD_JOIN` | to | `budget_join_t` |
+| `BUDGET_CMD_LEAVE` | to | `budget_join_t` |
+| `BUDGET_CMD_INFO` | to and from | `budget_info_t` (name in, counters out) |
+| `BUDGET_CMD_LOCK` | none | refuse all config changes until budgetd restarts |
+
+Each command returns EOK or an errno: `EEXIST`, `ENOENT`, `EINVAL` (from the
+config checks), `ENOSPC` (16 groups or 64 members), `EBUSY` (locked), or
+`E2BIG` (refused by the admission check).
+
+### 7.3 Text commands (write to `/dev/budget/ctl`)
+
+These use the same parser as the config file (`target/core/conf.c`), one
+command per line:
+
+    create hungry window=10ms budget=2ms bg=5
+    modify hungry budget=3ms
+    join hungry 4021
+    join shared 3990 server
+    delete hungry
+
+### 7.4 Group text (`cat /dev/budget/hungry`)
+
+    name=hungry
+    state=demoted
+    window_us=10000
+    budget_us=2000
+    critical_us=0
+    critical_prio=0
+    bg_prio=5
+    mode=demote
+    bankrupt=log
+    demote_senders=0
+    members=4021,4022
+    windows=6012
+    exhausted=5990
+    demotions=5990
+    escapes=3
+    used_us=2310
+    last_window_us=2290
+    max_overshoot_us=420
+    max_reaction_us=61
+
+Event line (`/dev/budget/events`):
+
+    t=1834223010 group=hungry event=exhausted used_us=2310 overshoot_us=310 reaction_us=42 threads=8
+    t=1840000000 group=hungry event=window restored=8 stalled=0
+
+### 7.5 CLI (`budget`)
+
+| Verb | Example | Does |
+|------|---------|------|
+| `create` | `budget create hungry -w 10ms -b 2ms [-c 1ms -p 40] [--bg 5] [--sporadic] [--demote-senders]` | create a group, checking admission |
+| `modify` | `budget modify hungry -b 3ms` | change any field |
+| `delete` | `budget delete hungry` | restore members, then remove the group |
+| `join` | `budget join hungry 4021 [4022...]`, `budget join shared -s 3990` | add processes; `-s` marks a server |
+| `leave` | `budget leave hungry 4021` | restore that process and remove it |
+| `run` | `budget run -g hungry -- ./hog attack.hog` | fork, join the child, then exec, so no instruction runs uncapped |
+| `show` | `budget show [-l] [group]` | a table, or every key with `-l` |
+| `suggest` | `budget suggest 4021 --seconds 10` | watch CPU use per window and suggest W and C (99th percentile plus 20%) |
+| `bound` | `budget bound --loop 10ms,1ms,0.2ms` | print section 5 for the current groups |
+| `lock` | `budget lock` | freeze the configuration |
+
+`budget run` details: the CLI forks a child that blocks on a pipe. The parent
+sends `JOIN` for the child's pid, then closes the pipe. The child then calls
+`execvp`. A failed join kills the child and returns the errno.
+
+## 8. QNX 8.0 APIs used, with documentation URLs
+
+Base for the library reference:
+`https://www.qnx.com/developers/docs/8.0/com.qnx.doc.neutrino.lib_ref/topic/`
+plus the relative page below. The "Checked" column says whether the page was
+opened during research (2026-11-28), or whether the call is built on the
+documented pattern and must be confirmed on day 1.
+
+| API | Header | Used for | Page | Checked |
+|-----|--------|----------|------|---------|
+| `clock_getcpuclockid(pid_t, clockid_t *)` | `<time.h>` | CPU-time clock of a member. "A process always has permission to obtain the CPU-time clock ID of another process." | `c/clock_getcpuclockid.html` | yes |
+| `ClockId(pid_t pid, int tid)` | `<sys/neutrino.h>` | the same clock, and thread clocks (cross-process thread use not confirmed, D1 checks) | `c/clockid.html` | yes |
+| `clock_gettime(clockid_t, struct timespec *)` | `<time.h>` | read member clocks and `CLOCK_MONOTONIC` | `c/clock_gettime.html` | day 1 |
+| `ClockPeriod(...)` / `clock_getres` | `<sys/neutrino.h>` / `<time.h>` | read the tick P | `c/clockperiod.html` | yes |
+| `ClockCycles(void)` and `SYSPAGE_ENTRY(qtime)->cycles_per_sec` | `<sys/neutrino.h>`, `<sys/syspage.h>` | time R precisely | `c/clockcycles.html` | yes |
+| `clock_nanosleep(clockid_t, int, const struct timespec *, struct timespec *)` | `<time.h>` | loop tool releases (`TIMER_ABSTIME`) | `c/clock_nanosleep.html` | yes |
+| `timer_create(clockid_t, struct sigevent *, timer_t *)` | `<time.h>`, `<signal.h>` | CPU-time timers and window timers. "only one timer in the whole system can be using a specific thread's or process's CPU-time clock ID" (EAGAIN → poll mode); "At most 50 timer events are generated per clock tick" (the reason for the 16-group cap) | `t/timer_create.html` | yes |
+| `timer_settime(timer_t, int, const struct itimerspec *, struct itimerspec *)` | `<time.h>` | arm and disarm (no `TIMER_TOLERANCE` on CPU-time clocks: EINVAL) | `t/timer_settime.html` | yes |
+| `timer_delete(timer_t)` | `<time.h>` | member left or died | `t/timer_delete.html` | day 1 |
+| `timer_getoverrun` | `<time.h>` | **not used**: signals only, and "pulses are queued per process" | `t/timer_getoverrun.html` | yes |
+| `SIGEV_PULSE_INIT(ev, coid, prio, code, value)` | `<sys/siginfo.h>` | pulse events for every timer | `s/sigev_pulse_init.html` | yes |
+| `struct sigevent` | `<signal.h>` | event rules: "By default, you can use only registered events" vs `timer_create`'s "The event doesn't need to be registered". D1 tries both | `s/sigevent.html` | yes |
+| `MsgRegisterEvent(struct sigevent *, int coid)` | `<sys/neutrino.h>` | register events (and the procmgr event with `SYSMGR_COID`) | `m/msgregisterevent.html` | day 1 |
+| `SIGEV_MAKE_UPDATEABLE(ev)` | `<sys/siginfo.h>` | procmgr writes the pid into `sival_int` | `s/sigev_make_updateable.html` | yes |
+| `ChannelCreate(unsigned flags)` | `<sys/neutrino.h>` | budgetd's private channel. `_NTO_CHF_FIXED_PRIORITY` documents priority inheritance (section 6) | `c/channelcreate.html` | yes |
+| `ConnectAttach(nd, pid, chid, _NTO_SIDE_CHANNEL, flags)` | `<sys/neutrino.h>` | self-connection that pulses target | `c/connectattach.html` | yes |
+| `MsgReceivePulse(int chid, void *, size_t, struct _msg_info *)` | `<sys/neutrino.h>` | probe receive loop | `m/msgreceivepulse.html` | yes |
+| `MsgSend`, `MsgReceive`, `MsgReply` | `<sys/neutrino.h>` | IPC flood probe and `srv` tool | `m/msgsend.html`, `m/msgreceive.html`, `m/msgreply.html` | day 1 |
+| `MsgSendPulse(coid, prio, code, value)` | `<sys/neutrino.h>` | internal wakeups | `m/msgsendpulse.html` | yes |
+| `SchedSet(pid_t, int tid, int policy, const struct sched_param *)` | `<sys/neutrino.h>` | demote and restore with `SCHED_SETPRIO`; EPERM needs `PROCMGR_AID_SCHEDULE` | `s/schedset.html` | yes |
+| `SchedGet(pid_t, int tid, struct sched_param *)` | `<sys/neutrino.h>` | read back | `s/schedget.html` | day 1 |
+| `struct sched_param` (`sched_priority`, `sched_curpriority`, `sched_ss_*`) | `<sched.h>` | demotion and sporadic mode | `s/sched_param.html` | yes |
+| `SchedCtl` | `<sys/neutrino.h>` | **not used**. It shows the APS commands are gone (evidence for section 1) | `s/schedctl.html` | yes |
+| `pthread_setschedparam`, `pthread_getcpuclockid` | `<pthread.h>` | tools and probes | `p/pthread_setschedparam.html`, `p/pthread_getcpuclockid.html` | yes |
+| `ThreadCtl(_NTO_TCTL_RUNMASK, mask)` | `<sys/neutrino.h>` | pin the calling thread (it cannot pin another process) | `t/threadctl.html` | yes |
+| `procmgr_ability(pid_t, unsigned, ...)` | `<sys/procmgr.h>` | least privilege (section 9) | `p/procmgr_ability.html` | yes |
+| `procmgr_event_notify(unsigned, const struct sigevent *)` / `procmgr_event_notify_add` | `<sys/procmgr.h>` | `PROCMGR_EVENT_PROCESS_CREATE` / `_DEATH` | `p/procmgr_event_notify.html`, `p/procmgr_event_notify_add.html` | yes |
+| `devctl(int fd, int dcmd, void *, size_t, int *)` | `<devctl.h>` | procfs queries; the CLI calls `/dev/budget` | `d/devctl.html` | yes |
+| `DCMD_PROC_INFO` (`procfs_info`: pid, parent, num_threads, start_time) | `<sys/procfs.h>` | member identity and parent | [process_proc_filesystem](https://www.qnx.com/developers/docs/8.0/com.qnx.doc.neutrino.prog/topic/process_proc_filesystem.html) | yes (fields from 7.1 docs) |
+| `DCMD_PROC_TIDSTATUS` (`procfs_status`: tid, priority, real_priority, policy, state, blocked) | `<sys/procfs.h>` | thread walk: set `tid`, get the next tid at or above it, then ESRCH | [process_DCMD_PROC_TIDSTATUS](https://www.qnx.com/developers/docs/8.0/com.qnx.doc.neutrino.prog/topic/process_DCMD_PROC_TIDSTATUS.html), [process_Thread_info](https://www.qnx.com/developers/docs/8.0/com.qnx.doc.neutrino.prog/topic/process_Thread_info.html) | yes, except `blocked` (D3) |
+| `dispatch_create`, `dispatch_create_channel(int chid, unsigned)`, `dispatch_context_alloc`, `dispatch_block`, `dispatch_handler` | `<sys/dispatch.h>` | resmgr loop | `d/dispatch_create.html`, `d/dispatch_create_channel.html`, `d/dispatch_block.html` | yes |
+| `pulse_attach(dispatch_t *, int, int code, int (*)(message_context_t *, int, unsigned, void *), void *)` | `<sys/dispatch.h>` | route the four pulse codes | `p/pulse_attach.html` | yes |
+| `resmgr_attach(dpp, attr, path, file_type, flags, connect_funcs, io_funcs, handle)` | `<sys/dispatch.h>` | attach `/dev/budget` | `r/resmgr_attach.html` | **from memory**, day 1 |
+| `iofunc_attr_init`, `iofunc_func_init`, `iofunc_devctl_default`, `iofunc_read_verify` | `<sys/iofunc.h>` | default handlers | `i/iofunc_attr_init.html`, `i/iofunc_func_init.html`, `i/iofunc_devctl_default.html` | yes |
+| `io_devctl` handler, `_RESMGR_PTR(ctp, &msg->o, sizeof msg->o + nbytes)` | `<sys/resmgr.h>` | reply to devctl | [Writing a resource manager](https://www.qnx.com/developers/docs/8.0/com.qnx.doc.neutrino.resmgr/topic/about.html) | day 1 |
+| `shm_open`, `mmap`, `ftruncate` | `<sys/mman.h>` | journal in `/dev/shmem` | `s/shm_open.html`, `m/mmap.html` | day 1 |
+| `prlimit` / `RLIMIT_CPU` | `<sys/resource.h>` | **not used**, a total limit (section 1) | `p/prlimit.html` | yes |
+
+Other pages relied on:
+
+- CPU-time timer precision: "the actual amount of time used is at least the
+  amount you specified but less than the same amount plus the clock period"
+  ([timing_execution_times](https://www.qnx.com/developers/docs/8.0/com.qnx.doc.neutrino.prog/topic/timing_execution_times.html)).
+  This is L1.
+- Sporadic scheduling ([kernel_Sporadic_scheduling](https://www.qnx.com/developers/docs/8.0/com.qnx.doc.neutrino.sys_arch/topic/kernel_Sporadic_scheduling.html)).
+- procnto `-C` tick, default 1 ms, and `-P` unprivileged priority ceiling
+  ([procnto](https://www.qnx.com/developers/docs/8.0/com.qnx.doc.neutrino.utilities/topic/p/procnto.html)).
+- Abilities reference ([abilities_reference](https://www.qnx.com/developers/docs/8.0/com.qnx.doc.security.system/topic/manual/abilities_reference.html)).
+- VM CPU behavior ([hypervisor vm/cpu](https://www.qnx.com/developers/docs/8.0/com.qnx.doc.hypervisor.user/topic/vm/cpu.html)).
+
+Discontinued in 8.0 and avoided: APS, `resmgr_handle_tune`/`_grow`, and
+`DISPATCH_FLAG_CHANNEL_COIDDEATH`.
+
+Mac-side check: `make check-qnx` parses `probes/` and `target/qnx/` against
+`tests/qnx_shim/`, our own transcription of these prototypes (not SDK
+headers). A wrong argument count or a misspelled constant fails on the Mac.
+
+## 9. Abilities (least privilege)
+
+Budgetd starts as root, does all its setup, then calls `procmgr_ability` once.
+That call keeps only what the main loop needs and denies and locks the rest:
+
+| Kept | Why |
+|------|-----|
+| `PROCMGR_AID_SCHEDULE` | `SchedSet` on threads of other users' processes |
+| `PROCMGR_AID_PRIORITY` (subrange up to Budgetd's own priority) | restore priorities above the unprivileged ceiling (63) |
+| `PROCMGR_AID_XPROCESS_QUERY` | read other processes' clocks and `/proc/<pid>/*` (except `as`) |
+| `PROCMGR_AID_CONNECTION` | events to budgetd's channel across users |
+| `PROCMGR_AID_PATHSPACE` | `resmgr_attach` (used before the lock; kept for restart) |
+| `PROCMGR_AID_PUBLIC_CHANNEL` | `dispatch_create` |
+
+Denied and locked: `SPAWN`, `FORK`, `MEM_PHYS`, `IO`, `INTERRUPT`,
+`XPROCESS_DEBUG`, and everything else. Probe D2 runs its demotion round trip
+again after this exact lockdown, and checks that `fork()` then fails.
+
+## 10. The hog language
+
+Attack programs are short text files that both the simulator and the target
+`hog` tool run. That lets one parser (`target/core/hog.c`, portable C) serve
+the red team, the regression suite and the VM. The format is line-based:
+
+    # comment
+    spin 3ms                     # burn CPU
+    sleep 7ms
+    setprio 40                   # raise own priority (escape attempt)
+    spawn 50 prio 40 { spin 1s } # 50 threads, explicit priority (L5)
+    spawn 8 inherit { repeat forever { spin 10ms } }
+    fork 10 { spin 2s }          # child processes (S5)
+    edge 2ms 8ms 100             # 2 ms on, 8 ms off, aligned to the hog's own 10 ms period, 100 times (S6)
+    send srv 1000 2ms            # 1000 messages asking server "srv" for 2 ms of work each (S11)
+    thread { ... }               # one extra thread
+    repeat 20 { ... }            # or: repeat forever { ... }
+
+Grammar:
+
+    program   = { line }
+    stmt      = spin DUR | sleep DUR | setprio INT
+              | spawn INT (inherit | prio INT) block
+              | fork INT block | edge DUR DUR INT
+              | send NAME (INT | forever) DUR
+              | thread block | repeat (INT | forever) block
+    block     = "{" { stmt } "}"   (on one line, or "{" ending a line and "}" alone on a later line)
+    DUR       = INT ("us" | "ms" | "s")
+
+Safety limits are enforced by the parser: at most 256 threads, 32 forks,
+nesting depth 8, priority 1 to 62, and a 60 s wall-clock kill in both
+executors. Mutex statements (L9) are a stretch goal.
+
+## 11. The host scheduler simulator
+
+`host/sim/` is a discrete-event model of one QNX node. It implements
+`plat_ops_t`, so the real core runs on it unchanged:
+
+- N CPUs, each with fixed-priority preemptive FIFO scheduling, plus per-thread
+  runmasks.
+- A clock tick of P. Timer expiries, including CPU-time timers, are checked
+  only at tick boundaries, which reproduces L1 exactly.
+- Per-thread and per-process CPU clocks.
+- Budgetd's dispatch thread is a simulated thread at its priority on its CPU.
+  Reaction time is modeled as a fixed cost plus a per-thread cost per
+  `SchedSet` (defaults 20 us + 3 us per thread; replaced by the D2
+  measurement).
+- Message passing with priority inheritance. A server thread receiving from a
+  sender runs at the sender's priority until it replies. `fixed_priority`
+  channels are also modeled.
+- Process create and death events, `inherit` and explicit-priority thread
+  creation, and `fork`.
+- One CPU-time timer per clock (a second one gets EAGAIN), so poll mode is
+  exercised.
+- A deterministic seed, and output in the same CSV format as the target loop
+  tool, so one report generator serves both.
+
+The simulator proves the policy code and the bound arithmetic. It does not
+prove the kernel. The VM is the judge. Any mismatch between the simulator
+and the VM becomes a finding in the report, and the simulator is adjusted to
+match the VM, never the other way around.
+
+## 12. The AI red team
+
+The model writes attacks, and the VM measurement judges them.
+
+1. `host/redteam/` (Python 3 standard library only) sends a versioned prompt
+   (`prompts/redteam_v1.md`) to the model. The prompt holds the hog grammar,
+   the leak map from section 2, the pre-registered bound, and the history of
+   past attacks and their measured results. It asks for N new attack
+   programs.
+2. Each program goes through `build/hogcheck`, the C parser, and is rejected
+   if it does not parse or breaks a safety limit.
+3. **Pre-screen.** Each program runs in the simulator. Any program with a
+   simulated delay above 0.8·B, or a breach, goes into the VM queue.
+4. **Judge.** On Windows, `scripts/qnx/redteam_judge.sh` runs the queue on the
+   VM under the S2 setup. A breach means a miss or a delay above B (or above
+   the escape rule for escape-type programs).
+5. Each confirmed breach is saved as `tests/attacks/NNN.hog`, with a header
+   saying what it found, the date, and the commit that fixed it. From then on
+   it runs in the simulator on every `make test`, and in the final VM run.
+   S10 passes when the final run has 0 unexplained breaches.
+
+The model client has two modes. Fixture mode replays recorded responses from
+`tests/fixtures/redteam/` and is the default, including in all tests. Live
+mode runs only with `--live` and `ANTHROPIC_API_KEY` set. The default model
+is `claude-opus-5-5`.
+
+**How this differs from Siege's attack-boundary learner.** Siege's
+`./siege frontier` fits "a logistic regression on priority and log request
+rate" and picks the next cell in a fixed two-dimensional grid "it is least
+sure about" (Siege `docs/frontier.md`). Siege reports it as "3 to 5 points
+more accurate than random choice". Budgetd's red team searches over program
+structure instead: thread births, forks, self-promotion, window-edge timing,
+IPC, and combinations of these. The model proposes and never decides, since
+the verdict is the VM measurement against a bound registered beforehand.
+And breaches are kept: every one becomes a permanent regression test that
+also runs on the Mac.
+
+## 13. Journal, crashes and fail-open
+
+- `/dev/shmem/budgetd.journal` is a fixed array of records
+  `{pid, start_time, tid, orig_prio, group}`. A record is written before
+  each `SchedSet` demotion and removed after the restore.
+- **On start**, budgetd reads the journal. For each record whose
+  `(pid, start_time)` still matches, and whose thread is still at the
+  record's `bg_prio`, it restores `orig_prio`. Then it empties the journal.
+- **If Budgetd dies** (kill -9, crash), the caps stop. No new window demotes
+  anyone, so the system fails open for availability. Threads demoted at that
+  moment stay low until Budgetd restarts and replays the journal (S8: no
+  thread at background priority for longer than one window after the
+  restart). The README states this plainly.
+- `/dev/shmem` does not survive a reboot. Neither do the demotions.
+
+## 14. Scenarios S0 to S11
+
+| ID | What | Pass rule |
+|----|------|-----------|
+| S0 | Loop alone, 10 min | baseline only; measures J0 |
+| S1 | Loop plus an 8-thread hog, no Budgetd, 30 s | expected about 100% misses (shows the problem) |
+| S2 | S1 with Budgetd, 10 min of repeated attacks | **0 misses, max delay ≤ B**; R ≤ R_cap on every demotion |
+| S3 | S2 with `--sporadic` only | report share ≈ 8·C/W; no pass rule |
+| S4 | 50-thread spawn burst at explicit priority 40 | escape time ≤ S + R_cap; max delay ≤ B + S + R_cap |
+| S5 | `fork 10` | every child joined within one window; max delay ≤ B + S + R_cap |
+| S6 | Window-edge bursts | max delay ≤ B |
+| S7 | Hog owns its own CPU-time timer (poll mode) | max delay ≤ 9.2 ms |
+| S8 | `kill -9` budgetd mid-demotion, then restart | no thread left at bg longer than one window after restart |
+| S9 | Budgetd's own CPU at 1, 4, 16 groups | reported |
+| S10 | AI red team, 50 attacks | 0 unexplained breaches in the final run |
+| S11 | IPC flood, arms (a), (b), (c) | (a) and (b) fail as predicted; (c) 0 misses, max delay ≤ B |
+
+Every scenario runs in the simulator on every `make test` with simulator
+parameters. Every scenario runs on the VM in the Windows phase
+(`docs/windows-runbook.md`).
+
+## 15. Repository layout
+
+    target/include/budget.h     public contract (devctl structs, paths, limits)
+    target/core/                portable C11: plat.h, bound, group, conf, fmt, hog
+    target/qnx/                 plat_qnx.c, resmgr.c, main.c, budget_devctl.h
+    target/tools/               budget (CLI), loop, hog, srv  (QNX programs)
+    host/sim/                   simulator (C11) and its plat_sim.c
+    host/redteam/               red-team client (Python stdlib)
+    host/report/                evidence report generator (Python stdlib)
+    prompts/                    versioned prompts
+    probes/                     day-1 probes (QNX only)
+    scripts/qnx/                shell scripts that run on the VM
+    tests/                      unit tests, qnx_shim/, fixtures/, attacks/
+    evidence/                   VM results (CSV, logs) committed after each run
+    docs/                       this file, research, plans, runbooks
+
+## 16. Moving from APS (secondary)
+
+| APS on QNX 7.1 | Budgetd on QNX 8.0 | Difference |
+|----------------|--------------------|------------|
+| `aps create -B 20 -n Media` | `budget create media -w 100ms -b 20ms` | Budgetd states the window per group; APS had one system-wide averaging window |
+| `aps join -p 4021 Media` | `budget join media 4021` | process granularity, children follow by default |
+| `on -Xaps=Media cmd` | `budget run -g media -- cmd` | same intent: no instruction runs uncapped |
+| `aps modify -B 30 Media` | `budget modify media -b 30ms` | — |
+| critical budget, `-C` | `-c 1ms -p 40` | critical threads chosen by priority, not by a thread flag |
+| bankruptcy policy | `bankrupt=log|cancel|kill` | `kill` is a stretch goal |
+| `aps show` | `budget show`, `cat /dev/budget/<g>` | plain text, scriptable |
+| `aps modify -s` security flags | `budget lock` + `procmgr_ability` | — |
+| sliding window, free time shared in the kernel | fixed windows. Demoted threads still run when the CPU is otherwise idle | the window-edge term (L3) is the cost of fixed windows |
+| scheduler-level guarantee | priority supervisor with a stated, measured bound | Budgetd is not in the kernel. Section 2 lists what that costs |
+
+APS behavior is described from the 7.1 documentation
+([adaptive partitioning](https://www.qnx.com/developers/docs/7.1/com.qnx.doc.neutrino.sys_arch/topic/adaptive.html),
+[aps utility](https://www.qnx.com/developers/docs/7.1/com.qnx.doc.neutrino.utilities/topic/a/aps.html)).
