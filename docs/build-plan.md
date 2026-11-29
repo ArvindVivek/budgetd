@@ -1,0 +1,119 @@
+# Build plan
+
+Deadline: 2026-12-15, 2:00 pm ET. One builder, no target hardware.
+
+Two phases:
+
+- **[MAC]**: everything that can be built and tested without QNX. The
+  portable core, the simulator, the red team, the report generator, the QNX
+  layer (parsed against `tests/qnx_shim/`), scripts and docs. The goal is that
+  the Windows phase only builds, runs and captures evidence.
+- **[WIN]**: on the Windows PC with QNX SDP 8.0 and the VMware guest.
+  Probes, real runs, evidence, video.
+
+Every task has an acceptance check. A task is done only when its check passes
+and the Mac gate is green:
+
+    make test        # unit tests + simulator scenarios + Python tests
+    make check-qnx   # QNX sources parse against the shim
+
+Compiler flags everywhere except `target/qnx/`: `-std=c11 -Wall -Wextra
+-Werror`. `target/qnx/` and `probes/` use the same warnings under the shim.
+
+## Done (2026-11-28)
+
+| ID | Task | Check |
+|----|------|-------|
+| M0 | Contract `target/include/budget.h`, platform interface `target/core/plat.h` | compiles in `make test` |
+| M1 | Bound calculator `target/core/bound.c` and `tests/test_bound.c` | 10 cases pass, including the demo numbers in design 5.3 and a 2000-case fixed-point property |
+| M2 | QNX shim `tests/qnx_shim/` and `make check-qnx` | 3 probe files parse; `-H` shows only shim headers |
+| M3 | Day-1 probes D1 to D3 (`probes/`) | parse under the shim; check names match `docs/day1-probes.md` |
+
+## [MAC] tasks
+
+Order is the build order. Tasks in the same group can run in parallel.
+
+### Group A: core policy
+
+| ID | Task | Files | Acceptance check |
+|----|------|-------|------------------|
+| M4 | Fake platform: a script of clock readings, thread lists and expected calls | `tests/plat_fake.c`, `tests/plat_fake.h` | its own self-test: an unexpected call fails with the script line |
+| M5 | Group state machine: ARMED, CRITICAL, DEMOTED, POLL; accounting with the `remaining / N` split; demotion; rescan; restore; bankrupt LOG/CANCEL | `target/core/group.c`, `group.h` | ≥ 25 fake-platform cases: exhaust at C, critical split at C + Bc, restore only if still at bg, escape counted, timer EAGAIN → POLL, member death mid-window, pid reuse rejected by start time |
+| M6 | Sender demotion (`demote_senders`), using `plat_thread_t` state and blocked pid | `target/core/group.c` | fake cases: only SEND/REPLY threads blocked on the server are demoted; threads in no group are never touched |
+| M7 | Journal logic (write before demote, delete after restore, replay on start) | `target/core/journal.c` | fake cases: replay restores only matching `(pid, start_time)` still at bg |
+| M8 | Config and text-command parser | `target/core/conf.c` | table tests: every line in design 7.3 parses; ≥ 15 bad inputs give EINVAL with a column number |
+| M9 | Text formatter for `cat` and event lines | `target/core/fmt.c` | golden test equal to design 7.4 byte for byte |
+| M10 | Hog-language parser and safety limits | `target/core/hog.c`, `target/tools/hogcheck.c` (host build) | grammar tests from design 10; every limit rejected; fuzz 10 000 random inputs without a crash under `-fsanitize=address,undefined` |
+
+### Group B: simulator
+
+| ID | Task | Files | Acceptance check |
+|----|------|-------|------------------|
+| M11 | Scheduler model: CPUs, FIFO priorities, runmask, tick, CPU clocks, CPU-time timers checked on ticks, one timer per clock | `host/sim/sched.c` | unit tests: a 2 ms CPU timer fires between 2 ms and 2 ms + P; second timer EAGAIN |
+| M12 | Message passing with priority inheritance and fixed-priority channels | `host/sim/msg.c` | unit test: server runs at the sender's priority until reply |
+| M13 | Hog executor in the simulator | `host/sim/hog_exec.c` | each statement has a test; `spawn prio`, `fork`, `setprio`, `send` behave as designed |
+| M14 | `plat_sim.c`: the real core on the simulator, with reaction cost per `SchedSet` | `host/sim/plat_sim.c` | S2 in the simulator: 0 misses, max delay ≤ 7.2 ms |
+| M15 | Scenario runner S0 to S11, CSV in the target loop format | `host/sim/scenarios.c`, `tests/sim/*.scn` | every pass rule from design 14 asserted in `make test`; S1 and S11 (a), (b) must fail as predicted |
+| M16 | Attack regression runner over `tests/attacks/*.hog` | `host/sim/attacks.c` | runs inside `make test`; an empty folder passes |
+
+### Group C: QNX layer (parsed on the Mac)
+
+| ID | Task | Files | Acceptance check |
+|----|------|-------|------------------|
+| M17 | Shim additions: `sys/dispatch.h`, `sys/iofunc.h`, `sys/resmgr.h`, `sys/resource.h`, `sys/siginfo.h` | `tests/qnx_shim/` | each prototype cites its doc page in a comment |
+| M18 | `plat_qnx.c`: every `plat_ops_t` call | `target/qnx/plat_qnx.c` | `make check-qnx` passes; every call matches design 8 |
+| M19 | Resource manager and main loop | `target/qnx/resmgr.c`, `main.c`, `budget_devctl.h` | `make check-qnx`; read, write and devctl handlers route to the core functions already tested |
+| M20 | Tools: `budget` CLI, `loop`, `hog`, `srv` | `target/tools/` | `make check-qnx`; the CLI argument parser is portable and unit-tested on the Mac (every example in design 7.5) |
+| M21 | VM scripts: `run_probes.sh`, `run_scenario.sh <S>`, `redteam_judge.sh`, `collect.sh` | `scripts/qnx/` | `sh -n` passes; each writes into `evidence/<date>/<scenario>/` |
+
+### Group D: host tools
+
+| ID | Task | Files | Acceptance check |
+|----|------|-------|------------------|
+| M22 | Red-team client: prompt file, fixture mode default, live mode with `--live` and `ANTHROPIC_API_KEY`, default model `claude-opus-5-5` | `host/redteam/`, `prompts/redteam_v1.md`, `tests/fixtures/redteam/` | Python tests in fixture mode: response parsed, every program goes through `hogcheck`, pre-screen queue written |
+| M23 | Report generator: CSV and event logs → `evidence/report.md` with the all-windows and non-stalled columns | `host/report/` | golden test on a fixture run; stalled windows counted separately |
+| M24 | `make test` runs C unit tests, simulator scenarios, attacks and Python tests in one command, with one summary line | `Makefile` | the summary line shows real counts |
+
+### Group E: docs and submission
+
+| ID | Task | Check |
+|----|------|-------|
+| M25 | README for judges: what it is, the honest map, how to run, results table placeholder | links resolve |
+| M26 | Video script, submission form draft, Codelab outline (backup) | under the word limits in `submission-form.md` |
+
+## [WIN] tasks
+
+| ID | Task | Acceptance check |
+|----|------|------------------|
+| W1 | Set up SDP 8.0 and the VMware guest (2 vCPUs) per `windows-runbook.md` | `uname -a` on the guest shows QNX 8.0; `make qnx` builds the probes |
+| W2 | Run D1 to D3, commit `evidence/day1/` | each check PASS, or its fallback applied and committed |
+| W3 | Put measured R, overshoot and J0 into the simulator defaults and rerun `make test` | Mac gate green with real numbers |
+| W4 | Build budgetd and tools with `qcc`; fix anything the shim missed | builds with `-Wall -Wextra -Werror`; every fix also lands in the shim |
+| W5 | S0 (10 min), then S1, S2 (10 min) | S2: 0 misses, max delay ≤ B, R ≤ R_cap every time |
+| W6 | S3 to S9 | each pass rule from design 14, or the failure in the report |
+| W7 | S11 arms (a), (b), (c) | (a) and (b) fail as predicted; (c) passes |
+| W8 | S10: red team, 50 attacks (live mode), judged on the VM; breaches saved to `tests/attacks/` | final run has 0 unexplained breaches |
+| W9 | Report: `host/report` over all evidence; screenshots; record the video | report has both columns; video under 3 minutes |
+| W10 | Submit by 2026-12-14 (one day of slack) | form complete, repo public only when the owner decides |
+
+Counts: 23 [MAC] tasks still to do (M4 to M26) plus 4 done, and 10 [WIN]
+tasks.
+
+## Schedule
+
+| Dates | Work |
+|-------|------|
+| Nov 28 | M0 to M3 (done), all docs |
+| Nov 29 to Dec 2 | Groups A and B (core and simulator) |
+| Dec 3 to Dec 5 | Groups C and D |
+| Dec 6 | M25, M26; full Mac gate |
+| Dec 7 to Dec 8 | W1 to W4 |
+| Dec 9 to Dec 11 | W5 to W8 |
+| Dec 12 to Dec 13 | W9 |
+| Dec 14 | W10, a day early |
+
+## Cut list, if time runs short
+
+Cut in this order: `bankrupt=kill`, the S9 16-group run, `budget suggest`,
+mutex statements in the hog language, and live red-team rounds beyond 50.
+Never cut: S2, S11, the pre-registered bound, or the honest map.
