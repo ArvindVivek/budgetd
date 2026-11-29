@@ -1,0 +1,222 @@
+/* test_senders.c - the IPC flood (design 6, S11) at the core level: a
+ * server in group "shared", a hog in group "hungry" that floods it, and a
+ * control loop in no group that also talks to the server. Arm (a) needs
+ * real inheritance and runs in the simulator; arms (b) and (c) are here. */
+#include "tt.h"
+#include "plat_fake.h"
+#include "core.h"
+#include "journal.h"
+
+#include <string.h>
+
+#define SRV  500
+#define HOG  100
+#define LOOP 900
+
+static int32_t prio(int32_t pid, int32_t tid)
+{
+    plat_thread_t *t = fake_thread(pid, tid);
+    return t ? t->real_prio : -1;
+}
+
+static void blocked_on(int32_t pid, int32_t tid, int32_t state, int32_t server)
+{
+    plat_thread_t *t = fake_thread(pid, tid);
+    CHECK(t != NULL);
+    if (t) {
+        t->state = state;
+        t->blocked_pid = server;
+    }
+}
+
+/* Groups "shared" (server SRV, bg 3) and "hungry" (hog HOG, bg 5). The hog
+ * has a SEND-blocked thread 1, a REPLY-blocked thread 2 and a ready thread
+ * 3; the loop sends to the server at 40. */
+static budget_core_t *flood(uint32_t demote_senders)
+{
+    fake_init();
+    core_opts_t o = fake_opts();
+    budget_core_t *c = core_new(fake_plat(), &o);
+    budget_group_cfg_t s = fake_cfg("shared", MS(10), MS(2), 3);
+    s.demote_senders = demote_senders;
+    budget_group_cfg_t h = fake_cfg("hungry", MS(10), MS(2), 5);
+    CHECK_I64(core_create(c, &s), 0);
+    CHECK_I64(core_create(c, &h), 0);
+
+    fake_add_proc(SRV, 1, 1000);
+    fake_add_thread(SRV, 1, 10);
+    fake_add_proc(HOG, 1, 2000);
+    fake_add_thread(HOG, 1, 30);
+    fake_add_thread(HOG, 2, 30);
+    fake_add_thread(HOG, 3, 30);
+    fake_add_proc(LOOP, 1, 3000);
+    fake_add_thread(LOOP, 1, 40);
+    blocked_on(HOG, 1, PLAT_TS_SEND, SRV);
+    blocked_on(HOG, 2, PLAT_TS_REPLY, SRV);
+    blocked_on(LOOP, 1, PLAT_TS_SEND, SRV);
+
+    budget_join_t j = fake_join("shared", SRV, BUDGET_MEMBER_SERVER);
+    CHECK_I64(core_join(c, &j), 0);
+    j = fake_join("hungry", HOG, BUDGET_MEMBER_PROCESS);
+    CHECK_I64(core_join(c, &j), 0);
+    return c;
+}
+
+/* The server does 2 ms of work for the hog: "shared" runs out. */
+static void serve(budget_core_t *c)
+{
+    fake_burn(SRV, 1, MS(2));
+    fake_deliver_due(c);
+}
+
+typedef struct {
+    int32_t pid, tid;
+    char group[16];
+} find_t;
+
+static int find(void *arg, const plat_jrec_t *r)
+{
+    find_t *f = arg;
+    if (r->pid == f->pid && r->tid == f->tid) {
+        memcpy(f->group, r->group, sizeof f->group);
+        return 1;
+    }
+    return 0;
+}
+
+static const char *journal_group(int32_t pid, int32_t tid, find_t *f)
+{
+    memset(f, 0, sizeof *f);
+    f->pid = pid;
+    f->tid = tid;
+    journal_each(fake_journal_mem(), find, f);
+    return f->group;
+}
+
+static void test_arm_b_senders_untouched(void)
+{
+    budget_core_t *c = flood(0);
+    serve(c);
+    budget_info_t i;
+    CHECK_I64(core_info(c, "shared", &i), 0);
+    CHECK_I64(i.state, BUDGET_ST_DEMOTED);
+    CHECK_I64(prio(SRV, 1), 3);
+    CHECK_I64(prio(HOG, 1), 30);               /* still lends 30 to the server */
+    CHECK_I64(prio(HOG, 2), 30);
+    CHECK_I64(prio(LOOP, 1), 40);
+    CHECK_I64(fake_event_has("group=shared event=exhausted used_us=2000 overshoot_us=0 reaction_us=0 threads=1 senders=0"), 1);
+    core_free(c);
+}
+
+static void test_arm_c_senders_lowered_and_restored(void)
+{
+    budget_core_t *c = flood(1);
+    serve(c);
+    CHECK_I64(prio(SRV, 1), 3);
+    CHECK_I64(prio(HOG, 1), 3);                /* SEND-blocked on the server */
+    CHECK_I64(prio(HOG, 2), 3);                /* REPLY-blocked on the server */
+    CHECK_I64(prio(HOG, 3), 30);               /* not talking to it */
+    CHECK_I64(prio(LOOP, 1), 40);              /* in no group: never touched */
+    CHECK_I64(fake_call_index(FAKE_CALL_PRIO, LOOP, 1, 0), -1);
+    CHECK_I64(fake_call_index(FAKE_CALL_JPUT, LOOP, 1, 0), -1);
+    CHECK_I64(fake_event_has("group=shared event=exhausted used_us=2000 overshoot_us=0 reaction_us=0 threads=1 senders=2"), 1);
+    find_t f;
+    CHECK(strcmp(journal_group(HOG, 1, &f), "shared") == 0);
+    CHECK(strcmp(journal_group(HOG, 2, &f), "shared") == 0);
+    CHECK(fake_call_index(FAKE_CALL_JPUT, HOG, 1, 0) < fake_call_index(FAKE_CALL_PRIO, HOG, 1, 0));
+    budget_info_t i;
+    CHECK_I64(core_info(c, "shared", &i), 0);
+    CHECK_I64(i.demotions, 3);
+    CHECK_I64(core_info(c, "hungry", &i), 0);
+    CHECK_I64(i.state, BUDGET_ST_ARMED);       /* the hog's own group did nothing */
+    CHECK_I64(i.demotions, 0);
+    /* "shared"'s window puts everything back. */
+    fake_run(c, 0, 0, MS(10), MS(10));
+    CHECK_I64(prio(SRV, 1), 10);
+    CHECK_I64(prio(HOG, 1), 30);
+    CHECK_I64(prio(HOG, 2), 30);
+    CHECK_I64(fake_event_has("group=shared event=window used_us=2000 restored=3"), 1);
+    CHECK_I64(journal_count(fake_journal_mem()), 0);
+    core_free(c);
+}
+
+static void test_rescan_catches_new_sender(void)
+{
+    budget_core_t *c = flood(1);
+    blocked_on(HOG, 2, PLAT_TS_READY, 0);
+    serve(c);
+    CHECK_I64(prio(HOG, 2), 30);
+    blocked_on(HOG, 2, PLAT_TS_SEND, SRV);     /* starts sending while "shared" is lowered */
+    fake_run(c, 0, 0, MS(5), MS(5));
+    CHECK_I64(prio(HOG, 2), 3);
+    CHECK_I64(fake_event_has("group=shared event=escape pid=100 tid=2 prio=30"), 1);
+    core_free(c);
+}
+
+static void test_sender_lowered_by_own_group_is_left_to_it(void)
+{
+    budget_core_t *c = flood(1);
+    /* The hog runs out first: "hungry" lowers all three of its threads. */
+    fake_burn(HOG, 3, MS(2));
+    fake_deliver_due(c);
+    CHECK_I64(prio(HOG, 1), 5);
+    serve(c);
+    find_t f;
+    CHECK(strcmp(journal_group(HOG, 1, &f), "hungry") == 0);
+    /* Already lowered, and "hungry" holds the record that restores it. */
+    CHECK_I64(fake_event_has("group=shared event=exhausted used_us=2000 overshoot_us=0 reaction_us=0 threads=1 senders=0"), 1);
+    CHECK_I64(prio(HOG, 1), 5);
+    fake_run(c, 0, 0, MS(10), MS(10));
+    CHECK_I64(prio(HOG, 1), 30);
+    CHECK_I64(journal_count(fake_journal_mem()), 0);
+    core_free(c);
+}
+
+static void test_no_server_member_no_senders(void)
+{
+    fake_init();
+    core_opts_t o = fake_opts();
+    budget_core_t *c = core_new(fake_plat(), &o);
+    budget_group_cfg_t s = fake_cfg("shared", MS(10), MS(2), 3);
+    s.demote_senders = 1;
+    budget_group_cfg_t h = fake_cfg("hungry", MS(10), MS(2), 5);
+    CHECK_I64(core_create(c, &s), 0);
+    CHECK_I64(core_create(c, &h), 0);
+    fake_add_proc(SRV, 1, 1000);
+    fake_add_thread(SRV, 1, 10);
+    fake_add_proc(HOG, 1, 2000);
+    fake_add_thread(HOG, 1, 30);
+    blocked_on(HOG, 1, PLAT_TS_SEND, SRV);
+    budget_join_t j = fake_join("shared", SRV, BUDGET_MEMBER_PROCESS);   /* not a server */
+    CHECK_I64(core_join(c, &j), 0);
+    j = fake_join("hungry", HOG, BUDGET_MEMBER_PROCESS);
+    CHECK_I64(core_join(c, &j), 0);
+    serve(c);
+    CHECK_I64(prio(HOG, 1), 30);
+    CHECK_I64(fake_event_has("senders=0"), 1);
+    core_free(c);
+}
+
+static void test_delete_restores_senders(void)
+{
+    budget_core_t *c = flood(1);
+    serve(c);
+    CHECK_I64(prio(HOG, 1), 3);
+    CHECK_I64(core_delete(c, "shared"), 0);
+    CHECK_I64(prio(HOG, 1), 30);
+    CHECK_I64(prio(HOG, 2), 30);
+    CHECK_I64(prio(SRV, 1), 10);
+    CHECK_I64(fake_event_has("group=shared event=delete restored=3"), 1);
+    CHECK_I64(journal_count(fake_journal_mem()), 0);
+    core_free(c);
+}
+
+const tt_case_t senders_cases[] = {
+    { "senders/arm_b_senders_untouched", test_arm_b_senders_untouched },
+    { "senders/arm_c_senders_lowered_and_restored", test_arm_c_senders_lowered_and_restored },
+    { "senders/rescan_catches_new_sender", test_rescan_catches_new_sender },
+    { "senders/sender_lowered_by_own_group_is_left_to_it", test_sender_lowered_by_own_group_is_left_to_it },
+    { "senders/no_server_member_no_senders", test_no_server_member_no_senders },
+    { "senders/delete_restores_senders", test_delete_restores_senders },
+    { NULL, NULL },
+};
