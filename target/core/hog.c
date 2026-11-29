@@ -338,6 +338,21 @@ static void add_threads(ps_t *ps, const tok_t *kw, int64_t n)
              HOG_MAX_THREADS);
 }
 
+/* Can running this block advance time on the calling thread? Only spin, sleep,
+ * edge and send do, whether directly or inside a nested repeat. The bodies of
+ * spawn, thread and fork run elsewhere, so they do not count. */
+static int takes_time(const hog_prog_t *p, int32_t head)
+{
+    for (int32_t i = head; i >= 0; i = p->nodes[i].next) {
+        const hog_node_t *n = &p->nodes[i];
+        if (n->op == HOG_SPIN || n->op == HOG_SLEEP || n->op == HOG_EDGE || n->op == HOG_SEND)
+            return 1;
+        if (n->op == HOG_REPEAT && takes_time(p, n->body))
+            return 1;
+    }
+    return 0;
+}
+
 static int32_t parse_stmt(ps_t *ps, int depth, int64_t mult, int forever)
 {
     static const struct { const char *kw; hog_op_t op; } ops[] = {
@@ -462,6 +477,12 @@ static int32_t parse_stmt(ps_t *ps, int depth, int64_t mult, int forever)
         }
         body = parse_block(ps, depth, m, inner_forever);
         NODE->body = body;
+        /* A forever loop that never spends time would spin an executor without
+         * the clock moving (the simulator's clock is simulated), so the 60 s
+         * kill would never arrive. Finite loops end by count and are fine. */
+        if (NODE->count == HOG_FOREVER && !takes_time(ps->out, body))
+            fail(ps, EINVAL, kw.line, kw.col,
+                 "repeat forever needs a statement that takes time (spin, sleep, edge or send)");
         break;
     }
     }

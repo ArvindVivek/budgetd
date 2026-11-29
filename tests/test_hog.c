@@ -209,6 +209,25 @@ static void test_unbounded_creation_rejected(void)
     CHECK_I64(parse("repeat 3 { spawn 2 inherit { repeat forever { sleep 1ms } } }"), 0);
 }
 
+static void test_forever_loop_must_take_time(void)
+{
+    const char *msg = "repeat forever needs a statement that takes time";
+
+    rejected("repeat forever { }", EINVAL, 1, 1, msg);
+    rejected("spin 1ms\n  repeat forever { setprio 20 }", EINVAL, 2, 3, msg);
+    rejected("repeat forever { repeat 3 { setprio 20 } }", EINVAL, 1, 1, msg);
+    rejected("repeat forever { repeat forever { setprio 20 } }", EINVAL, 1, 18, msg);   /* inner one fails first */
+    rejected("repeat 2 {\n repeat forever {\n }\n}", EINVAL, 2, 2, msg);
+    CHECK_I64(parse("repeat forever { setprio 20; spin 1ms }"), 0);
+    CHECK_I64(parse("repeat forever { repeat 3 { sleep 1ms } }"), 0);
+    CHECK_I64(parse("repeat forever { setprio 20; edge 1ms 1ms 2 }"), 0);
+    CHECK_I64(parse("repeat forever { send srv 1 1ms }"), 0);
+    CHECK_I64(parse("repeat forever { repeat forever { spin 1ms } }"), 0);
+    /* Finite loops end by count, so an empty body is harmless. */
+    CHECK_I64(parse("repeat 1000000 { }"), 0);
+    CHECK_I64(parse("repeat 5 { setprio 20 }"), 0);
+}
+
 static void test_depth_limit(void)
 {
     char t[600];
@@ -583,6 +602,7 @@ const tt_case_t hog_cases[] = {
     { "hog_priorities_tracked", test_priorities_tracked },
     { "hog_thread_and_fork_counts_multiply", test_thread_and_fork_counts_multiply },
     { "hog_unbounded_creation_rejected", test_unbounded_creation_rejected },
+    { "hog_forever_loop_must_take_time", test_forever_loop_must_take_time },
     { "hog_depth_limit", test_depth_limit },
     { "hog_value_limits", test_value_limits },
     { "hog_syntax_errors_have_exact_positions", test_syntax_errors_have_exact_positions },

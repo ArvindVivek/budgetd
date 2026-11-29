@@ -644,7 +644,10 @@ Grammar:
 
 Safety limits are enforced by the parser: at most 256 threads, 32 forks,
 nesting depth 8, priority 1 to 62, and a 60 s wall-clock kill in both
-executors. Mutex statements (L9) are a stretch goal.
+executors. A `repeat forever` body must contain a statement that takes time
+(`spin`, `sleep`, `edge` or `send`, possibly inside a nested `repeat`);
+otherwise the simulated clock never moves and the 60 s kill never comes.
+Mutex statements (L9) are a stretch goal.
 
 ## 11. The host scheduler simulator
 
