@@ -1,0 +1,13 @@
+# S8 - budgetd dies in the middle of a demotion (after the 4th lowering
+# call from 1 s on), with the journal of saved priorities kept. It restarts
+# 3 ms later with core_new + core_start, which must restore every thread:
+# none may stay at bg_prio longer than one window after the restart.
+name = S8
+seconds = 3
+phase = random
+group = hungry window=10ms budget=2ms critical=0 bg=5
+hog = hog prio=30 cpus=1 join=hungry prog=spawn 8 inherit { repeat forever { spin 60s } }
+crash_at = 1s
+crash_after = 4
+restart_after = 3ms
+expect_restore = W

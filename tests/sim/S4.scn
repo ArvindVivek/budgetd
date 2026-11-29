@@ -1,0 +1,12 @@
+# S4 - escape by spawn: the main thread uses its budget, is demoted, then
+# starts 50 threads at priority 40 while the group is DEMOTED. Each must be
+# caught within S + P + R_cap, and the loop's delay stays within B + S + P + R_cap.
+name = S4
+seconds = 10
+phase = random
+group = hungry window=10ms budget=2ms critical=0 bg=5
+hog = hog prio=30 cpus=1 join=hungry prog=spin 3ms; spawn 50 prio 40 { spin 2s }
+expect_misses = 0
+expect_escape = E
+expect_delay = B+E
+expect_breach_events = 0

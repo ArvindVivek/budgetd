@@ -1,0 +1,10 @@
+# S6 - edge bursts: the hog starts with the group, so each 4 ms burst
+# begins on a window edge (and on a loop release), the worst alignment for
+# the loop. The delay must stay within B.
+name = S6
+seconds = 10
+group = hungry window=10ms budget=2ms critical=0 bg=5
+hog = hog prio=30 cpus=1 join=hungry start=0 prog=spawn 8 inherit { edge 4ms 6ms 900 }
+expect_misses = 0
+expect_delay = B
+expect_breach_events = 0

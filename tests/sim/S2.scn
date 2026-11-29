@@ -1,0 +1,12 @@
+# S2 - S1 with budgetd: the hog group gets 2 ms per 10 ms window and is
+# demoted to priority 5 for the rest, so the loop never misses.
+name = S2
+seconds = 10
+# windows start at a seeded offset from the loop's releases, so a restore
+# does not land just after a release (where it could not delay the start)
+phase = random
+group = hungry window=10ms budget=2ms critical=0 bg=5
+hog = hog prio=30 cpus=1 join=hungry prog=spawn 8 inherit { repeat forever { spin 60s } }
+expect_misses = 0
+expect_delay = B
+expect_breach_events = 0

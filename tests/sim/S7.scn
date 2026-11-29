@@ -1,0 +1,12 @@
+# S7 - the hog already owns a timer on its own CPU clock, so budgetd's
+# timer_create gets EAGAIN and the group falls back to polling every tick.
+# The bound then counts two ticks of reaction (the poll rule).
+name = S7
+seconds = 10
+phase = random
+group = hungry window=10ms budget=2ms critical=0 bg=5
+hog = hog prio=30 cpus=1 join=hungry own_timer=1 prog=spawn 8 inherit { repeat forever { spin 60s } }
+expect_poll = 1
+expect_misses = 0
+expect_delay = B
+expect_breach_events = 0

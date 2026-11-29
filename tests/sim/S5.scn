@@ -1,0 +1,12 @@
+# S5 - escape by fork: 10 child processes, each spinning 2 s at the
+# parent's priority. Each child must join the group within one window of
+# its birth, and the loop's delay stays within B + S + P + R_cap.
+name = S5
+seconds = 10
+phase = random
+group = hungry window=10ms budget=2ms critical=0 bg=5
+hog = hog prio=30 cpus=1 join=hungry prog=fork 10 { spin 2s }
+expect_misses = 0
+expect_child_join = W
+expect_delay = B+E
+expect_breach_events = 0

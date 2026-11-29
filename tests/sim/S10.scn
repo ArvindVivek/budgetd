@@ -1,0 +1,6 @@
+# S10 - the attack corpus: every tests/attacks/*.hog under the S2 setup
+# (the S11c setup when the program sends). No program may breach.
+name = S10
+seconds = 5
+attacks = tests/attacks
+setup = auto

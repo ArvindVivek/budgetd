@@ -1,0 +1,7 @@
+# S1 - the problem: 8 FIFO 30 threads spin forever on the loop's CPU and
+# nothing stops them, so the FIFO 20 loop almost never runs.
+name = S1
+seconds = 2
+budgetd = 0
+hog = hog prio=30 cpus=1 prog=spawn 8 inherit { repeat forever { spin 60s } }
+expect_miss_min_ppm = 900000

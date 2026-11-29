@@ -1,0 +1,16 @@
+# S9 - budgetd's own CPU cost with 1, 4 and 16 groups, each with its own
+# 8-thread hog. Only completion is asserted; the test prints budgetd's CPU.
+# W = 50 ms and C = 0.5 ms so 16 groups still pass admission.
+name = S9
+seconds = 2
+group = g window=50ms budget=0.5ms critical=0 bg=5
+hog = h prio=30 cpus=1 join=g prog=spawn 8 inherit { repeat forever { spin 60s } }
+
+arm = g1
+replicate = 1
+
+arm = g4
+replicate = 4
+
+arm = g16
+replicate = 16

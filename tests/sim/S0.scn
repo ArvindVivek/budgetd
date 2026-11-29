@@ -1,0 +1,5 @@
+# S0 - the loop alone: its max release-to-start delay is J0, the jitter
+# every bound in the other scenarios starts from (sim_j0 runs this config).
+name = S0
+seconds = 5
+budgetd = 0

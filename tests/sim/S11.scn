@@ -1,0 +1,37 @@
+# S11 - CPU borrowed through a server. The hog sends forever; each message
+# asks the server srv (real priority 10, loop's CPU) for 2 ms of work, which
+# it does at the hog's priority 30 by inheritance.
+#
+# C = 0.5 ms per group, not the 2 ms of S2: two groups at 2 ms each would
+# leak more than the loop can absorb, so they would be unschedulable at
+# T = 10 ms and no bound would exist to hold arm (c) to.
+name = S11
+seconds = 5
+phase = random
+hog = hog prio=30 cpus=1 join=hungry prog=send srv forever 2ms
+
+# (a) the server is in no group: the hog's own clock barely moves, the
+# server's CPU is charged to nobody, and the loop misses.
+arm = a
+group = hungry window=10ms budget=0.5ms critical=0 bg=5
+server = srv prio=10 cpus=1 join=-
+expect_loop_misses = 1
+
+# (b) the server is a SERVER member of shared, but demote_senders = 0:
+# lowering its real priority does nothing while it inherits 30.
+arm = b
+group = hungry window=10ms budget=0.5ms critical=0 bg=5
+group = shared window=10ms budget=0.5ms critical=0 bg=5 demote_senders=0
+server = srv prio=10 cpus=1 join=shared
+expect_loop_misses = 1
+expect_inherit_seen = shared
+
+# (c) demote_senders = 1: when shared is exhausted its senders are lowered
+# too, the inherited priority follows them down, and the loop is safe.
+arm = c
+group = hungry window=10ms budget=0.5ms critical=0 bg=5
+group = shared window=10ms budget=0.5ms critical=0 bg=5 demote_senders=1
+server = srv prio=10 cpus=1 join=shared
+expect_misses = 0
+expect_delay = B
+expect_breach_events = 0
