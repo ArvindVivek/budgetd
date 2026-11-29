@@ -119,6 +119,17 @@ plain and the same under ASan/UBSan, 115 Python tests OK, 4 scripts through
 | W9 | Report: `host/report` over all evidence; screenshots; record the video | report has both columns; video under 3 minutes |
 | W10 | Submit by 2026-12-14 (one day of slack) | form complete, repo public only when the owner decides |
 
+Status (2026-11-29): W1 to W10 are all open.
+
+- **Next step (W1):** on the Windows PC, follow `windows-runbook.md` steps 1 to 3
+  to install SDP 8.0 and boot the 2-vCPU VMware guest, then run `make qnx`.
+- Mac follow-up for W8: the first live generation run
+  (`tests/fixtures/live/2026-11-29/`) gave 0 refusals, and 1 of 10 model
+  programs broke the bound in the simulator (`m08-server-offload`, an L8
+  server flood), against 0 of 10 random ones. Check whether
+  `host/sim/attacks.c` puts `srv` in the group as a server member before
+  calling it a new leak.
+
 Counts: 28 [MAC] tasks (M0 to M27): 27 done and M24 done with a changed
 check; 10 [WIN] tasks, all open.
 
