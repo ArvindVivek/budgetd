@@ -35,7 +35,9 @@ Mac, and on QNX 8.0 using `clock_getcpuclockid`, `timer_create` with pulses,
 `SchedSet`, procfs `DCMD_PROC_TIDSTATUS`, `procmgr_event_notify`,
 `procmgr_ability`, and the resource-manager framework. The bound (a
 response-time analysis with each group as a periodic interferer) was
-committed before the first VM run: B = 7.2 ms for the demo.
+committed as a formula before the first VM run (commit `8751de4`): every
+input is fixed except the loop's idle jitter J0, which the VM measures first.
+For the demo, B = J0 + 7 ms.
 
 **QNX-specific technologies.** CPU-time clocks and timers across processes;
 pulses; `SchedSet` with `SCHED_SETPRIO`; procfs thread status; process
@@ -43,10 +45,14 @@ creation events; abilities with lockdown; resmgr with devctl; priority
 inheritance in message passing, both as the attack and as part of the fix.
 
 **Results.**
-S2, 10 minutes: [misses] misses, max delay [x] ms against a bound of 7.2 ms.
-S11, IPC flood: the cap alone fails, and so does capping the server, as
-predicted. Sender demotion holds at [x] ms. Red team: [N] attacks,
-[k] breaches, each now a regression test.
+All numbers come from a QNX 8.0 guest under VMware Workstation on a Windows
+PC, measured against our own pre-registered bound. They are not QNX
+performance claims, and we do not compare them with other systems.
+S0 measured J0 = [J0] ms, so B = [B] ms. S2, 10 minutes: [misses] misses,
+max delay [x] ms ([share] of B). S11, IPC flood: the cap alone fails, and so
+does capping the server, as predicted. Sender demotion holds at [x] ms.
+Stress tests: [N] model-written workloads against [N] random ones; [k]
+failures found, each now a regression test.
 
 **Challenges.**
 The IPC flood: a hog that spends no CPU of its own. Other entries met it too

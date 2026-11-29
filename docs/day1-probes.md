@@ -47,7 +47,7 @@ Fallbacks:
 
 - `timer_on_other_clock` FAIL → poll mode becomes the default. It reads the
   member clocks every tick from a `CLOCK_MONOTONIC` timer. The bound uses the
-  poll formula (L = C + 2P + R, so B = 9.2 ms in the demo). Section 5.3 of the
+  poll formula (L = C + 2P + R, so B = J0 + 9 ms in the demo). Section 5.3 of the
   design is updated in a commit that states the reason.
 - `overshoot` FAIL (pinned) → measure the real tail, add it to the leak as a
   measured term, and say so in the report. The pre-registered B stays as the
@@ -101,7 +101,7 @@ procfs every 10 ms.
 | `attacker_clock_tiny` | flooder CPU × 10 < server CPU | the flooder's clock grows | S11 arm (a) prediction |
 | `server_demotion_relapses` | after demoting the server, its `priority` goes above 5 while `real_priority` stays 5 | no relapse | S11 arm (b) prediction; the inheritance model in the simulator |
 | `blocked_pid_names_server` | send-blocked flooder threads show `blocked.connect.pid` equal to the server's pid | the field is wrong or empty | sender discovery for `demote_senders` |
-| `sender_demotion_fixes` | after demoting the flooder, 0 misses and max lateness ≤ B = 7.2 ms | misses remain | S11 arm (c) works at all |
+| `sender_demotion_fixes` | after demoting the flooder, 0 misses and max lateness ≤ B (J0 + 7 ms) | misses remain | S11 arm (c) works at all |
 
 Fallbacks:
 
