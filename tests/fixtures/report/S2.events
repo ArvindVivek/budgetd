@@ -1,0 +1,23 @@
+t=0 group=hungry event=create window_us=10000 budget_us=2000 critical_us=0 bg=5
+t=1000000 group=hungry event=join pid=101 kind=process
+t=10000000 group=hungry event=window used_us=1500 restored=0 stalled=0 late_us=0 changed=0
+t=13000000 group=hungry event=exhausted used_us=2000 overshoot_us=700 reaction_us=60 threads=1 senders=0
+t=20000000 group=hungry event=window used_us=2000 restored=1 stalled=0 late_us=0 changed=0
+t=23000000 group=hungry event=exhausted used_us=2000 overshoot_us=800 reaction_us=58 threads=1 senders=0
+t=30000000 group=hungry event=window used_us=2000 restored=1 stalled=0 late_us=0 changed=0
+t=33000000 group=hungry event=exhausted used_us=2000 overshoot_us=650 reaction_us=61 threads=1 senders=0
+t=40000000 group=hungry event=window used_us=2000 restored=1 stalled=0 late_us=0 changed=0
+t=50000000 group=hungry event=window used_us=2000 restored=1 stalled=1 late_us=11800 changed=0
+t=53000000 group=hungry event=exhausted used_us=2000 overshoot_us=900 reaction_us=64 threads=1 senders=0
+t=60000000 group=hungry event=window used_us=2000 restored=1 stalled=0 late_us=0 changed=0
+t=70000000 group=hungry event=window used_us=2000 restored=1 stalled=0 late_us=0 changed=0
+t=73000000 group=hungry event=exhausted used_us=2000 overshoot_us=720 reaction_us=59 threads=1 senders=0
+t=80000000 group=hungry event=window used_us=2000 restored=1 stalled=0 late_us=0 changed=0
+t=83000000 group=hungry event=exhausted used_us=2000 overshoot_us=690 reaction_us=62 threads=1 senders=0
+t=90000000 group=hungry event=window used_us=2000 restored=1 stalled=0 late_us=0 changed=0
+t=93000000 group=hungry event=exhausted used_us=2000 overshoot_us=710 reaction_us=60 threads=1 senders=0
+t=100000000 group=hungry event=window used_us=2000 restored=1 stalled=0 late_us=0 changed=0
+t=103000000 group=hungry event=exhausted used_us=2000 overshoot_us=740 reaction_us=63 threads=1 senders=0
+t=110000000 group=hungry event=window used_us=2000 restored=1 stalled=0 late_us=0 changed=0
+t=113000000 group=hungry event=exhausted used_us=2000 overshoot_us=700 reaction_us=60 threads=1 senders=0
+t=120000000 group=hungry event=window used_us=2000 restored=1 stalled=0 late_us=0 changed=0

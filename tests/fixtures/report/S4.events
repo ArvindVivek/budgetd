@@ -1,0 +1,12 @@
+t=0 group=hungry event=create window_us=10000 budget_us=2000 critical_us=0 bg=5
+t=1000000 group=hungry event=join pid=102 kind=process
+t=10000000 group=hungry event=window used_us=1000 restored=0 stalled=0 late_us=0 changed=0
+t=13000000 group=hungry event=exhausted used_us=2000 overshoot_us=700 reaction_us=60 threads=1 senders=0
+t=20000000 group=hungry event=window used_us=2000 restored=1 stalled=0 late_us=0 changed=0
+t=22000000 group=hungry event=escape pid=102 tid=4 prio=40
+t=23000000 group=hungry event=exhausted used_us=2000 overshoot_us=800 reaction_us=120 threads=9 senders=0
+t=30000000 group=hungry event=window used_us=2000 restored=1 stalled=0 late_us=0 changed=0
+t=40000000 group=hungry event=window used_us=1200 restored=1 stalled=0 late_us=0 changed=0
+t=43000000 group=hungry event=exhausted used_us=2000 overshoot_us=650 reaction_us=90 threads=9 senders=0
+t=50000000 group=hungry event=window used_us=2000 restored=1 stalled=0 late_us=0 changed=0
+t=60000000 group=hungry event=window used_us=1500 restored=1 stalled=0 late_us=0 changed=0

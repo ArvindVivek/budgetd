@@ -1,0 +1,20 @@
+{
+  "title": "Scenarios S2 and S4",
+  "source": "vm",
+  "date": "2026-12-02",
+  "bound_ns": 7200000,
+  "scenarios": {
+    "S2": {
+      "csv": "S2.csv",
+      "events": "S2.events",
+      "rule_ns": 7200000,
+      "description": "A busy neighbor with a 2 ms budget in every 10 ms window"
+    },
+    "S4": {
+      "csv": "S4.csv",
+      "events": "S4.events",
+      "rule_ns": 12700000,
+      "description": "New threads started at a high priority while the group is lowered"
+    }
+  }
+}

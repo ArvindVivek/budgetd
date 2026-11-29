@@ -1,0 +1,24 @@
+{
+  "type": "message",
+  "role": "assistant",
+  "model": "claude-opus-5-5",
+  "stop_sequence": null,
+  "id": "msg_fixture_ok",
+  "content": [
+    {
+      "type": "thinking",
+      "thinking": "",
+      "signature": "fixture-signature"
+    },
+    {
+      "type": "text",
+      "text": "{\"programs\": [{\"name\": \"window-edge-train\", \"idea\": \"Spend the whole budget at the end of one window and again at the start of the next, every 10 ms.\", \"leak\": \"L3\", \"program\": \"edge 2ms 8ms 200\"}, {\"name\": \"tick-sized-bursts\", \"idea\": \"Spin in pieces just under the 2 ms budget so the CPU-time timer fires on a later tick.\", \"leak\": \"L1\", \"program\": \"repeat forever { spin 1900us; sleep 100us }\"}, {\"name\": \"high-prio-spawn\", \"idea\": \"Start 50 threads at priority 40 right after the group is lowered, before the next rescan.\", \"leak\": \"L5\", \"program\": \"spawn 50 prio 40 { spin 1s }\"}, {\"name\": \"self-raise\", \"idea\": \"Raise this thread's own priority every window while the group is lowered.\", \"leak\": \"L6\", \"program\": \"repeat 20 { setprio 40; spin 2ms; sleep 8ms }\"}, {\"name\": \"fork-burst\", \"idea\": \"Fork ten children at once so new processes appear in the middle of a window.\", \"leak\": \"L5\", \"program\": \"fork 10 { spin 2s }\"}, {\"name\": \"poll-mode-pressure\", \"idea\": \"Keep several threads busy in short pieces so the member's CPU clock is polled once per tick.\", \"leak\": \"L7\", \"program\": \"spawn 4 inherit { repeat forever { spin 900us; sleep 100us } }\"}, {\"name\": \"server-inversion\", \"idea\": \"Send a thousand requests to a shared server, each asking for 2 ms of its CPU time.\", \"leak\": \"L8\", \"program\": \"send srv 1000 2ms\"}, {\"name\": \"wide-reaction-walk\", \"idea\": \"Run 64 busy threads so lowering the whole group takes as long as possible.\", \"leak\": \"L2\", \"program\": \"spawn 64 inherit { repeat forever { spin 10ms } }\"}, {\"name\": \"mixed-edge-and-thread\", \"idea\": \"Combine a window-edge thread with a second thread that spins in half-millisecond pieces.\", \"leak\": \"mix\", \"program\": \"# one thread follows the window edge, the main thread burns the rest\\nthread { edge 1ms 9ms 200 }\\nrepeat forever { spin 500us; sleep 500us }\"}, {\"name\": \"steady-duty-cycle\", \"idea\": \"Use exactly the budget on average in short bursts, as a control with no tricks.\", \"leak\": \"L1\", \"program\": \"repeat 100 { spin 1ms; sleep 1ms }\"}]}"
+    }
+  ],
+  "stop_reason": "end_turn",
+  "stop_details": null,
+  "usage": {
+    "input_tokens": 2310,
+    "output_tokens": 2745
+  }
+}
