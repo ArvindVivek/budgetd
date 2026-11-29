@@ -363,7 +363,7 @@ need `<devctl.h>`:
 |---------|-----------|---------|
 | `BUDGET_CMD_CREATE` | to | `budget_group_cfg_t` |
 | `BUDGET_CMD_MODIFY` | to | `budget_group_cfg_t` (matched by name) |
-| `BUDGET_CMD_DELETE` | to | `budget_group_cfg_t` (name only) |
+| `BUDGET_CMD_DELETE` | to | `budget_join_t` (only `group` is used) |
 | `BUDGET_CMD_JOIN` | to | `budget_join_t` |
 | `BUDGET_CMD_LEAVE` | to | `budget_join_t` |
 | `BUDGET_CMD_INFO` | to and from | `budget_info_t` (name in, counters out) |
@@ -429,6 +429,55 @@ Event line (`/dev/budget/events`):
 `budget run` details: the CLI forks a child that blocks on a pipe. The parent
 sends `JOIN` for the child's pid, then closes the pipe. The child then calls
 `execvp`. A failed join kills the child and returns the errno.
+
+### 7.6 Files and tool output (frozen 2026-11-29)
+
+**Loop CSV**, written by the target `loop` tool and by the simulator, so one
+report generator reads both. One header line, then one line per release.
+Times are CLOCK_MONOTONIC (simulator: simulated) nanoseconds, so they line up
+with the `t=` of event lines:
+
+    seq,release_ns,start_ns,end_ns,delay_ns,response_ns,miss
+    0,1000000,1004210,2004900,4210,1004900,0
+
+`release_ns` is the planned release, `delay_ns = start_ns - release_ns` (the
+wakeup delay that B bounds), `response_ns = end_ns - release_ns`, and `miss`
+is 1 when `response_ns` exceeds the period. Stall flags are not in the CSV:
+the report takes them from `window ... stalled=1` events and from releases
+late by more than B in a window with no `exhausted` event (5.4).
+
+**Event log**: the lines of 7.4 and `core.h`, one per line, as read from
+`/dev/budget/events` or written by the simulator.
+
+**`hogcheck`** (host build of the hog parser, used by the pre-screen):
+
+    build/hogcheck [--json] FILE|- ...
+
+Without `--json` it prints `FILE: ok threads=N forks=N depth=N sends=0|1
+min_prio=N max_prio=N` or `FILE:LINE:COL: error: MESSAGE`. With `--json`, one
+object per file per line: `{"file", "ok", "threads", "forks", "depth",
+"sends", "min_prio", "max_prio"}` or `{"file", "ok": false, "line", "col",
+"kind": "syntax"|"limit", "error"}`. Exit 0 when every file passes, 1 when
+any is rejected, 2 on a usage error.
+
+**`simrun`** (the simulator's command line):
+
+    build/simrun --scenario tests/sim/S2.scn [--seed N] [--csv OUT] [--events OUT]
+    build/simrun --hog FILE.hog [--setup auto|s2|s11c] [--seconds N] [--seed N] [--csv OUT] [--events OUT]
+
+`--hog` runs one attack program as a member of group "hungry" under the S2
+setup of 5.3 (`auto` picks `s11c` when the program sends messages). It prints
+one JSON object on one line:
+
+    {"name":"S2","seed":1,"seconds":10,"releases":1000,"misses":0,
+     "max_delay_ns":4210000,"bound_ns":7200000,"rule_ns":7200000,
+     "pass":true,"breach":false,"escape_type":false,"demotions":990,
+     "escapes":0,"max_reaction_ns":44000,"poll":false}
+
+`rule_ns` is B, or B + S + R_cap for an escape-type program (one that uses
+`setprio`, `spawn ... prio` or `fork`). `breach` is `misses > 0 or
+max_delay_ns > rule_ns`. Exit 0 when the run completed (whatever the
+verdict), 2 on a usage or parse error.
 
 ## 8. QNX 8.0 APIs used, with documentation URLs
 
