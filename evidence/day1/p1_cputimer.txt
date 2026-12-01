@@ -1,0 +1,17 @@
+PROBE D1 tick INFO tick_ns=1000000
+PROBE D1 getcpuclockid PASS phase=pinned1 clock=1075249152 ClockId=1075249152
+PROBE D1 read_other_clock PASS phase=pinned1 err=none
+PROBE D1 timer_on_other_clock PASS phase=pinned1 event=unregistered
+PROBE D1 second_timer_eagain PASS phase=pinned1 err=Resource temporarily unavailable
+PROBE D1 pulse_delivered PASS phase=pinned1 got=200 missing=0
+PROBE D1 never_early PASS phase=pinned1 early=0
+PROBE D1 overshoot FAIL phase=pinned1 min_ns=1841883 mean_ns=1960186 max_ns=2861086 limit_ns=1500000
+PROBE D1 thread_clock_other_process INFO phase=pinned1 ClockId(pid,2)=1075249154 read=ok ns=893474048
+PROBE D1 getcpuclockid PASS phase=unpinned4 clock=1075249152 ClockId=1075249152
+PROBE D1 read_other_clock PASS phase=unpinned4 err=none
+PROBE D1 timer_on_other_clock PASS phase=unpinned4 event=unregistered
+PROBE D1 second_timer_eagain PASS phase=unpinned4 err=Resource temporarily unavailable
+PROBE D1 pulse_delivered PASS phase=unpinned4 got=200 missing=0
+PROBE D1 never_early PASS phase=unpinned4 early=0
+PROBE D1 overshoot INFO phase=unpinned4 min_ns=1029802 mean_ns=1912613 max_ns=2245030 limit_ns=1500000
+PROBE D1 thread_clock_other_process INFO phase=unpinned4 ClockId(pid,2)=1075249154 read=ok ns=95736

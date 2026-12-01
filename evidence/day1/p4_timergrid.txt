@@ -1,0 +1,13 @@
+PROBE D4 tick_timer_every_tick PASS tick_ns=1000000 pulses=2000 span_ns=2000984964 gap_min_ns=689543 gap_max_ns=1852776 gaps_of_2_ticks_or_more=0
+PROBE D4 overshoot FAIL method=process_timer budget_us=500 trials=300 min_ns=564173 mean_ns=1078006 max_ns=1659737 at_or_over_limit=22 limit_ns=1500000
+PROBE D4 overshoot PASS method=thread_timer budget_us=500 trials=300 min_ns=46702 mean_ns=557408 max_ns=1091373 at_or_over_limit=0 limit_ns=1500000
+PROBE D4 overshoot PASS method=tick_poll budget_us=500 trials=300 min_ns=7474 mean_ns=505609 max_ns=1032038 at_or_over_limit=0 limit_ns=1500000
+PROBE D4 overshoot FAIL method=process_timer budget_us=2000 trials=300 min_ns=29320 mean_ns=1507206 max_ns=2577656 at_or_over_limit=167 limit_ns=1500000
+PROBE D4 overshoot PASS method=thread_timer budget_us=2000 trials=300 min_ns=42193 mean_ns=550030 max_ns=1057584 at_or_over_limit=0 limit_ns=1500000
+PROBE D4 overshoot PASS method=tick_poll budget_us=2000 trials=300 min_ns=5490 mean_ns=499924 max_ns=1009435 at_or_over_limit=0 limit_ns=1500000
+PROBE D4 overshoot PASS method=process_timer budget_us=3000 trials=300 min_ns=40310 mean_ns=554373 max_ns=1212280 at_or_over_limit=0 limit_ns=1500000
+PROBE D4 overshoot PASS method=thread_timer budget_us=3000 trials=300 min_ns=43413 mean_ns=546118 max_ns=1054456 at_or_over_limit=0 limit_ns=1500000
+PROBE D4 overshoot PASS method=tick_poll budget_us=3000 trials=300 min_ns=2109 mean_ns=496130 max_ns=998431 at_or_over_limit=0 limit_ns=1500000
+PROBE D4 overshoot FAIL method=process_timer budget_us=10000 trials=300 min_ns=954787 mean_ns=1486328 max_ns=2051169 at_or_over_limit=148 limit_ns=1500000
+PROBE D4 overshoot PASS method=thread_timer budget_us=10000 trials=300 min_ns=47848 mean_ns=553438 max_ns=1281130 at_or_over_limit=0 limit_ns=1500000
+PROBE D4 overshoot PASS method=tick_poll budget_us=10000 trials=300 min_ns=1182 mean_ns=490501 max_ns=1019510 at_or_over_limit=0 limit_ns=1500000

@@ -1,0 +1,58 @@
+PROBE D1 tick INFO tick_ns=1000000
+PROBE D1 getcpuclockid PASS phase=pinned1 clock=1075249152 ClockId=1075249152
+PROBE D1 read_other_clock PASS phase=pinned1 err=none
+PROBE D1 timer_on_other_clock PASS phase=pinned1 event=unregistered
+PROBE D1 second_timer_eagain PASS phase=pinned1 err=Resource temporarily unavailable
+PROBE D1 pulse_delivered PASS phase=pinned1 got=200 missing=0
+PROBE D1 never_early PASS phase=pinned1 early=0
+PROBE D1 overshoot FAIL phase=pinned1 min_ns=1841883 mean_ns=1960186 max_ns=2861086 limit_ns=1500000
+PROBE D1 thread_clock_other_process INFO phase=pinned1 ClockId(pid,2)=1075249154 read=ok ns=893474048
+PROBE D1 getcpuclockid PASS phase=unpinned4 clock=1075249152 ClockId=1075249152
+PROBE D1 read_other_clock PASS phase=unpinned4 err=none
+PROBE D1 timer_on_other_clock PASS phase=unpinned4 event=unregistered
+PROBE D1 second_timer_eagain PASS phase=unpinned4 err=Resource temporarily unavailable
+PROBE D1 pulse_delivered PASS phase=unpinned4 got=200 missing=0
+PROBE D1 never_early PASS phase=unpinned4 early=0
+PROBE D1 overshoot INFO phase=unpinned4 min_ns=1029802 mean_ns=1912613 max_ns=2245030 limit_ns=1500000
+PROBE D1 thread_clock_other_process INFO phase=unpinned4 ClockId(pid,2)=1075249154 read=ok ns=95736
+PROBE D2 proc_info PASS err=none pid=1261591 parent=1257494 num_threads=10 start_time=1796096077885916858
+PROBE D2 tidstatus PASS tag=full_abilities threads=10 first_prio=30
+PROBE D2 demote PASS tag=full_abilities threads=10 failed=0 err=none
+PROBE D2 reaction_walk PASS tag=full_abilities walk_ns=3028 threads=10 cap_ns=500000
+PROBE D2 readback_demoted PASS tag=full_abilities
+PROBE D2 newborn_inherits_demotion INFO tag=full_abilities newborn=3 above_demote=0
+PROBE D2 restore PASS tag=full_abilities failed=0 walk_ns=3097
+PROBE D2 readback_restored PASS tag=full_abilities
+PROBE D2 ability_lockdown PASS err=none
+PROBE D2 tidstatus PASS tag=locked_abilities threads=13 first_prio=30
+PROBE D2 demote PASS tag=locked_abilities threads=13 failed=0 err=none
+PROBE D2 reaction_walk PASS tag=locked_abilities walk_ns=2743 threads=13 cap_ns=500000
+PROBE D2 readback_demoted PASS tag=locked_abilities
+PROBE D2 newborn_inherits_demotion INFO tag=locked_abilities newborn=2 above_demote=0
+PROBE D2 restore PASS tag=locked_abilities failed=0 walk_ns=3746
+PROBE D2 readback_restored PASS tag=locked_abilities
+PROBE D2 lockdown_effective PASS fork_errno=Operation not permitted
+PROBE D3 phase INFO phase=quiet releases=199 wakes=199 ontime=199 missed=0 carried_in=0 max_late_ns=1113802 server_cpu_ns=0 flooder_cpu_ns=8604501 server_max_prio=10 server_min_real=10
+PROBE D3 phase INFO phase=flood releases=199 wakes=0 ontime=0 missed=199 carried_in=1 max_late_ns=0 server_cpu_ns=1998716163 flooder_cpu_ns=1314141 server_max_prio=30 server_min_real=30
+PROBE D3 phase INFO phase=demote_server releases=199 wakes=0 ontime=0 missed=199 carried_in=0 max_late_ns=0 server_cpu_ns=2000614726 flooder_cpu_ns=1149413 server_max_prio=30 server_min_real=30
+PROBE D3 phase INFO phase=demote_senders releases=199 wakes=200 ontime=200 missed=0 carried_in=1 max_late_ns=897791 server_cpu_ns=1793971977 flooder_cpu_ns=1228187 server_max_prio=5 server_min_real=5
+PROBE D3 baseline_clean PASS missed=0
+PROBE D3 flood_starves_loop PASS missed=199 of 199 (PASS means the attack reproduces)
+PROBE D3 attacker_clock_tiny PASS flooder_cpu_ns=1314141 server_cpu_ns=1998716163
+PROBE D3 server_demotion_relapses PASS server_max_prio=30 missed=199 (PASS means inheritance undid it)
+PROBE D3 relapse_keeps_real_priority INFO server_min_real=30 demote=5 (the receive also raised real_priority: prediction wrong)
+PROBE D3 blocked_pid_names_server PASS samples_blocked=182 blocked_pid=1277975 server=1277975
+PROBE D3 sender_demotion_fixes PASS missed=0 max_late_ns=897791 bound_ns=7200000 server_max_prio=5 carried_in=1
+PROBE D4 tick_timer_every_tick PASS tick_ns=1000000 pulses=2000 span_ns=2000984964 gap_min_ns=689543 gap_max_ns=1852776 gaps_of_2_ticks_or_more=0
+PROBE D4 overshoot FAIL method=process_timer budget_us=500 trials=300 min_ns=564173 mean_ns=1078006 max_ns=1659737 at_or_over_limit=22 limit_ns=1500000
+PROBE D4 overshoot PASS method=thread_timer budget_us=500 trials=300 min_ns=46702 mean_ns=557408 max_ns=1091373 at_or_over_limit=0 limit_ns=1500000
+PROBE D4 overshoot PASS method=tick_poll budget_us=500 trials=300 min_ns=7474 mean_ns=505609 max_ns=1032038 at_or_over_limit=0 limit_ns=1500000
+PROBE D4 overshoot FAIL method=process_timer budget_us=2000 trials=300 min_ns=29320 mean_ns=1507206 max_ns=2577656 at_or_over_limit=167 limit_ns=1500000
+PROBE D4 overshoot PASS method=thread_timer budget_us=2000 trials=300 min_ns=42193 mean_ns=550030 max_ns=1057584 at_or_over_limit=0 limit_ns=1500000
+PROBE D4 overshoot PASS method=tick_poll budget_us=2000 trials=300 min_ns=5490 mean_ns=499924 max_ns=1009435 at_or_over_limit=0 limit_ns=1500000
+PROBE D4 overshoot PASS method=process_timer budget_us=3000 trials=300 min_ns=40310 mean_ns=554373 max_ns=1212280 at_or_over_limit=0 limit_ns=1500000
+PROBE D4 overshoot PASS method=thread_timer budget_us=3000 trials=300 min_ns=43413 mean_ns=546118 max_ns=1054456 at_or_over_limit=0 limit_ns=1500000
+PROBE D4 overshoot PASS method=tick_poll budget_us=3000 trials=300 min_ns=2109 mean_ns=496130 max_ns=998431 at_or_over_limit=0 limit_ns=1500000
+PROBE D4 overshoot FAIL method=process_timer budget_us=10000 trials=300 min_ns=954787 mean_ns=1486328 max_ns=2051169 at_or_over_limit=148 limit_ns=1500000
+PROBE D4 overshoot PASS method=thread_timer budget_us=10000 trials=300 min_ns=47848 mean_ns=553438 max_ns=1281130 at_or_over_limit=0 limit_ns=1500000
+PROBE D4 overshoot PASS method=tick_poll budget_us=10000 trials=300 min_ns=1182 mean_ns=490501 max_ns=1019510 at_or_over_limit=0 limit_ns=1500000

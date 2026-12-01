@@ -1,0 +1,7 @@
+PROBE D5 kill INFO spinners=1 pin=1 policy=FIFO prio=9 main=spin signal=9 threads=1 result=dead after_ms=10
+PROBE D5 kill INFO spinners=2 pin=-1 policy=FIFO prio=9 main=spin signal=9 threads=2 result=dead after_ms=10
+PROBE D5 kill INFO spinners=4 pin=-1 policy=RR prio=9 main=spin signal=9 threads=4 result=dead after_ms=10
+PROBE D5 kill INFO spinners=4 pin=1 policy=FIFO prio=30 main=wait signal=9 threads=5 result=dead after_ms=10
+PROBE D5 kill INFO spinners=4 pin=1 policy=FIFO prio=30 main=wait signal=14 threads=5 result=dead after_ms=10
+PROBE D5 kill INFO spinners=4 pin=1 policy=FIFO prio=30 main=spin signal=9 threads=4 result=alive_after_3s threads_left=4 then_rr=still_alive
+PROBE D5 kill INFO spinners=4 pin=-1 policy=FIFO prio=9 main=spin signal=9 threads=2 result=alive_after_3s threads_left=2 then_rr=dead after_ms=10

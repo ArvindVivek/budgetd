@@ -1,0 +1,11 @@
+PROBE D3 phase INFO phase=quiet releases=199 wakes=199 ontime=199 missed=0 carried_in=0 max_late_ns=1113802 server_cpu_ns=0 flooder_cpu_ns=8604501 server_max_prio=10 server_min_real=10
+PROBE D3 phase INFO phase=flood releases=199 wakes=0 ontime=0 missed=199 carried_in=1 max_late_ns=0 server_cpu_ns=1998716163 flooder_cpu_ns=1314141 server_max_prio=30 server_min_real=30
+PROBE D3 phase INFO phase=demote_server releases=199 wakes=0 ontime=0 missed=199 carried_in=0 max_late_ns=0 server_cpu_ns=2000614726 flooder_cpu_ns=1149413 server_max_prio=30 server_min_real=30
+PROBE D3 phase INFO phase=demote_senders releases=199 wakes=200 ontime=200 missed=0 carried_in=1 max_late_ns=897791 server_cpu_ns=1793971977 flooder_cpu_ns=1228187 server_max_prio=5 server_min_real=5
+PROBE D3 baseline_clean PASS missed=0
+PROBE D3 flood_starves_loop PASS missed=199 of 199 (PASS means the attack reproduces)
+PROBE D3 attacker_clock_tiny PASS flooder_cpu_ns=1314141 server_cpu_ns=1998716163
+PROBE D3 server_demotion_relapses PASS server_max_prio=30 missed=199 (PASS means inheritance undid it)
+PROBE D3 relapse_keeps_real_priority INFO server_min_real=30 demote=5 (the receive also raised real_priority: prediction wrong)
+PROBE D3 blocked_pid_names_server PASS samples_blocked=182 blocked_pid=1277975 server=1277975
+PROBE D3 sender_demotion_fixes PASS missed=0 max_late_ns=897791 bound_ns=7200000 server_max_prio=5 carried_in=1

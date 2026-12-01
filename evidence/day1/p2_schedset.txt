@@ -1,0 +1,17 @@
+PROBE D2 proc_info PASS err=none pid=1261591 parent=1257494 num_threads=10 start_time=1796096077885916858
+PROBE D2 tidstatus PASS tag=full_abilities threads=10 first_prio=30
+PROBE D2 demote PASS tag=full_abilities threads=10 failed=0 err=none
+PROBE D2 reaction_walk PASS tag=full_abilities walk_ns=3028 threads=10 cap_ns=500000
+PROBE D2 readback_demoted PASS tag=full_abilities
+PROBE D2 newborn_inherits_demotion INFO tag=full_abilities newborn=3 above_demote=0
+PROBE D2 restore PASS tag=full_abilities failed=0 walk_ns=3097
+PROBE D2 readback_restored PASS tag=full_abilities
+PROBE D2 ability_lockdown PASS err=none
+PROBE D2 tidstatus PASS tag=locked_abilities threads=13 first_prio=30
+PROBE D2 demote PASS tag=locked_abilities threads=13 failed=0 err=none
+PROBE D2 reaction_walk PASS tag=locked_abilities walk_ns=2743 threads=13 cap_ns=500000
+PROBE D2 readback_demoted PASS tag=locked_abilities
+PROBE D2 newborn_inherits_demotion INFO tag=locked_abilities newborn=2 above_demote=0
+PROBE D2 restore PASS tag=locked_abilities failed=0 walk_ns=3746
+PROBE D2 readback_restored PASS tag=locked_abilities
+PROBE D2 lockdown_effective PASS fork_errno=Operation not permitted
