@@ -543,6 +543,29 @@ static void test_poll_mode(void)
 
 /* The default since 2026-11-30: no kernel CPU-time timer at all, every
  * member's clock is read on every tick. */
+/* The exhausted event says how late the poll that found the exhaustion came
+ * after the tick it was asked for: the part of the overshoot that is the
+ * machine's (a virtual CPU stopped by the host, design 5.3.2). */
+static void test_exhausted_reports_the_lateness_of_its_poll(void)
+{
+    fake_init();
+    core_opts_t o = fake_opts();
+    o.kernel_timer = 0;
+    budget_core_t *c = core_new(fake_plat(), &o);
+    budget_group_cfg_t g = fake_cfg("hungry", MS(10), MS(2), 5);
+    CHECK_I64(core_create(c, &g), 0);
+    fake_add_proc(100, 1, 5000);
+    fake_add_thread(100, 1, 30);
+    budget_join_t j = fake_join("hungry", 100, BUDGET_MEMBER_PROCESS);
+    CHECK_I64(core_join(c, &j), 0);
+    fake_run(c, 100, 1, MS(1), MS(1));
+    fake_burn(100, 1, MS(1));
+    fake_advance(MS(1) + 400000);               /* the poll comes 0.4 ms after its tick */
+    CHECK_I64(fake_deliver_due(c), 1);
+    CHECK_I64(fake_event_has("event=exhausted used_us=2000 overshoot_us=0 reaction_us=0 threads=1 senders=0 poll_late_us=400"), 1);
+    core_free(c);
+}
+
 static void test_poll_every_tick_is_the_default(void)
 {
     fake_init();
@@ -895,6 +918,7 @@ const tt_case_t group_cases[] = {
     { "group/window_stall_and_skip_ahead", test_window_stall_and_skip_ahead },
     { "group/poll_mode", test_poll_mode },
     { "group/poll_every_tick_is_the_default", test_poll_every_tick_is_the_default },
+    { "group/exhausted_reports_the_lateness_of_its_poll", test_exhausted_reports_the_lateness_of_its_poll },
     { "group/poll_wakes_on_the_next_tick", test_poll_wakes_on_the_next_tick },
     { "group/child_auto_join", test_child_auto_join },
     { "group/child_of_demoted_group_lowered_at_once", test_child_of_demoted_group_lowered_at_once },

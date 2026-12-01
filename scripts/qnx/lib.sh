@@ -28,6 +28,7 @@ cleanup() {
     [ -n "${sp:-}" ] && end_proc $sp
     [ -n "${lp:-}" ] && kill "$lp" 2> /dev/null
     [ -n "${cn:-}" ] && kill "$cn" 2> /dev/null
+    [ -n "${c0p:-}" ] && kill "$c0p" 2> /dev/null
     [ -n "${bd:-}" ] && kill -9 "$bd" 2> /dev/null
 }
 trap cleanup EXIT
@@ -108,6 +109,14 @@ rules_from_bound() {
 start_loop() {
     "$bin/canary" -s $(($1 + 2)) -o "$out/canary.csv" > "$out/canary.txt" 2>&1 &
     cn=$!
+    # CANARY0=1: a second canary on budgetd's CPU, 1 ms buckets, priority 61 (above
+    # budgetd's 60, below nothing it must not delay). A poll of budgetd that comes
+    # late because that CPU was stopped shows there too (design 5.3.2); only S2 asks.
+    c0p=
+    if [ -n "${CANARY0:-}" ]; then
+        "$bin/canary" -p 61 -c 0 -b 1 -s $(($1 + 2)) -o "$out/canary0.csv" > "$out/canary0.txt" 2>&1 &
+        c0p=$!
+    fi
     "$bin/loop" -s "$1" -o "$out/loop.csv" > "$out/loop.txt" 2>&1 &
     lp=$!
 }
@@ -115,6 +124,7 @@ start_loop() {
 wait_loop() {
     wait "$lp"
     wait "$cn"
+    [ -n "${c0p:-}" ] && wait "$c0p"
 }
 
 # end_proc PID...: SIGKILL, and make sure it lands. On QNX 8.0 the signal is

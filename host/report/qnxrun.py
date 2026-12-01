@@ -48,6 +48,9 @@ CANARY_LATE_NS = 500_000      # half a 1 ms tick
 # a tick, so it is up to one tick late on a healthy machine, and on some boots
 # a whole tick late every time (design 5.3.2): that is not a stall.
 BUDGETD_LATE_US = 1500
+# Registered overshoot at exhaustion: one tick of polling plus the reaction cap
+# (design 5.3). Above it, the guest's CPU 0 must have been late (design 5.3.2).
+OVERSHOOT_LIMIT_US = 1500
 LOOP_COLUMNS = ["seq", "release_ns", "start_ns", "end_ns", "delay_ns", "response_ns", "miss"]
 
 
@@ -208,6 +211,61 @@ def event_counts(run_dir):
     return out
 
 
+def exhaust_events(run_dir):
+    """[(t_ns, overshoot_us, poll_late_us, reaction_us)] of every exhausted event."""
+    p = run_dir / "events.log"
+    out = []
+    if not exists_any(p):
+        return out
+    with open_text(p) as f:
+        for line in f:
+            if " event=exhausted " not in line:
+                continue
+            t = re.match(r"t=(\d+)", line)
+            o = re.search(r"overshoot_us=(-?\d+)", line)
+            if not (t and o):
+                continue
+            pl = re.search(r"poll_late_us=(\d+)", line)
+            rc = re.search(r"reaction_us=(\d+)", line)
+            out.append((int(t.group(1)), int(o.group(1)), int(pl.group(1)) if pl else 0,
+                        int(rc.group(1)) if rc else 0))
+    return out
+
+
+def overshoot_summary(run_dir):
+    """Overshoot at exhaustion, and what explains the windows above the registered
+    limit: a second canary on budgetd's CPU (canary0.csv) that was late, by at
+    least the excess, in the interval from the tick the poll was asked for to the
+    end of the lowering. Returns None when the run has no exhausted event."""
+    ex = exhaust_events(run_dir)
+    if not ex:
+        return None
+    vals = sorted(e[1] for e in ex)
+    over = [e for e in ex if e[1] > OVERSHOOT_LIMIT_US]
+    c0 = read_canary(run_dir / "canary0.csv")
+    res = {
+        "n": len(ex),
+        "median_us": percentile(vals, 0.50),
+        "p99_us": percentile(vals, 0.99),
+        "max_us": vals[-1],
+        "over": len(over),
+        "unexplained": "",
+        "canary0_max_late_ns": "",
+    }
+    if c0:
+        starts = sorted(c0)
+        res["canary0_max_late_ns"] = max(v[1] for v in c0.values())
+        unexplained = 0
+        for t, ov, pl, rc in over:
+            lo = bisect.bisect_left(starts, t - (pl + rc) * 1000 - 1_500_000)
+            hi = bisect.bisect_right(starts, t)
+            late = max((c0[k][1] for k in starts[lo:hi]), default=0)
+            if late < (ov - OVERSHOOT_LIMIT_US) * 1000:
+                unexplained += 1
+        res["unexplained"] = unexplained
+    return res
+
+
 def summarize(run_dir, name):
     rows = read_loop(run_dir / "loop.csv")
     canary = read_canary(run_dir / "canary.csv")
@@ -233,6 +291,7 @@ def summarize(run_dir, name):
                     budgetd_only += 1
     cpu = budgetd_cpu(run_dir)
     ev = event_counts(run_dir)
+    osum = overshoot_summary(run_dir)
     return {
         "run": name,
         "releases": len(rows),
@@ -264,6 +323,11 @@ def summarize(run_dir, name):
         "stalled_windows": ev["stalled"],
         "max_reaction_us": ev["max_reaction_us"],
         "max_overshoot_us": ev["max_overshoot_us"],
+        "overshoot_median_us": osum["median_us"] if osum else "",
+        "overshoot_p99_us": osum["p99_us"] if osum else "",
+        "overshoot_over_limit": osum["over"] if osum else "",
+        "overshoot_unexplained": osum["unexplained"] if osum else "",
+        "canary0_max_late_ns": osum["canary0_max_late_ns"] if osum else "",
     }, rows, canary
 
 
@@ -349,6 +413,26 @@ def main(argv=None):
             ms(r["rule_ns"]), r["verdict"], ms(r["canary_max_late_ns"]),
             r["late_with_canary"], r["late_budgetd_events_late"],
             r["late_attributable_to_group"], r["budgetd_cpu_percent"]))
+    # Overshoot at exhaustion: how far past its budget a group got before budgetd
+    # lowered it, per run, with the windows above the registered limit.
+    over_rows = [r for r in out if r["overshoot_median_us"] != ""]
+    if over_rows:
+        lines.append("")
+        lines.append("Overshoot at exhaustion, from budgetd's `exhausted` events "
+                     "(registered: %.1f ms, one tick of polling plus the reaction cap; "
+                     "above it, the CPU-0 canary must have been late by at least the excess):"
+                     % (OVERSHOOT_LIMIT_US / 1000))
+        lines.append("")
+        lines.append("| Run | Exhaustions | Median (ms) | p99 (ms) | Max (ms) | Over the limit "
+                     "| Of those, no late CPU-0 canary | CPU-0 canary worst (ms) |")
+        lines.append("|---|---|---|---|---|---|---|---|")
+        for r in over_rows:
+            lines.append("| %s | %d | %.3f | %.3f | %.3f | %d | %s | %s |" % (
+                r["run"], r["exhausted"], r["overshoot_median_us"] / 1000,
+                r["overshoot_p99_us"] / 1000, r["max_overshoot_us"] / 1000,
+                r["overshoot_over_limit"],
+                r["overshoot_unexplained"] if r["overshoot_unexplained"] != "" else "not measured",
+                ms(r["canary0_max_late_ns"]) if r["canary0_max_late_ns"] != "" else ""))
     # Runs judged by something other than a loop (S8: the journal).
     for v in sorted(root.rglob("verdict.txt")):
         if not (v.parent / "loop.csv").exists():

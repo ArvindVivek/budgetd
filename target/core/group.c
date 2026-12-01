@@ -62,6 +62,7 @@ typedef struct {
     int                cancelled;  /* bankrupt=cancel fired: Bc is 0 until restart */
     int64_t            hold_start; /* a server group holds its senders low since, 0 = no */
     int64_t            idle_since; /* its servers have been idle since, 0 = busy */
+    int64_t            poll_planned; /* the tick the next POLL pulse was asked for, 0 = none */
     uint64_t           holds;      /* times the senders were held at a window edge */
     int64_t            held_ns;    /* total time senders were held past a window edge */
 } group_t;
@@ -760,11 +761,24 @@ static void go_demoted(budget_core_t *c, group_t *g, int64_t used, int64_t t0, i
     }
     c->p->wake_cancel(c->p->ctx, BUDGET_PULSE_POLL, tok);
     c->p->wake_at(c->p->ctx, BUDGET_PULSE_RESCAN, tok, next_tick(c, now(c)));
-    emit(c, g->cfg.name, "exhausted", "used_us=%lld overshoot_us=%lld reaction_us=%lld threads=%d senders=%d",
-         us(used), us(over > 0 ? over : 0), us(r), threads, senders);
+    /* How late the poll that found the exhaustion came after the tick it was
+     * asked for; 0 when a CPU-time timer found it (-m timer). */
+    int64_t pl = g->poll_planned && t0 > g->poll_planned ? t0 - g->poll_planned : 0;
+    emit(c, g->cfg.name, "exhausted",
+         "used_us=%lld overshoot_us=%lld reaction_us=%lld threads=%d senders=%d poll_late_us=%lld",
+         us(used), us(over > 0 ? over : 0), us(r), threads, senders, us(pl));
     if (bankrupt)
         apply_bankrupt(c, g, used);
     reap_dead(c);
+}
+
+/* Ask for the next POLL pulse at the next tick and remember which tick, so
+ * that a later exhaustion can say how late the pulse that found it came
+ * (poll_late_us in the exhausted event, design 5.3.2). */
+static void arm_poll(budget_core_t *c, group_t *g, int64_t from)
+{
+    g->poll_planned = next_tick(c, from);
+    c->p->wake_at(c->p->ctx, BUDGET_PULSE_POLL, token(c, g), g->poll_planned);
 }
 
 /* Re-read the clocks and move ARMED/POLL -> CRITICAL -> DEMOTED as the
@@ -838,7 +852,7 @@ static int add_member(budget_core_t *c, group_t *g, const plat_proc_t *pi, uint3
         if (g->state == BUDGET_ST_ARMED)
             g->state = BUDGET_ST_POLL;
         if (g->npoll == 1 && g->state != BUDGET_ST_DEMOTED)
-            c->p->wake_at(c->p->ctx, BUDGET_PULSE_POLL, token(c, g), next_tick(c, now(c)));
+            arm_poll(c, g, now(c));
     }
     if (g->state == BUDGET_ST_DEMOTED)
         demote_member(c, g, mp, 0, 0);
@@ -905,7 +919,7 @@ static void on_window(budget_core_t *c, group_t *g)
     }
     arm_timers(c, g, g->cfg.budget_ns);
     if (g->npoll)
-        c->p->wake_at(c->p->ctx, BUDGET_PULSE_POLL, tok, next_tick(c, t));
+        arm_poll(c, g, t);
     int64_t W = g->cfg.window_ns;
     g->planned += W;
     if (g->planned <= t)   /* skip the whole windows a stall swallowed */
@@ -967,7 +981,7 @@ static void on_poll(budget_core_t *c, group_t *g)
         return;
     evaluate(c, g, now(c));
     if (g->npoll && g->state != BUDGET_ST_DEMOTED)
-        c->p->wake_at(c->p->ctx, BUDGET_PULSE_POLL, token(c, g), next_tick(c, now(c)));
+        arm_poll(c, g, now(c));
 }
 
 static void on_exhausted(budget_core_t *c, int32_t cookie)

@@ -189,7 +189,9 @@ S1)
 S2)
     new_out S2
     j0_load
+    CANARY0=1
     budgeted "${S2_SECS:-600}" hog8 B
+    CANARY0=
     ;;
 S2T)
     # The mechanism of the first registration, against its own rule: a kernel
