@@ -429,6 +429,11 @@ static void bd_step(sim_t *s, sim_thread_t *t)
     s->bd.pulses++;
     s->bd.in_handler = 1;
     s->bd.fixed_pending = 1;
+    /* The leak audit cuts windows here, not where the window event is
+     * written: the restore walk in between takes time, and threads it has
+     * already put back are running in the new window. */
+    for (int32_t i = 0; i < s->nprocs; i++)
+        s->procs[i].hi_edge_ns = s->procs[i].hi_cpu_ns;
     if (code == BD_RESTART_CODE) {
         s->bd.core = core_new(&s->bd.ops, &s->bd.opts);
         if (!s->bd.core || core_start(s->bd.core) != 0)

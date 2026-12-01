@@ -261,7 +261,7 @@ static void cfg_defaults(sim_cfg_t *c)
     c->loop_first_ns = -1;
     c->crash_at_ns = -1;
     c->ex_misses = c->ex_loop_misses = c->ex_miss_min_ppm = c->ex_breach_events = -1;
-    c->ex_escape = c->ex_child_join = c->ex_restore = c->ex_poll = -1;
+    c->ex_escape = c->ex_child_join = c->ex_restore = c->ex_poll = c->ex_leak = -1;
 }
 
 void sim_cfg_free(sim_cfg_t *cfg)
@@ -317,6 +317,7 @@ static int rec_group(sim_cfg_t *c, char *v, const char **why)
         else if (!strcmp(k, "critical_prio")) { rc = parse_int(x, &n); g->cfg.critical_prio = (int32_t)n; }
         else if (!strcmp(k, "bg")) { rc = parse_int(x, &n); g->cfg.bg_prio = (int32_t)n; }
         else if (!strcmp(k, "demote_senders")) { rc = parse_int(x, &n); g->cfg.demote_senders = n != 0; }
+        else if (!strcmp(k, "after")) rc = parse_dur(x, 0, &g->after_ns);
         else if (!strcmp(k, "mode")) {
             if (!strcmp(x, "demote")) g->cfg.mode = BUDGET_MODE_DEMOTE;
             else if (!strcmp(x, "sporadic")) g->cfg.mode = BUDGET_MODE_SPORADIC;
@@ -484,10 +485,10 @@ static int apply(sim_cfg_t *c, const char *k, char *v, const char **why)
     else if (!strcmp(k, "restart_after")) rc = parse_dur(v, 0, &c->restart_after_ns);
     else if (!strcmp(k, "attacks")) {
         if (strlen(v) >= sizeof c->attacks) rc = EINVAL;
-        else snprintf(c->attacks, sizeof c->attacks, "%s", v);
+        else memcpy(c->attacks, v, strlen(v) + 1);
     } else if (!strcmp(k, "setup")) {
         if (strcmp(v, "auto") && strcmp(v, "s2") && strcmp(v, "s11c")) rc = EINVAL;
-        else snprintf(c->setup, sizeof c->setup, "%s", v);
+        else memcpy(c->setup, v, strlen(v) + 1);
     } else if (!strcmp(k, "expect_misses")) rc = parse_int(v, &c->ex_misses);
     else if (!strcmp(k, "expect_loop_misses")) rc = parse_int(v, &c->ex_loop_misses);
     else if (!strcmp(k, "expect_miss_min_ppm")) rc = parse_int(v, &c->ex_miss_min_ppm);
@@ -496,7 +497,8 @@ static int apply(sim_cfg_t *c, const char *k, char *v, const char **why)
         if (!strcmp(v, "B")) c->ex_delay = 1;
         else if (!strcmp(v, "B+E")) c->ex_delay = 2;
         else rc = EINVAL;
-    } else if (!strcmp(k, "expect_escape")) rc = rule_word(v, "E", &c->ex_escape);
+    } else if (!strcmp(k, "expect_leak")) rc = rule_word(v, "L", &c->ex_leak);
+    else if (!strcmp(k, "expect_escape")) rc = rule_word(v, "E", &c->ex_escape);
     else if (!strcmp(k, "expect_child_join")) rc = rule_word(v, "W", &c->ex_child_join);
     else if (!strcmp(k, "expect_restore")) rc = rule_word(v, "W", &c->ex_restore);
     else if (!strcmp(k, "expect_poll")) rc = rule_word(v, "1", &c->ex_poll);
@@ -623,6 +625,7 @@ int sim_setup_config(const char *setup, const char *hog_text, const char *hog_so
     cfg->ex_misses = 0;
     cfg->ex_breach_events = 0;
     cfg->ex_delay = 1;   /* sim_run widens it to B+E for an escape-type program */
+    cfg->ex_leak = 1;    /* and the per-window leak rule likewise */
     return 0;
 }
 
@@ -646,6 +649,10 @@ typedef struct {
     int64_t          snap_dem, snap_esc, snap_react;
     int32_t          server_pid[SIM_MAX_SERVERS];
     int              npending, escapes_seen, rep;
+    int64_t          leak_over;   /* largest (leak - L_g) seen */
+    int              leak_seen;
+    int              esc_k[BUDGET_MAX_GROUPS];   /* rescans that caught an escape, this window */
+    int64_t          esc_t[BUDGET_MAX_GROUPS];   /* time of the last of them */
     /* every join made, so a restarted budgetd can reapply them */
     budget_join_t    joins[SIM_MAX_HOGS * SIM_MAX_GROUPS + SIM_MAX_SERVERS];
     int              njoins;
@@ -659,14 +666,21 @@ static budget_core_t *core_of(const sim_t *s)
 static int bad(sim_result_t *res, const char *msg, const char *what);
 
 /* The groups of the configuration, each replicated r->rep times. */
-static int create_groups(run_t *r)
+/* at >= 0: the first creation, at that time; a group with after= is created
+ * that much later than the one before it, so their windows are out of
+ * phase. at < 0: a restart, everything at once from inside the handler. */
+static int create_groups(run_t *r, int64_t at)
 {
     budget_core_t *core = core_of(r->s);
     for (int k = 1; k <= r->rep && core; k++)
         for (int i = 0; i < r->cfg->ngroups; i++) {
             budget_group_cfg_t g = r->cfg->groups[i].cfg;
+            if (at >= 0 && r->cfg->groups[i].after_ns > 0) {
+                at += r->cfg->groups[i].after_ns;
+                sim_run_until(r->s, at);
+            }
             if (r->rep > 1)
-                snprintf(g.name, sizeof g.name, "%.12s%d", r->cfg->groups[i].name, k);
+                snprintf(g.name, sizeof g.name, "%.12s%d", r->cfg->groups[i].name, k % 100);
             int e = core_create(core, &g);
             if (e) {
                 char m[64];
@@ -696,7 +710,7 @@ static int join(run_t *r, const char *group, int32_t pid, uint32_t kind)
 static void h_restart(sim_t *s, void *arg)
 {
     run_t *r = arg;
-    if (create_groups(r) != 0) {
+    if (create_groups(r, -1) != 0) {
         s->errors++;
         return;
     }
@@ -801,6 +815,61 @@ static void h_prio_set(sim_t *s, sim_thread_t *t, int32_t old, int32_t prio, int
         escape_begin(r, t);
 }
 
+/* Leak audit (expect_leak): a window of group gi (core_info_at order) just
+ * ended. What its members used at or above the loop's priority on the loop's
+ * CPUs since the previous edge must fit in L_g, the term the bound sums. A
+ * member that died inside the window is not counted, so this can only
+ * under-report. */
+static void leak_audit(run_t *r, int gi, const budget_info_t *info)
+{
+    sim_t *s = r->s;
+    budget_core_t *c = core_of(s);
+    if (!c || s->hi_prio <= 0 || info->cfg.mode != BUDGET_MODE_DEMOTE)
+        return;
+    int32_t pids[BUDGET_MAX_MEMBERS];
+    int n = 0;
+    if (core_members(c, info->cfg.name, pids, BUDGET_MAX_MEMBERS, &n) != 0)
+        return;
+    int64_t leak = 0;
+    for (int i = 0; i < n && i < BUDGET_MAX_MEMBERS; i++) {
+        sim_proc_t *p = sim_proc(s, pids[i]);
+        if (!p)
+            continue;
+        int64_t edge = s->bd.in_handler ? p->hi_edge_ns : p->hi_cpu_ns;
+        leak += edge - p->hi_mark_ns;
+        p->hi_mark_ns = edge;
+    }
+    bound_group_t all[BOUND_MAX_GROUPS];
+    int ng = core_bound_groups(c, all, BOUND_MAX_GROUPS);
+    if (gi < 0 || gi >= ng || gi >= BOUND_MAX_GROUPS)
+        return;
+    int64_t maxw = 0;
+    for (int i = 0; i < ng && i < BOUND_MAX_GROUPS; i++)
+        if (all[i].window_ns > maxw)
+            maxw = all[i].window_ns;
+    bound_sys_t sys = { r->cfg->tick_ns, r->cfg->reaction_cap_ns, maxw / 2 };
+    int64_t rule = bound_leak_ns(&all[gi], &sys);
+    if (rule < 0)
+        return;
+    /* The escape allowance, S + P + R_cap per escape (design 5.2), where the
+     * delay rule has it too: once for each rescan of this window that caught
+     * one, and once more for an escape-type program, whose last escape the
+     * window edge itself may have ended without a rescan. A .scn file that
+     * asks for plain B gets plain L. */
+    if (gi < BUDGET_MAX_GROUPS) {
+        int k = r->esc_k[gi] + (r->res->escape_type ? 1 : 0);
+        r->esc_k[gi] = 0;
+        if (r->cfg->ex_delay != 1 || r->cfg->setup[0])
+            rule += k * (sys.rescan_ns + sys.tick_ns + sys.reaction_ns);
+    }
+    if (!r->leak_seen || leak - rule > r->leak_over) {
+        r->leak_seen = 1;
+        r->leak_over = leak - rule;
+        r->res->max_leak_ns = leak;
+        r->res->leak_rule_ns = rule;
+    }
+}
+
 static void h_event(sim_t *s, const char *line, void *arg)
 {
     run_t *r = arg;
@@ -815,7 +884,8 @@ static void h_event(sim_t *s, const char *line, void *arg)
             pr->join_ns = s->now;
         return;
     }
-    if (strncmp(ev, "window ", 7) != 0 || r->npending == 0)
+    int is_escape = !strncmp(ev, "escape ", 7);
+    if (!is_escape && strncmp(ev, "window ", 7) != 0)
         return;
     const char *g = strstr(line, " group=");
     budget_core_t *c = core_of(s);
@@ -829,6 +899,17 @@ static void h_event(sim_t *s, const char *line, void *arg)
         if (core_info_at(c, i, &info) != 0 || strlen(info.cfg.name) != len ||
             strncmp(info.cfg.name, g, len) != 0)
             continue;
+        if (is_escape) {
+            /* one rescan logs a line per thread it caught, all at one time */
+            if (i < BUDGET_MAX_GROUPS && (r->esc_k[i] == 0 || r->esc_t[i] != s->now)) {
+                r->esc_k[i]++;
+                r->esc_t[i] = s->now;
+            }
+            break;
+        }
+        leak_audit(r, i, &info);
+        if (r->npending == 0)
+            break;
         /* the window ended the DEMOTED state: an escape not caught by now
          * lasted until here */
         for (int32_t k = 0; k < s->nlive; k++) {
@@ -936,6 +1017,11 @@ static void judge(const sim_cfg_t *cfg, sim_result_t *res, int nchildren_late)
         else if (res->max_delay_ns > res->rule_ns)
             fail(res, "max delay %lld ns > rule %lld ns", res->max_delay_ns, res->rule_ns);
     }
+    if (cfg->ex_leak > 0 && res->leak_rule_ns >= 0 && res->max_leak_ns > res->leak_rule_ns)
+        fail(res, res->max_reaction_ns > cfg->reaction_cap_ns
+                      ? "a group ran %lld ns above the loop in one window > L %lld ns (reaction over R_cap, logged by budgetd)"
+                      : "a group ran %lld ns above the loop in one window > L %lld ns",
+             res->max_leak_ns, res->leak_rule_ns);
     if (cfg->ex_breach_events >= 0 && res->breach_events > cfg->ex_breach_events)
         fail(res, "core breach events %lld > %lld", res->breach_events, cfg->ex_breach_events);
     if (cfg->ex_escape > 0) {
@@ -991,6 +1077,11 @@ static void agg_cb(const char *path, const sim_result_t *r, void *arg)
         g->rule_ns = r->rule_ns;
     if (r->max_reaction_ns > g->max_reaction_ns)
         g->max_reaction_ns = r->max_reaction_ns;
+    if (r->leak_rule_ns >= 0 &&
+        (g->leak_rule_ns < 0 || r->max_leak_ns - r->leak_rule_ns > g->max_leak_ns - g->leak_rule_ns)) {
+        g->max_leak_ns = r->max_leak_ns;
+        g->leak_rule_ns = r->leak_rule_ns;
+    }
     g->demotions += r->demotions;
     g->escapes += r->escapes;
     g->breach_events += r->breach_events;
@@ -1000,7 +1091,7 @@ static void agg_cb(const char *path, const sim_result_t *r, void *arg)
     if (r->breach || !r->pass) {
         g->pass = 0;
         if (!g->why[0])
-            snprintf(g->why, sizeof g->why, "%s: %s", path, r->why[0] ? r->why : "breach");
+            snprintf(g->why, sizeof g->why, "%.60s: %.96s", path, r->why[0] ? r->why : "breach");
     }
 }
 
@@ -1032,6 +1123,7 @@ int sim_run(const sim_cfg_t *cfg, const sim_run_opts_t *o, sim_result_t *res)
     res->seed = o->seed >= 0 ? (uint32_t)o->seed : cfg->seed;
     res->run_ns = o->run_ns > 0 ? o->run_ns : cfg->run_ns;
     res->j0_ns = res->bound_ns = res->response_bound_ns = res->escape_ns = res->rule_ns = -1;
+    res->max_leak_ns = res->leak_rule_ns = -1;
     if (cfg->attacks[0])
         return run_attacks(cfg, o, res);
 
@@ -1076,6 +1168,10 @@ int sim_run(const sim_cfg_t *cfg, const sim_run_opts_t *o, sim_result_t *res)
     }
     r.s = s;
     s->inherit_follow = follow;
+    if (cfg->loop && cfg->budgetd) {
+        s->hi_prio = cfg->loop_prio;
+        s->hi_mask = cfg->loop_mask;
+    }
     s->bd.events_out = o->events;
     s->hooks = (sim_hooks_t){ h_thread_new, h_prio_set, h_tick, h_event, h_crash, h_restart, &r };
 
@@ -1117,7 +1213,7 @@ int sim_run(const sim_cfg_t *cfg, const sim_run_opts_t *o, sim_result_t *res)
         phase = (int64_t)((((uint64_t)sim_rand(s) << 32) | sim_rand(s)) % (uint64_t)maxw);
     sim_run_until(s, phase);
     r.rep = rep;
-    if (create_groups(&r) != 0) {
+    if (create_groups(&r, phase) != 0) {
         rc = EINVAL;
         goto out_sim;
     }
@@ -1244,7 +1340,8 @@ int sim_run(const sim_cfg_t *cfg, const sim_run_opts_t *o, sim_result_t *res)
                    (res->escape_type && (cfg->ex_delay == 0 || cfg->setup[0]));
         res->rule_ns = res->bound_ns + (wide ? res->escape_ns : 0);
     }
-    res->breach = res->misses > 0 || (res->rule_ns >= 0 && res->max_delay_ns > res->rule_ns);
+    res->breach = res->misses > 0 || (res->rule_ns >= 0 && res->max_delay_ns > res->rule_ns) ||
+                  (cfg->ex_leak > 0 && res->leak_rule_ns >= 0 && res->max_leak_ns > res->leak_rule_ns);
     res->sim_errors = s->errors;
     judge(cfg, res, late);
 
@@ -1291,12 +1388,14 @@ int sim_result_json(const sim_result_t *r, char *buf, size_t cap)
                      "{\"name\":\"%s\",\"seed\":%u,\"seconds\":%lld,\"releases\":%lld,"
                      "\"misses\":%lld,\"max_delay_ns\":%lld,\"bound_ns\":%lld,\"rule_ns\":%lld,"
                      "\"pass\":%s,\"breach\":%s,\"escape_type\":%s,\"demotions\":%lld,"
-                     "\"escapes\":%lld,\"max_reaction_ns\":%lld,\"poll\":%s}",
+                     "\"escapes\":%lld,\"max_reaction_ns\":%lld,\"poll\":%s,"
+                     "\"max_leak_ns\":%lld,\"leak_rule_ns\":%lld}",
                      name, (unsigned)r->seed, (long long)(r->run_ns / SIM_S(1)),
                      (long long)r->releases, (long long)r->misses, (long long)r->max_delay_ns,
                      (long long)r->bound_ns, (long long)r->rule_ns, r->pass ? "true" : "false",
                      r->breach ? "true" : "false", r->escape_type ? "true" : "false",
                      (long long)r->demotions, (long long)r->escapes, (long long)r->max_reaction_ns,
-                     r->poll ? "true" : "false");
+                     r->poll ? "true" : "false", (long long)r->max_leak_ns,
+                     (long long)r->leak_rule_ns);
     return n < 0 || (size_t)n >= cap ? ENOSPC : 0;
 }

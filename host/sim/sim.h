@@ -96,7 +96,10 @@
  *   setup = auto|s2|s11c          this built-in setup
  * Records (the value is a name followed by field=value words):
  *   group = NAME window=10ms budget=2ms critical=0 critical_prio=0 bg=5
- *           mode=demote|sporadic demote_senders=0|1
+ *           mode=demote|sporadic demote_senders=0|1 after=0
+ *           after=3ms creates the group 3 ms after the one before it, so
+ *           their windows are out of phase (as on the VM, where each
+ *           `budget create` is its own command)
  *   server = NAME prio=10 cpus=1 fixed=0|1 join=GROUP|-
  *           one process with one thread that serves a channel called NAME;
  *           each message costs the work its sender asks for
@@ -112,6 +115,14 @@
  *   expect_loop_misses = 1      at least this many misses (attack reproduced)
  *   expect_miss_min_ppm = N     miss rate >= N parts per million
  *   expect_delay = B | B+E      max delay <= B, or <= B + S + P + R_cap
+ *   expect_leak = L             leak audit: in every window of every group,
+ *                               the CPU its members used at or above the
+ *                               loop's priority on the loop's CPUs is <= L_g
+ *                               (bound_leak_ns; + S + P + R_cap for an
+ *                               escape-type program). This checks the term
+ *                               the bound is built from, whatever the phase
+ *                               of the loop, so it catches a leak the loop
+ *                               happened not to feel
  *   expect_breach_events = 0    at most this many core `breach` events
  *   expect_escape = E           every thread born into a DEMOTED group is
  *                               demoted within S + P + R_cap of its birth
@@ -216,6 +227,9 @@ typedef struct {
     int      used, alive;
     int32_t  pid, parent, next_tid;
     int64_t  start_ns, end_ns, cpu_ns;
+    int64_t  hi_cpu_ns;         /* CPU used at or above s->hi_prio on a CPU in s->hi_mask */
+    int64_t  hi_mark_ns;        /* hi_cpu_ns at its group's last window edge (scenarios.c) */
+    int64_t  hi_edge_ns;        /* hi_cpu_ns when budgetd took the pulse it is handling */
     int64_t  join_ns;           /* when the core joined it as a child (scenarios.c), -1 */
     int      nlive, nchildren;  /* live threads, live child processes */
     int      main_waiting;      /* the hog main thread finished and waits */
@@ -288,6 +302,8 @@ struct sim {
     sim_item_t *items;          /* binary heap */
     int32_t  nitems, cap_items;
     int64_t  errors;            /* step-contract violations, failed creations */
+    int32_t  hi_prio;           /* leak audit: the protected priority (0 = off) */
+    uint32_t hi_mask;           /* leak audit: the protected CPUs */
     sim_hooks_t hooks;
 
     struct {                    /* the protected loop */
@@ -394,6 +410,7 @@ void sim_bd_crash_plan(sim_t *s, int64_t at_ns, int32_t after, int64_t restart_a
 typedef struct {
     char     name[16];
     budget_group_cfg_t cfg;
+    int64_t  after_ns;   /* created this long after the group before it */
 } sim_group_spec_t;
 
 typedef struct {
@@ -433,7 +450,7 @@ typedef struct {
     /* pass rules; -1 = absent */
     int64_t  ex_misses, ex_loop_misses, ex_miss_min_ppm, ex_breach_events;
     int      ex_delay;          /* 0 none, 1 B, 2 B+E */
-    int      ex_escape, ex_child_join, ex_restore, ex_poll;
+    int      ex_escape, ex_child_join, ex_restore, ex_poll, ex_leak;
     char     ex_inherit[16];
 } sim_cfg_t;
 
@@ -459,6 +476,8 @@ typedef struct {
     int64_t  breach_events, demotions, escapes, max_reaction_ns;
     int64_t  hog_cpu_ns, bd_cpu_ns, share_ppm, max_escape_ns, max_child_join_ns, children;
     int64_t  max_bg_after_restart_ns;
+    /* leak audit: the window with the largest (leak - rule); -1 = no window seen */
+    int64_t  max_leak_ns, leak_rule_ns;
     int      inherit_seen, restarted;
     int64_t  sim_errors;
     char     why[160];          /* first failed rule, or "" */

@@ -437,8 +437,11 @@ static void account(sim_t *s, sim_thread_t *t, int64_t dt)
     t->cpu_ns += dt;
     t->work_ns -= dt;
     sim_proc_t *p = sim_proc(s, t->pid);
-    if (p)
+    if (p) {
         p->cpu_ns += dt;
+        if (s->hi_prio > 0 && t->prio >= s->hi_prio && t->cpu >= 0 && (s->hi_mask & (1U << t->cpu)))
+            p->hi_cpu_ns += dt;
+    }
     if (t->policy == SIM_SCHED_SPORADIC && !t->sp_low)
         t->sp_used += dt;
 }
