@@ -33,6 +33,51 @@ Compiler flags everywhere except `target/qnx/`: `-std=c11 -Wall -Wextra
 
 Order is the build order. Tasks in the same group can run in parallel.
 
+### Status (2026-11-30, Windows machine, before any QNX work)
+
+Gate at this date, run in WSL Ubuntu 26.04 on a Linux-filesystem clone:
+`make test` gives 158/158 C test cases (12 553 checks) plain and the same
+under ASan/UBSan, with clang 21 and with gcc 15; 115 Python tests OK; 4
+scripts through `sh -n`; `make check-qnx` (clang only) parses 10 files.
+Windows native has no C compiler: only the Python suites run there (115 OK,
+1 skipped). Details and the comparison with the Mac:
+`evidence/host/2026-11-30-windows-gate.md`.
+
+What changed since 2026-11-29:
+
+| Item | Result |
+|------|--------|
+| m08 (Day 0 follow-up) | Root-caused. Not a simulator bug and not the formula: sender demotion (M6) missed a sender that was READY at the instant of exhaustion. `demote_senders` now lowers every thread of every other group's members while the server group is exhausted, and a window edge hands a thread over to the group that still needs it low. Design 6.1 has the numbers and the cost. **The bound formula and the pre-registered inputs did not change; nothing was re-registered.** Simulator and fake-platform evidence only |
+| M6 | Its acceptance check below ("only SEND/REPLY threads blocked on the server are demoted") is superseded by design 6.1. `tests/test_senders.c` now has 10 cases |
+| Leak audit | The simulator checks each group's window against L, not just the loop's delay (design 11). `expect_leak = L` in S2 and S11 arm (c); `--hog` output has `max_leak_ns`, `leak_rule_ns` |
+| gcc | The tree now builds with gcc 15 `-Werror` (7 format-truncation sites fixed). clang never reported them |
+| `tests/attacks/001-late-sender.hog` | Added. Found in the simulator, not on the VM, and its header says so |
+
+Open, for whoever resumes:
+
+1. W1 is the next step and is blocked on Arvind installing the SDP and
+   VMware (`windows-runbook.md`). W2 to W10 follow from it.
+2. On the VM, run S11 arm (c) with `tests/attacks/001-late-sender.hog` and
+   with m08 as soon as W7 is reachable. That is the first real check of the
+   6.1 fix. D3 has a single flooder and cannot show the gap.
+3. **Decide before W8:** an escape-type program can make the loop miss a
+   deadline while inside the escape rule (design 11, "Open"; `r29` of
+   `python3 -m host.redteam random --seed 20261130 --count 300`, simulator
+   seed 1). Either the escape claim gets a no-miss condition it can keep, or
+   the judges stop counting such a miss as a breach.
+4. **Check before W7:** `scripts/qnx/run_scenario.sh` (S11) and
+   `redteam_judge.sh` create "hungry" and "shared" with `-b 2ms` each and
+   judge against 7.2 ms. `tests/sim/S11.scn` and the simulator's `s11c` setup
+   use 0.5 ms each and B = 8 ms + J0, because two 2 ms groups have no bound
+   under T = 10 ms. The scripts were not changed here (they cannot be run
+   without the VM); they need the simulator's numbers.
+5. m04 and m10 of the saved batch lower 200 to 250 threads in more than
+   R_cap under the simulator's cost model, and budgetd logs a breach event
+   every window. After D2 gives the real per-thread cost, either R_cap or a
+   thread limit at admission has to follow.
+6. The random generator writes about 1 program in 100 that `hogcheck`
+   rejects (`host/redteam/gen_random.py`). Harmless, not fixed.
+
 ### Status (2026-11-29)
 
 Gate at this date: `make test` gives 150/150 C test cases (12 094 checks)
@@ -119,7 +164,9 @@ plain and the same under ASan/UBSan, 115 Python tests OK, 4 scripts through
 | W9 | Report: `host/report` over all evidence; screenshots; record the video | report has both columns; video under 3 minutes |
 | W10 | Submit by 2026-12-14 (one day of slack) | form complete, repo public only when the owner decides |
 
-Status (2026-11-29): W1 to W10 are all open.
+Status (2026-11-30): W1 to W10 are all open. The Windows machine has WSL,
+clang and gcc but no SDP and no VMware guest yet, so W1 has not started. See
+the 2026-11-30 status block above for what was done without them.
 
 - **Next step (W1):** on the Windows PC, follow `windows-runbook.md` steps 1 to 3
   to install SDP 8.0 and boot the 2-vCPU VMware guest, then run `make qnx`.

@@ -1,8 +1,11 @@
 # Evidence
 
 Results from the QNX 8.0 VM, committed after each run. Nothing here is
-produced on the Mac.
+produced on the Mac, with one exception that is labelled as such: `host/`.
 
+- `host/`: host-side gate records (which compiler, which counts, on which
+  machine) and simulator numbers. Not VM evidence, and never mixed into
+  `report.md`
 - `env.txt`: VM and procnto settings
 - `day1/`: probe output (`docs/day1-probes.md`)
 - `<yyyy-mm-dd>/<scenario>/`: CSV and event logs per scenario
