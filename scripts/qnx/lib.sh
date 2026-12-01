@@ -60,10 +60,10 @@ start_budgetd() {
     # Word splitting of $bd_opts is wanted.
     "$bin/budgetd" $bd_opts >> "$out/budgetd.log" 2>&1 &
     bd=$!
-    n=0
+    tries=0
     while [ ! -e /dev/budget/ctl ]; do
-        n=$((n + 1))
-        [ "$n" -gt 10 ] && die "budgetd did not start (see $out/budgetd.log)"
+        tries=$((tries + 1))
+        [ "$tries" -gt 10 ] && die "budgetd did not start (see $out/budgetd.log)"
         kill -0 "$bd" 2> /dev/null || die "budgetd exited at once (see $out/budgetd.log)"
         sleep 1
     done

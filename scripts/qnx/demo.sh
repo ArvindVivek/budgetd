@@ -74,9 +74,9 @@ flood)
         srv budsrv > /dev/null 2>&1 &
         sp=$!
         sleep 1
-        show budget create hungry -w 10ms -b 0.5ms
+        show budget create hungry -w 10ms -b 500us
         # Word splitting of $opt is wanted.
-        show budget create shared -w 10ms -b 0.5ms $opt
+        show budget create shared -w 10ms -b 500us $opt
         show budget join shared -s "$sp"
         echo "\$ budget run -g hungry -- hog flood.hog &"
         budget run -g hungry -- hog "$out/flood.hog" > /dev/null 2>&1 &

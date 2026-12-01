@@ -126,14 +126,14 @@ s11_arm() {
     "$bin/srv" budsrv > "$out/srv.txt" 2>&1 &
     sp=$!
     sleep 1
-    budget create hungry -w 10ms -b 0.5ms
+    budget create hungry -w 10ms -b 500us
     case $1 in
     b)
-        budget create shared -w 10ms -b 0.5ms
+        budget create shared -w 10ms -b 500us
         budget join shared -s "$sp"
         ;;
     c)
-        budget create shared -w 10ms -b 0.5ms --demote-senders
+        budget create shared -w 10ms -b 500us --demote-senders
         budget join shared -s "$sp"
         ;;
     esac
@@ -304,13 +304,13 @@ S9)
     # budgetd's own CPU use with 1, 4 and 16 groups, one single-thread hog
     # each. 5% per group keeps 16 groups under the admission limit.
     j0_load
-    for n in 1 4 16; do
-        new_out "S9/$n"
+    for ng in 1 4 16; do
+        new_out "S9/$ng"
         write_hog hog1
         start_budgetd
         k=1
         chs=
-        while [ "$k" -le "$n" ]; do
+        while [ "$k" -le "$ng" ]; do
             budget create "g$k" -w 100ms -b 5ms
             hog_chain "g$k" 1 "$out/hog1.hog" &
             chs="$chs $!"
@@ -326,7 +326,7 @@ S9)
         # Word splitting is wanted: one pid per chain.
         wait $chs 2> /dev/null
         stop_budgetd
-        verdict "S9 with $n groups" -
+        verdict "S9 with $ng groups" -
     done
     ;;
 S10)

@@ -53,7 +53,7 @@ for f in "$queue"/*.hog; do
     sp=
     if grep -v '^[[:space:]]*#' "$f" | grep -q 'send'; then
         setup=s11c
-        "$bin/budget" create hungry -w 10ms -b 0.5ms || die "$id: budget create failed"
+        "$bin/budget" create hungry -w 10ms -b 500us || die "$id: budget create failed"
         # Every send names some server; serve all the names this file uses.
         for s in $(grep -v '^[[:space:]]*#' "$f" |
             awk '{for(i=1;i<NF;i++) if($i=="send") print $(i+1)}' | sort -u); do
@@ -61,7 +61,7 @@ for f in "$queue"/*.hog; do
             sp="$sp $!"
         done
         sleep 1
-        "$bin/budget" create shared -w 10ms -b 0.5ms --demote-senders ||
+        "$bin/budget" create shared -w 10ms -b 500us --demote-senders ||
             die "$id: budget create shared failed"
         for p in $sp; do
             "$bin/budget" join shared -s "$p" || die "$id: budget join shared failed"
