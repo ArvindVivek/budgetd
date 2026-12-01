@@ -27,8 +27,8 @@ from pathlib import Path
 
 from host import fmt_ms, pct
 
-VM_LINE = ("All numbers come from a QNX 8.0 guest under VMware Workstation on a "
-           "Windows PC, measured against our own pre-registered bound; they are "
+VM_LINE = ("All numbers come from a QNX 8.0 guest under QEMU/KVM inside WSL2 on a "
+           "Windows 11 PC, measured against our own pre-registered bound; they are "
            "not QNX performance claims.")
 SIM_LINE = ("All numbers come from the host simulator, not from a QNX machine. The "
             "VM is the judge; a simulator number is a prediction.")

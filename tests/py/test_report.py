@@ -187,7 +187,7 @@ class StalledColumnTest(unittest.TestCase):
 
 
 class HeaderLinesTest(unittest.TestCase):
-    VM = ("All numbers come from a QNX 8.0 guest under VMware Workstation on a Windows PC, "
+    VM = ("All numbers come from a QNX 8.0 guest under QEMU/KVM inside WSL2 on a Windows 11 PC, "
           "measured against our own pre-registered bound; they are not QNX performance claims.")
 
     def test_vm_runs_say_it_once(self):
@@ -199,7 +199,7 @@ class HeaderLinesTest(unittest.TestCase):
         r = RunDir([0.2], [window(0)], source="simulator")
         self.addCleanup(r.close)
         text = r.report()
-        self.assertNotIn("VMware", text)
+        self.assertNotIn("QEMU", text)
         self.assertNotIn("QNX 8.0 guest", text)
         self.assertIn("host simulator", text)
 

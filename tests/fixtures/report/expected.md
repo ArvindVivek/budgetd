@@ -1,6 +1,6 @@
 # Scenarios S2 and S4 (this run had stalled windows)
 
-All numbers come from a QNX 8.0 guest under VMware Workstation on a Windows PC, measured against our own pre-registered bound; they are not QNX performance claims.
+All numbers come from a QNX 8.0 guest under QEMU/KVM inside WSL2 on a Windows 11 PC, measured against our own pre-registered bound; they are not QNX performance claims.
 
 Date: 2026-12-02. Source: QNX 8.0 VM. Wakeup bound B: 7.2 ms (computed before the run).
 
