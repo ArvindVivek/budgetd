@@ -188,7 +188,7 @@ from a shared host unless a row says `evidence/final/`):
 | W5 | development pass done | S0, S1, S2 (10 min in `evidence/dev-2026-11-30/`) |
 | W6 | development pass done | S2T, S4 to S9, with S3 retired; S4 reworked so that it exercises the rescan; S9 at 1, 4 and 16 groups |
 | W7 | done | S11 (a) and (b) fail, (c) passes, on the guest |
-| W8 | development pass done | the saved 2026-11-29 batch (20 programs), 2 regression programs and the random baseline judged on the guest; no live generation run (needs the owner's go-ahead and money) |
+| W8 | development pass done | the saved 2026-11-29 batch (10 model programs and 10 random ones) and 2 regression programs judged on the guest; no live generation run (needs the owner's go-ahead and money) |
 | W9 | clips and chart data recorded | `video/clips/`, `media/`; the animated video is built later |
 | W10 | with the owner | `docs/submission-form.md` is ready except for the final numbers |
 

@@ -22,7 +22,7 @@ module, no relinking, and no source change in the capped program.
 
 Status, 2026-12-01: the core, the scheduler simulator, the QNX layer and the
 stress-test tools are written and run. The gate is green (159 C test cases
-plain and under ASan/UBSan, 122 Python tests, `make check-qnx` over 20
+plain and under ASan/UBSan, 122 Python tests, `make check-qnx` over 19
 files). Every scenario of design 14 has run on a QNX 8.0.0 guest, and the
 saved attack programs have been judged on it. The numbers below are
 development numbers, taken while other work was running on the same PC; the
