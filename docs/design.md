@@ -550,9 +550,11 @@ and a new process's identity. A walk that hits the tail delays Budgetd by up to
 the tail, in this VM. The inference that the wait is the wake-up of an idle
 virtual CPU (the outliers sit near multiples of 10 ms) was not measured.
 
-**What is not explained.** After these changes attack `x1` still makes 1 to
+**What is not explained.** After these changes attack `x1` still makes 0.3 to
 12% of the loop's releases late on the shared PC, from run to run, with delays
-up to 24 ms (one 24 ms message). With the trace build there was no Budgetd call
+up to 24 ms (one 24 ms message), and random program `r03`, which contains the
+same idea with forked children, 31% of them (1887 of 6000, longest 24.2 ms,
+the canary on time). With the trace build there was no Budgetd call
 over 0.4 ms in those runs, the `SchedGet` log showed every lowering at 5/5, the
 canary was on time, a server that spins without system calls was no better
 (10, 9, 138 and 12 late of 1500 in four runs against 4, 17, 24 and 16 for the
