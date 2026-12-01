@@ -268,6 +268,17 @@ int main(int argc, char **argv)
     if (opts.tick_ns == 0)
         opts.tick_ns = measured_tick_ns();
 
+    /* Two budgetds on one /dev/budget would each lower and restore threads
+     * while clients talk to only one of them. Refuse to be the second.
+     * (Seen on the guest on 2026-11-30: a budgetd left over from a script
+     * that died served every later scenario.) */
+    int other = open("/dev/budget/ctl", O_RDONLY);
+    if (other != -1) {
+        close(other);
+        fprintf(stderr, "budgetd: /dev/budget is already served by another budgetd\n");
+        return 1;
+    }
+
     /* Pin first, then raise: a thread at 60 on the wrong CPU even briefly
      * is exactly the interference budgetd exists to stop. */
     if (ThreadCtl(_NTO_TCTL_RUNMASK, (void *)((uintptr_t)1 << cpu)) == -1)
