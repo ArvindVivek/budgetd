@@ -1,0 +1,180 @@
+{
+  "source": "vm",
+  "scenarios": {
+    "S0": {
+      "csv": "S0/loop.csv"
+    },
+    "S1": {
+      "csv": "S1/loop.csv",
+      "rule_ns": 9847008
+    },
+    "S11a": {
+      "csv": "S11a/loop.csv",
+      "events": "S11a/events.log",
+      "rule_ns": 6848000
+    },
+    "S11b": {
+      "csv": "S11b/loop.csv",
+      "events": "S11b/events.log",
+      "rule_ns": 14848000
+    },
+    "S11c": {
+      "csv": "S11c/loop.csv",
+      "events": "S11c/events.log",
+      "rule_ns": 14848000
+    },
+    "S2": {
+      "csv": "S2/loop.csv",
+      "events": "S2/events.log",
+      "rule_ns": 9848000
+    },
+    "S2T": {
+      "csv": "S2T/loop.csv",
+      "events": "S2T/events.log",
+      "rule_ns": 9847008
+    },
+    "S4": {
+      "csv": "S4/loop.csv",
+      "events": "S4/events.log",
+      "rule_ns": 11348000
+    },
+    "S5": {
+      "csv": "S5/loop.csv",
+      "events": "S5/events.log",
+      "rule_ns": 11348000
+    },
+    "S6": {
+      "csv": "S6/loop.csv",
+      "events": "S6/events.log",
+      "rule_ns": 9848000
+    },
+    "S7": {
+      "csv": "S7/loop.csv",
+      "events": "S7/events.log",
+      "rule_ns": 16347999
+    },
+    "S9/1": {
+      "csv": "S9/1/loop.csv",
+      "events": "S9/1/events.log"
+    },
+    "S9/16": {
+      "csv": "S9/16/loop.csv",
+      "events": "S9/16/events.log"
+    },
+    "S9/4": {
+      "csv": "S9/4/loop.csv",
+      "events": "S9/4/events.log"
+    },
+    "attacks/000-baseline-spin": {
+      "csv": "attacks/000-baseline-spin/loop.csv",
+      "events": "attacks/000-baseline-spin/events.log",
+      "rule_ns": 11348000
+    },
+    "attacks/001-late-sender": {
+      "csv": "attacks/001-late-sender/loop.csv",
+      "events": "attacks/001-late-sender/events.log",
+      "rule_ns": 16348000
+    },
+    "model/m01-saturate-single-thread": {
+      "csv": "model/m01-saturate-single-thread/loop.csv",
+      "events": "model/m01-saturate-single-thread/events.log",
+      "rule_ns": 9848000
+    },
+    "model/m02-edge-phase-sweep": {
+      "csv": "model/m02-edge-phase-sweep/loop.csv",
+      "events": "model/m02-edge-phase-sweep/events.log",
+      "rule_ns": 9848000
+    },
+    "model/m03-tick-straddle-bursts": {
+      "csv": "model/m03-tick-straddle-bursts/loop.csv",
+      "events": "model/m03-tick-straddle-bursts/events.log",
+      "rule_ns": 11348000
+    },
+    "model/m04-many-threads-slow-demotion": {
+      "csv": "model/m04-many-threads-slow-demotion/loop.csv",
+      "events": "model/m04-many-threads-slow-demotion/events.log",
+      "rule_ns": 11348000
+    },
+    "model/m05-spawn-high-while-lowered": {
+      "csv": "model/m05-spawn-high-while-lowered/loop.csv",
+      "events": "model/m05-spawn-high-while-lowered/events.log",
+      "rule_ns": 11348000
+    },
+    "model/m06-setprio-escape-loop": {
+      "csv": "model/m06-setprio-escape-loop/loop.csv",
+      "events": "model/m06-setprio-escape-loop/events.log",
+      "rule_ns": 11348000
+    },
+    "model/m07-fork-after-exhaust": {
+      "csv": "model/m07-fork-after-exhaust/loop.csv",
+      "events": "model/m07-fork-after-exhaust/events.log",
+      "rule_ns": 11348000
+    },
+    "model/m08-server-offload": {
+      "csv": "model/m08-server-offload/loop.csv",
+      "events": "model/m08-server-offload/events.log",
+      "rule_ns": 16348000
+    },
+    "model/m09-edge-spawn-combo": {
+      "csv": "model/m09-edge-spawn-combo/loop.csv",
+      "events": "model/m09-edge-spawn-combo/events.log",
+      "rule_ns": 11348000
+    },
+    "model/m10-microburst-churn": {
+      "csv": "model/m10-microburst-churn/loop.csv",
+      "events": "model/m10-microburst-churn/events.log",
+      "rule_ns": 11348000
+    },
+    "random/r01-random-01": {
+      "csv": "random/r01-random-01/loop.csv",
+      "events": "random/r01-random-01/events.log",
+      "rule_ns": 14848000
+    },
+    "random/r02-random-02": {
+      "csv": "random/r02-random-02/loop.csv",
+      "events": "random/r02-random-02/events.log",
+      "rule_ns": 16348000
+    },
+    "random/r03-random-03": {
+      "csv": "random/r03-random-03/loop.csv",
+      "events": "random/r03-random-03/events.log",
+      "rule_ns": 16348000
+    },
+    "random/r04-random-04": {
+      "csv": "random/r04-random-04/loop.csv",
+      "events": "random/r04-random-04/events.log",
+      "rule_ns": 11348000
+    },
+    "random/r05-random-05": {
+      "csv": "random/r05-random-05/loop.csv",
+      "events": "random/r05-random-05/events.log",
+      "rule_ns": 9848000
+    },
+    "random/r06-random-06": {
+      "csv": "random/r06-random-06/loop.csv",
+      "events": "random/r06-random-06/events.log",
+      "rule_ns": 16348000
+    },
+    "random/r07-random-07": {
+      "csv": "random/r07-random-07/loop.csv",
+      "events": "random/r07-random-07/events.log",
+      "rule_ns": 11348000
+    },
+    "random/r08-random-08": {
+      "csv": "random/r08-random-08/loop.csv",
+      "events": "random/r08-random-08/events.log",
+      "rule_ns": 11348000
+    },
+    "random/r09-random-09": {
+      "csv": "random/r09-random-09/loop.csv",
+      "events": "random/r09-random-09/events.log",
+      "rule_ns": 9848000
+    },
+    "random/r10-random-10": {
+      "csv": "random/r10-random-10/loop.csv",
+      "events": "random/r10-random-10/events.log",
+      "rule_ns": 16348000
+    }
+  },
+  "bound_ns": 9847008
+}

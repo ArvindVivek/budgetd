@@ -1,0 +1,12 @@
+S9 with one group, 30 s each, old build (periodic timer and kept descriptors absent) and new build run alternately on one boot,
+cost.sh output: share of one CPU used by budgetd, and the canary ticks skipped in the same seconds (host stalls inflate the figure).
+old groups=1 rep=1 cpu=3.51% canary_skipped_ticks=31
+new groups=1 rep=1 cpu=1.40% canary_skipped_ticks=207
+old groups=1 rep=1 cpu=2.54% canary_skipped_ticks=29
+new groups=1 rep=1 cpu=1.05% canary_skipped_ticks=15
+old groups=1 rep=1 cpu=2.61% canary_skipped_ticks=13
+new groups=1 rep=1 cpu=1.38% canary_skipped_ticks=69
+old groups=1 rep=1 cpu=2.90% canary_skipped_ticks=26
+new groups=1 rep=1 cpu=0.97% canary_skipped_ticks=13
+
+[exited with code 0]

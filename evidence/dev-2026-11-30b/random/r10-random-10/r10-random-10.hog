@@ -1,0 +1,7 @@
+# id: r10
+# name: random-10
+# idea: random program from the seeded baseline generator (seed 1)
+# leak: random
+thread { send srv 1000 215us; spin 2254us; spin 20ms }
+edge 3ms 6ms 100
+sleep 2523us

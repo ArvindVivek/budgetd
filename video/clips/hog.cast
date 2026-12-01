@@ -1,0 +1,8 @@
+{"version": 2, "width": 100, "height": 40, "timestamp": 1796124155, "env": {"SHELL": "/bin/bash", "TERM": "xterm-256color"}}
+[0.1032, "o", "\r\n# A control loop: one job every 10 ms at priority 20, 1 ms of work each.\r\n$ loop -s 5\r\n"]
+[0.104904, "o", "loop: pid 5763094, priority 20, cpu 1, 500 jobs\r\n"]
+[5.197288, "o", "loop: 500 jobs, 0 missed the deadline, longest start delay 1278 us, longest response 2282 us\r\n\r\n# A neighbour arrives: 8 busy threads at priority 30. Nothing limits them.\r\n$ hog hog8.hog &\r\n"]
+[6.200811, "o", "$ loop -s 5\r\n"]
+[10.203621, "o", "\r\n# The loop could not run while the neighbour held the processor. Stop the neighbour.\r\n"]
+[10.205665, "o", "loop: pid 5783575, priority 20, cpu 1, 500 jobs\r\n"]
+[15.2977, "o", "loop: 500 jobs, 0 missed the deadline, longest start delay 4843 us, longest response 5847 us\r\n"]

@@ -1,0 +1,25 @@
+
+# The attack: the neighbour does no work itself. Two threads ask a shared server to do it.
+$ cat /tmp/demo.6983701/flood.hog
+thread { send budsrv forever 2ms }
+send budsrv forever 2ms
+
+# Cap the neighbour and cap the server. The next message lifts the server again.
+$ budgetd &; srv budsrv &
+$ budget create hungry -w 10ms -b 500us
+$ budget create shared -w 10ms -b 500us
+$ budget join shared -s 7032856
+$ budget run -g hungry -- hog flood.hog &
+$ loop -s 10
+loop: pid 7086106, priority 20, cpu 1, 1000 jobs
+loop: 1000 jobs, 1000 missed the deadline, longest start delay 53365230 us, longest response 53375229 us
+
+# Same attack. This time budgetd also lowers the threads that send to the server.
+$ budgetd &; srv budsrv &
+$ budget create hungry -w 10ms -b 500us
+$ budget create shared -w 10ms -b 500us --demote-senders
+$ budget join shared -s 7159832
+$ budget run -g hungry -- hog flood.hog &
+$ loop -s 10
+loop: pid 7213082, priority 20, cpu 1, 1000 jobs
+loop: 1000 jobs, 0 missed the deadline, longest start delay 341 us, longest response 1346 us

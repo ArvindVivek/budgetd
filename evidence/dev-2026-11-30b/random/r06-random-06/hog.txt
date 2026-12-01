@@ -1,0 +1,1 @@
+hog: pid 25657370 running /tmp/budgetd/random/r06-random-06.hog at priority 30

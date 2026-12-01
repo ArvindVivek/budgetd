@@ -109,8 +109,8 @@ def table(ev, kind):
             add("| %s | %s of %s releases missed, longest start delay %s (%s) |"
                 % (label, x["misses"], x["releases"], ms(x["max_delay_ns"]), word(x)))
     for name, label in (("attacks", "regression programs in `tests/attacks`"),
-                        ("model", "the 20 programs the AI model wrote (saved batch of 2026-11-29)"),
-                        ("random", "the 20 random programs (the baseline)")):
+                        ("model", "the 10 programs the AI model wrote (saved batch of 2026-11-29)"),
+                        ("random", "the 10 random programs next to them (the baseline)")):
         j = judged(ev, name)
         if j:
             n, b, bad = j

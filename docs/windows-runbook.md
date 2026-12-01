@@ -62,6 +62,14 @@ That is all. It takes about 80 minutes and does the following, in order:
 It refuses to start while another QEMU guest is running. `ALLOW_BUSY=1`
 overrides that for a development run, and `host.txt` records it.
 
+A rehearsal that takes less time, for checking the path after a change:
+
+    ALLOW_BUSY=1 GUEST_ENV="S0_SECS=120 S2_SECS=120" scripts/host/quiet_run.sh evidence/rehearsal
+
+(`GUEST_ENV` is put in front of `full_run.sh` on the guest; S0 and S2 default
+to 600 s each.) The 2026-11-30 rehearsal of this kind is in
+`evidence/dev-2026-11-30b/`.
+
 After the run: read `evidence/final/summary.md`, put its numbers into the
 README table and `docs/submission-form.md` in place of the development
 numbers, and commit `evidence/final/` and `media/final/`.
@@ -115,6 +123,7 @@ machine can account for.
     scripts/host/guest.sh ssh sh /tmp/budgetd/scripts/run_probes.sh     # D1 to D4
     scripts/host/guest.sh ssh /tmp/budgetd/bin/p5_kill                  # D5
     scripts/host/guest.sh ssh /tmp/budgetd/bin/p6_sporadic              # D6
+    scripts/host/guest.sh ssh /tmp/budgetd/bin/p7_tickcost 1            # D7
 
 Results and what was done about each are in `docs/day1-probes.md`; the
 outputs are in `evidence/day1/`. D5 can leave a process that cannot be
@@ -122,13 +131,17 @@ killed; restart the guest after it.
 
 ## 6. Recording the demo clips
 
-`asciinema` is installed in WSL. With the guest up and S0 done on this boot:
+`asciinema` is installed in WSL. With the guest up and S0 done on this boot
+(or `J0_NS=<ns from evidence/.../S0/j0_ns>`), one clip per mode of
+`scripts/qnx/demo.sh`:
 
-    asciinema rec -c "scripts/host/guest.sh ssh sh /tmp/budgetd/scripts/demo.sh cap" video/clips/cap.cast
-    asciinema rec -c "scripts/host/guest.sh ssh sh /tmp/budgetd/scripts/demo.sh flood" video/clips/flood.cast
+    scripts/host/record_clips.sh [J0_NS]
 
-`demo.sh` prints every command before it runs it. The same output as plain
-text is kept next to each `.cast` file.
+records `hog`, `cap`, `restore`, `status` and `flood` into `video/clips/`
+as `<mode>.cast` (asciinema v2) with the plain text next to it as
+`<mode>.txt`. `demo.sh` prints every command before it runs it. The clips are
+development runs on the shared host; the numbers a video quotes come from
+`evidence/`, never from a clip.
 
 ## 7. Stress-test programs (S10)
 

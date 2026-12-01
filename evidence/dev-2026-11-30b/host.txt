@@ -1,0 +1,12 @@
+host: Linux 6.6.87.2-microsoft-standard-WSL2 x86_64, 24 CPUs, load 1.21 1.49 1.72
+QEMU emulator version 10.2.1 (Debian 1:10.2.1+ds-1ubuntu3.3)
+other qemu guests running on this host: 1
+core files on the guest: 0
+qemu thread 731347: cpus 0-23, cpu ticks 59
+qemu thread 731348: cpus 0-23, cpu ticks 0
+qemu thread 731350: cpus 22, cpu ticks 19057
+qemu thread 731351: cpus 20, cpu ticks 195834
+qemu thread 746750: cpus 0-23, cpu ticks 0
+commit: f6458800d4514b740b49e3c9547ee1d4e5bec38e (with uncommitted changes)
+vCPU pinning asked for: 20 22
+other QEMU guests at the start: 1

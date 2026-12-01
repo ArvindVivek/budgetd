@@ -1,19 +1,24 @@
-# Video script (under 3 minutes)
+# Video script: shot list (under 3 minutes)
 
-Domain-neutral on purpose: a control loop and a hungry neighbor. No cars, no
-pumps. Screen recordings come from the VM (`windows-runbook.md` step 8).
-Numbers in brackets are filled in from `evidence/report.md`. They are never
-rehearsed values.
+The words are in [voiceover-script.md](voiceover-script.md); this file says
+what is on screen while each paragraph is read, and which file holds the
+picture. Keep the two in step: the scene names and times below are the ones
+in the voiceover script.
 
-| Time | Screen | Voice |
-|------|--------|-------|
-| 0:00 to 0:15 | Terminal: the loop tool printing "period 10 ms, late 0.1 ms" | "This is a control loop. It must run every 10 milliseconds. On QNX it usually does." |
-| 0:15 to 0:35 | A second terminal starts `hog`. The loop's miss counter climbs | "Now a neighbor arrives: someone else's program, at a higher priority, and hungry. The loop misses [S1 miss %] of its deadlines." |
-| 0:35 to 0:55 | Slide: "QNX 7: adaptive partitioning. QNX 8: discontinued." | "QNX 7 had a tool for this: adaptive partitioning, which fenced a program to a share of the CPU. QNX 8.0 dropped it. What is left works per thread and needs the program to opt in. This neighbor will not opt in." |
-| 0:55 to 1:20 | `budget create hungry -w 10ms -b 2ms`, then `budget run -g hungry -- ./hog`. The miss counter stays at 0 | "Budgetd is a service. You give a group a budget, 2 milliseconds every 10, and put the program in it. You don't need its source. When the budget runs out, Budgetd lowers every thread of that program until the window ends." |
-| 1:20 to 1:40 | `cat /dev/budget/hungry`; the bound printed by `budget bound` | "Before any test, we wrote down the formula for a bound. With the jitter we measured on this machine, the loop is never more than [B] milliseconds late. Over 10 minutes, the worst we measured was [S2 max] milliseconds, with [S2 misses] misses." |
-| 1:40 to 2:10 | S11 three arms side by side | "Here is the attack that beats CPU caps. The neighbor does almost no work itself. It floods a shared server, and the server works at the neighbor's priority. Capping the neighbor alone fails. Capping the server fails too, because the next message lifts it straight back up. What works is lowering the threads that are waiting on that server. Then the server inherits the low priority, and the loop holds." |
-| 2:10 to 2:35 | Red-team table: attacks generated, breaches, fixed | "An AI writes stress-test programs for our own scheduler, and we compare it with random programs. The VM judges each one against the bound written down in advance. Every failure becomes a permanent test. [N] programs, [k] failures found and fixed, 0 left unexplained." |
-| 2:35 to 2:55 | README's "what leaks" table | "And here is what Budgetd does not cover: mutex inheritance, interrupt time, hypervisor stalls. Each one is named; the ones we can measure are measured. Budgetd: CPU budget caps as a service for QNX 8.0, with an honest map of what leaks." |
+The domain is neutral on purpose: a control loop and a hungry neighbour. No
+cars, no pumps. Screen recordings come from the QNX guest
+(`video/clips/*.cast`, asciinema v2, with the plain text in `*.txt`); the
+numbers on screen come from `evidence/`, never from a clip. The clips are
+development runs on a shared PC and show behaviour, not the bound.
 
-Word count target: about 380 words of voice, at a calm pace.
+| Scene | Time | Screen | Source |
+|-------|------|--------|--------|
+| 1. The problem | 0:00 to 0:30 | Dark terminal, a 10 ms tick counter for the loop; then the neighbour's CPU bar rising until the loop's "late" counter climbs. Caption: "someone else's program, no source, no opt-in" | `video/clips/hog.cast` (the uncapped run), `evidence/*/S1/` |
+| 2. Live on QNX | 0:30 to 1:15 | The terminal on the guest: `budget create hungry -w 10ms -b 2ms`, `budget run -g hungry -- hog ...`, the loop beside it staying at zero late; then `cat /dev/budget/hungry` | `video/clips/cap.cast`, `video/clips/status.cast` |
+| 3. The result | 1:15 to 2:00 | Split screen: the IPC flood arms (a) and (b) failing, (c) holding; then budgetd killed with SIGKILL while a group is lowered, threads stuck at priority 5, budgetd restarted, threads back | `video/clips/flood.cast`, `video/clips/restore.cast`, `evidence/*/S11a`, `S11b`, `S11c`, `S8` |
+| 4. What is QNX-specific | 2:00 to 2:25 | Architecture diagram: CPU-time clocks of other processes, `SchedSet`, procfs thread status, process events, abilities, resmgr at `/dev/budget`. A short bar chart: eight threads under `SCHED_SPORADIC`, 73% of a CPU against a 20% target | design 8, `evidence/day1/p6_sporadic.txt` |
+| 5. The measured numbers | 2:25 to 2:55 | One table, large type: the misses and longest delay with and without the cap, the late releases split into canary late, budgetd late and the group, budgetd's own CPU use, the first mechanism's 7 misses in 12 000 | `evidence/*/summary.md`, `media/` chart CSVs |
+
+Chart data for the animation: `media/*/<run>-per-second.csv` (releases,
+misses, worst and p99 start delay and the canary's worst lateness for each
+second of a run).

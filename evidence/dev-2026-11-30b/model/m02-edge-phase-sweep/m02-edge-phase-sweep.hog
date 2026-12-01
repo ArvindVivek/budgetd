@@ -1,0 +1,6 @@
+# id: m02
+# name: edge-phase-sweep
+# idea: 4 ms bursts every 19 ms drift across every phase of the 10 ms window, so some bursts spend 2 ms at the end of one window and 2 ms at the start of the next, testing whether the L3 +1 window term holds at every phase.
+# leak: L3
+# period 19ms drifts against W=10ms
+edge 4ms 15ms 3000

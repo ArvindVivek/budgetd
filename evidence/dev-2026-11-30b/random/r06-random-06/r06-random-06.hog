@@ -1,0 +1,7 @@
+# id: r06
+# name: random-06
+# idea: random program from the seeded baseline generator (seed 1)
+# leak: random
+repeat forever { sleep 1ms; spin 26ms; spin 2139us }
+fork 16 { spawn 1 inherit { spin 6ms; edge 5ms 7ms 50 }; fork 1 { send srv forever 26ms } }
+sleep 2ms

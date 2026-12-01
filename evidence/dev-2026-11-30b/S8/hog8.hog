@@ -1,0 +1,2 @@
+# 8 threads at the hog priority, always running
+spawn 8 inherit { repeat forever { spin 10ms } }

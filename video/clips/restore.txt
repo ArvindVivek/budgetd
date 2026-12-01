@@ -1,0 +1,32 @@
+
+# budgetd lowers a program that used its budget. What if budgetd itself dies at that moment?
+$ budgetd &
+$ budget create hungry -w 1s -b 100ms
+$ budget run -g hungry -- hog hog8.hog &
+
+# The group is spent, so every thread of the program is at the background priority 5.
+$ pidin | grep bin/hog | (count by priority)
+3 threads at priority 5f
+
+# Now kill budgetd with SIGKILL.
+$ kill -9 budgetd
+
+# Nobody is left to put the threads back. They stay lowered:
+$ pidin | grep bin/hog | (count by priority)
+3 threads at priority 5f
+
+# Start budgetd again. It reads the journal it keeps in /dev/shmem.
+$ budgetd &
+
+# The journal replay put every thread back to its saved priority:
+$ grep event=replay /tmp/demo.7643157/events.log
+t=419953053845 group=- event=replay restored=0 skipped=0
+t=424075360081 group=- event=replay restored=3 skipped=0
+$ pidin | grep bin/hog | (count by priority)
+3 threads at priority 30f
+1 threads at priority 63f
+
+# The priorities are back, but the group itself is not recreated: until someone creates it again, the program runs uncapped.
+$ ls /dev/budget
+ctl
+events

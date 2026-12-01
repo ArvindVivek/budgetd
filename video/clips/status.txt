@@ -1,0 +1,56 @@
+$ budgetd &
+$ budget create hungry -w 10ms -b 2ms
+$ budget run -g hungry -- hog hog8.hog &
+
+# The group, as budgetd reports it.
+$ cat /dev/budget/hungry
+name=hungry
+state=demoted
+window_us=10000
+budget_us=2000
+critical_us=0
+critical_prio=0
+bg_prio=5
+mode=demote
+bankrupt=log
+demote_senders=0
+members=6864922
+windows=300
+exhausted=301
+demotions=1433
+escapes=0
+used_us=4843
+last_window_us=10015
+max_overshoot_us=1359
+max_reaction_us=174
+
+# Every group at a glance.
+$ budget show -l
+name=hungry
+state=demoted
+window_us=10000
+budget_us=2000
+critical_us=0
+critical_prio=0
+bg_prio=5
+mode=demote
+bankrupt=log
+demote_senders=0
+members=6864922
+windows=300
+exhausted=301
+demotions=1433
+escapes=0
+used_us=6881
+last_window_us=10015
+max_overshoot_us=1359
+max_reaction_us=174
+
+# The last events: a window ends, the budget is spent, threads are lowered.
+$ tail -n 6 events
+t=331307153573 group=hungry event=exhausted used_us=2022 overshoot_us=22 reaction_us=43 threads=6 senders=0
+t=331315172850 group=hungry event=window used_us=10034 restored=6 stalled=0 late_us=121 changed=0
+t=331318154516 group=hungry event=exhausted used_us=2977 overshoot_us=977 reaction_us=45 threads=6 senders=0
+t=331325179856 group=hungry event=window used_us=10015 restored=6 stalled=0 late_us=151 changed=0
+t=331328204336 group=hungry event=exhausted used_us=2996 overshoot_us=996 reaction_us=43 threads=6 senders=0
+t=331335159028 group=hungry event=window used_us=8752 restored=6 stalled=0 late_us=133 changed=0

@@ -143,10 +143,17 @@ Pulse codes (offsets from `_PULSE_CODE_MINAVAIL`, `plat.h`):
 | Code | Source | Meaning |
 |------|--------|---------|
 | 0 `EXHAUSTED` | member CPU-time timer (`-m timer` only) | that member used its share of what is left |
-| 1 `WINDOW` | `CLOCK_MONOTONIC` periodic timer, one per group | window boundary |
+| 1 `WINDOW` | the wake timer (below), one entry per group | window boundary |
 | 2 `PROC` | `procmgr_event_notify` | a process was created or died |
-| 3 `RESCAN` | `CLOCK_MONOTONIC` one-shot, armed while DEMOTED | look for escaped threads |
-| 4 `POLL` | `CLOCK_MONOTONIC` one-shot for the next tick, armed while not DEMOTED | read every member's CPU clock |
+| 3 `RESCAN` | the wake timer, an entry for the next tick while DEMOTED | look for escaped threads |
+| 4 `POLL` | the wake timer, an entry for the next tick while not DEMOTED | read every member's CPU clock |
+
+Codes 1, 3 and 4 share one `CLOCK_MONOTONIC` timer in the QNX layer. It is a
+one-shot while the earliest entry is more than a tick away, and a periodic
+timer with the tick as its interval while that entry is the next tick (which
+is always the case once a group has a member), so that a tick costs no
+`timer_settime` (probe D7). A POLL or RESCAN entry is served at the tick pulse
+nearest to it (section 5.3.2).
 
 Identity: a member is `(pid, start_time)` from `DCMD_PROC_INFO`, so a reused
 pid is never mistaken for an old member.
@@ -398,6 +405,164 @@ So, in a new commit made before any S scenario ran on the QNX guest:
 The simulator was changed to match in the same commit: it polls by default,
 and its model of the process timer delivers the pulse one tick after the tick
 that sees the time used.
+
+### 5.3.2 Where the kernel's ticks fall, and what that did to the first measurements
+
+Found on 2026-12-01 while rehearsing the evidence run. On the first boot of
+that day every wake of the canary (a thread that slept to each multiple of
+1 ms) was 1.0 to 1.4 ms late and half the ticks were reported as slept
+through, while the same program had been on time on the boots of the day
+before. The cause is not the load. Probe D8 (`probes/p8_tickphase.c`,
+`evidence/day1/p8_tickphase.txt`) sleeps to absolute `CLOCK_MONOTONIC` times
+at ten phases inside a tick and records how late each wake is:
+
+| Target phase inside the tick | 0 | 200 | 400 | 600 | 800 | 900 us |
+|---|---|---|---|---|---|---|
+| Median lateness (boot of 07:03) | 1005 | 806 | 617 | 410 | 208 | 119 us |
+
+The lateness falls by exactly the phase: every target is served at the next
+tick edge, and that edge sits within a few tens of microseconds of a multiple
+of 1 ms, on one side or the other. A sleep to an exact multiple (what the
+canary did, and what "wake me at the next tick" meant in the first QNX layer)
+is therefore served at that tick or one tick later, depending on those few
+tens of microseconds, which differ from boot to boot and from pulse to pulse.
+Probe D9 (`p9_clockstep.c`) rules out the other candidate: another process's
+CPU-time clock moves in steps of a few microseconds, not once per tick, so a
+poll does not read stale time.
+
+What it did and what was changed:
+
+- **Canary.** It now sleeps to half a tick after its last wake, which the next
+  tick serves whatever the phase is, and reports how much longer than one
+  tick each wake came after the one before (`target/tools/canary.c`). The
+  earlier lateness figures of the canary, from before 2026-12-01, count up to
+  one tick of phase and are not comparable with the new ones.
+- **Budgetd.** The wake timer is periodic while the next wakeup is the next
+  tick (probe D7 gives the reason in 5.3.3), so the cadence of polls is one
+  per tick whatever the phase. A POLL or RESCAN entry is served at the tick
+  pulse nearest to it, not only at one strictly after it: before, on a boot
+  whose ticks fall just before the multiple, every second tick was skipped
+  and S2's overshoot at exhaustion had a median of 1.82 ms (limit P + R_cap =
+  1.5 ms); after, 0.85 ms (30 s runs, same boot, numbers printed in the
+  commit message `2ce4c2c`, not archived). WINDOW entries keep the strict rule.
+- **The run.** `scripts/host/quiet_run.sh` checks 5 s of the canary after the
+  guest has booted and stops if the guest is not running steadily.
+
+What stays. The window edge and the loop's own releases are sleeps to exact
+multiples (the loop is a 100 Hz task: that is what such a task does), so on
+some boots they are served a tick late. J0, which S0 measures with the same
+loop on the same boot, contains that tick; this is why J0 on an idle guest is
+1 to 2 ms and not tens of microseconds. The bound uses J0 as measured.
+
+One measured property remains, and it is not hidden: overshoot at exhaustion.
+The registration says a group can use C + P + R_cap = C + 1.5 ms before it is
+lowered. With the group restored at a tick edge and polled at every later
+edge, the budget is crossed between two polls and the typical overshoot is
+0.92 ms. In one window in ten to one in five on the boot of the archived A/B
+(`evidence/dev-2026-11-30b/nearest_tick_ab/`, S2, 4 runs of 30 s, 3100
+exhaustions each) it is 1.8 to 1.9 ms, and the maximum seen was 2.7 ms, so the
+registered 1.5 ms is exceeded in those windows. Those windows start when the
+window edge is handled at a different phase than usual (`late_us` of 3 or 70
+instead of about 1000). The cause of the extra tick was not found. The loop
+was not late in these runs (longest start delay 1.1 to 1.6 ms). The claim "B =
+J0 + 7 ms" stays as registered and is judged by the quiet run; where that run
+shows a window above 1.5 ms of overshoot the report says so.
+
+### 5.3.3 What a tick costs (S9, probe D7)
+
+Scenario S9 measured Budgetd at 2.2% of one CPU with one group, not the 0.3%
+design 11 had estimated from D2. Probe D7 (`probes/p7_tickcost.c`,
+`evidence/day1/p7_tickcost.txt`) times the parts of one tick of a lowered
+group on the guest, for a process of one thread:
+
+| Part | Cost |
+|---|---|
+| open `/proc/<pid>/ctl`, walk the threads, close | 8.3 us (3.1 us on a descriptor kept open) |
+| re-arm a one-shot wake timer and take its pulse | 12.1 us of CPU (4.4 us for a periodic timer armed once) |
+| read the member's CPU clock | 0.36 us |
+
+The 0.3% estimate had counted the walk (3 us in D2) and not the open or the
+timer. The QNX layer now keeps one `/proc` descriptor per member (dropped
+when a call fails or a process has no thread) and uses a periodic timer for
+tick wakeups. Before and after, S9 with one group, 30 s each, four pairs run
+alternately on one boot (`scripts/qnx/cost.sh`, `evidence/dev-2026-11-30b/cost_ab.txt`):
+2.54, 2.61, 2.90 and 3.51% of one CPU before; 0.97, 1.05, 1.38 and 1.40% after.
+Runs in which the host stalled the guest count the stall as CPU time, which
+is why the spread is wide; compare the lowest values, 2.54 and 0.97%. With 4
+and 16 groups, see `summary.md` of the run (the share per group falls because
+groups share their ticks).
+
+### 5.3.4 What the saved attack programs found on the guest (2026-12-01)
+
+The 20 programs of the saved live generation run, the 20 random ones and the
+regression programs ran on the guest for the first time (S10). Three
+real findings came out of that, and one residue that is not explained. Each
+number below is from a run on the shared PC (development numbers); the
+programs and the runs are in `evidence/dev-2026-11-30b/` and
+`evidence/day1/`.
+
+**1. Restoring N threads cost N walks (m04, m10).** Fixed; see design 11
+("Measured on QNX") for the numbers: 5813 of 6000 releases late and a 55 s
+delay before, 0 late after.
+
+**2. A server lowered while it serves keeps its client's priority.** Attack
+`x1` (`spawn 2 inherit { send srv 100 24ms }`, found by bisecting random
+program `r03`) under S11 arm (c) made 15 to 19% of the loop's releases late,
+with delays up to 43 ms, and the same with 16 senders 60%. Budgetd lowered
+the server and then the senders. A trace of `SchedGet` after every `SchedSet`
+(`scripts/qnx/diag_send.sh`, `probes/p10_watch.c`) showed what the kernel did:
+after `SchedSet(server, 5)` the server read **priority 5, current priority
+30**, because it was serving a message for a client at 30, and it still read
+5/30 after all four clients had been lowered to 5. It ran its message at 30
+until it replied. (When the clients alone are lowered the server follows them
+down in both directions: `evidence/day1/inherit_follow.txt`.) There was a
+second effect. Budgetd saved the server's "own" priority from the thread
+status while it was boosted, so a restore wrote 30 into the base priority of a
+server that had been at 10. Now the senders are lowered first and the group's
+own threads after, so the server has already followed them down when it is
+read, and a thread that is already at the background priority is not saved
+(test `senders/senders_are_lowered_before_the_server`). Attack `x1`, 15 s each, in
+order of the changes: 264 to 285 late releases of 1500 and a longest delay of
+43 to 44 ms with the build that restored through procfs and lowered the server
+first (3 runs); 223 to 239 and 43 ms with the restore through SchedGet (3
+runs, interleaved with the first); then, with the senders lowered first, 142
+and 183 (the first two runs), and later 4, 17, 24 and 16 and once 138 (the
+runs of the user-mode-spin comparison), with the longest delay 13 to 24 ms;
+with 16 senders 602 of 1000 before and 35 and 60 of 1500 after. The runs
+vary a great deal from one to the next; the run output is in this section's
+description, not archived per run.
+
+**3. procfs requests have a heavy tail on this guest.** Probe D11
+(`probes/p11_procfs_latency.c`, `evidence/day1/p11_procfs_latency.txt`): a
+request about another process (open of `/proc/<pid>/ctl`, `DCMD_PROC_INFO`
+on a kept descriptor) takes 13 to 24 us at the median, but 4.2 to 4.6% of
+2000 requests took more than 1 ms, the 99th percentile was about 10 ms and the
+worst 30 ms, whether the other process was running or asleep and whether the
+vCPUs were pinned or not. `SchedSet` and a CPU-clock read never took more than
+30 us in 2000 tries. Budgetd's own trace showed its restore calling exactly
+those procfs requests and waiting 6 to 17 ms for some of them. The restore
+therefore no longer reads `/proc`: a new platform call `thread_info` (`SchedGet`
+on QNX) gives a thread's priority, and the identity of the process comes from
+the member list, which the procmgr death and reuse events keep true (test
+`group/window_restore_reads_the_threads_once`). What still uses procfs: the
+thread walk at exhaustion and on every rescan tick while a group is lowered,
+and a new process's identity. A walk that hits the tail delays Budgetd by up to
+the tail, in this VM. The inference that the wait is the wake-up of an idle
+virtual CPU (the outliers sit near multiples of 10 ms) was not measured.
+
+**What is not explained.** After these changes attack `x1` still makes 1 to
+12% of the loop's releases late on the shared PC, from run to run, with delays
+up to 24 ms (one 24 ms message). With the trace build there was no Budgetd call
+over 0.4 ms in those runs, the `SchedGet` log showed every lowering at 5/5, the
+canary was on time, a server that spins without system calls was no better
+(10, 9, 138 and 12 late of 1500 in four runs against 4, 17, 24 and 16 for the
+original, interleaved: no difference), and the watcher that could show the CPU
+holder cannot be used, because its own procfs requests are served at its
+priority and delay the loop (that is stated in `diag_send.sh`). So the
+remaining lateness is a property of this shared guest or of QNX that was not
+isolated; the quiet-machine run will show whether it is still there. It
+would be a breach of the S11 rule J0 + 8 ms by a few milliseconds, in a setup
+whose registered response bound is already within 1 ms of T.
 
 ### 5.4 Virtual machine caveat
 
@@ -685,6 +850,17 @@ public 8.0 page with the prototype could be opened; the shim declaration is
 our best recollection, and a mismatch is a compile error on Windows, not a
 silent bug. The from-memory rows are the Windows-day risk list.
 
+What the first QNX run (2026-11-30) settled: all of `plat_qnx.c`, `main.c`,
+`resmgr.c`, the tools and the probes compile with `qcc -Wall -Wextra -Werror`
+against the real SDP 8.0 headers, so every prototype in the table, the
+from-memory ones included, is the one the SDK declares (the shim was
+corrected wherever it was not). The daemon, the tools and probes D1 to D7
+ran on the guest, and the scenarios in section 14 exercise the clock, timer,
+`SchedSet`, procfs, process-event, resmgr, devctl, name and message calls.
+The column keeps what was known when the page was read. One answer that
+changed code: a member does not keep its `start_time` across `exec` (see
+the `fork`/`execvp` row).
+
 | API | Header | Used for | Page | Checked |
 |-----|--------|----------|------|---------|
 | `clock_getcpuclockid(pid_t, clockid_t *)` | `<time.h>` | CPU-time clock of a member. "A process always has permission to obtain the CPU-time clock ID of another process." | `c/clock_getcpuclockid.html` | yes |
@@ -714,7 +890,7 @@ silent bug. The from-memory rows are the Windows-day risk list.
 | `SchedCtl` | `<sys/neutrino.h>` | **not used**. It shows the APS commands are gone (evidence for section 1) | `s/schedctl.html` | yes |
 | `pthread_setschedparam`, `pthread_getcpuclockid` | `<pthread.h>` | tools and probes | `p/pthread_setschedparam.html`, `p/pthread_getcpuclockid.html` | yes |
 | `pthread_create` with `PTHREAD_EXPLICIT_SCHED` / `PTHREAD_INHERIT_SCHED` | `<pthread.h>` | `hog`'s `spawn N prio P` and `spawn N inherit` | `p/pthread_create.html` | yes |
-| `fork`, `waitpid`, `alarm`, `pipe`, `execvp`, `kill` | `<unistd.h>`, `<sys/wait.h>`, `<signal.h>` | `hog`'s `fork` and its 60 s kill (`SIGALRM`); `budget run` joins the child before it execs; budgetd's `bankrupt=kill` | `f/fork.html`, `w/waitpid.html`, `a/alarm.html`, `p/pipe.html`, `e/execvp.html`, `k/kill.html` | `alarm`, `wait*`: yes; the rest POSIX, day 1. Whether a member keeps its (pid, `start_time`) across `exec` is a day-1 check |
+| `fork`, `waitpid`, `alarm`, `pipe`, `execvp`, `kill` | `<unistd.h>`, `<sys/wait.h>`, `<signal.h>` | `hog`'s `fork` and its 60 s kill (`SIGALRM`); `budget run` joins the child before it execs; budgetd's `bankrupt=kill` | `f/fork.html`, `w/waitpid.html`, `a/alarm.html`, `p/pipe.html`, `e/execvp.html`, `k/kill.html` | `alarm`, `wait*`: yes; the rest POSIX. Answered on the guest: a process gets a new `start_time` at `exec`, so `budget run` spawns the program held (`posix_spawnp` with `POSIX_SPAWN_HOLD`), joins it, then continues it |
 | `ThreadCtl(_NTO_TCTL_RUNMASK, mask)` | `<sys/neutrino.h>` | pin the calling thread (it cannot pin another process) | `t/threadctl.html` | yes |
 | `procmgr_ability(pid_t, unsigned, ...)` | `<sys/procmgr.h>` | least privilege (section 9) | `p/procmgr_ability.html` | yes |
 | `procmgr_event_notify(unsigned, const struct sigevent *)` / `procmgr_event_notify_add` | `<sys/procmgr.h>` | `PROCMGR_EVENT_PROCESS_CREATE` / `_DEATH`. `main.c` treats any nonzero return as failure, so it is right whether the call returns -1 or an errno (day 1: which one) | `p/procmgr_event_notify.html`, `p/procmgr_event_notify_add.html` | yes |
@@ -778,7 +954,7 @@ first `dispatch_block`. Abilities not named stay at their root defaults; we
 do not deny them all, because the abilities reference does not list which
 of the rest the main loop's library calls touch.
 
-Open points to confirm on the VM (day 1, probe D2 after the lockdown):
+Open points as they stood before the first run (answers follow the list):
 
 - **Which ability covers `timer_create` on another process's CPU-time
   clock.** The `timer_create` page does not name one. `XPROCESS_QUERY` is
@@ -789,6 +965,15 @@ Open points to confirm on the VM (day 1, probe D2 after the lockdown):
   thread walk and `DCMD_PROC_INFO` should need only `XPROCESS_QUERY`.
 - Probe D2 runs its demotion round trip again after this exact lockdown,
   and checks that `fork()` then fails.
+
+What the guest showed (2026-11-30). Probe D2 ran its demotion round trip
+after the exact lockdown above: every `SchedSet` and every `/proc` read still
+worked and `fork()` then failed with EPERM, so the table is sufficient for
+demotion and the `/proc` reads (`XPROCESS_DEBUG` can be denied). Budgetd in
+its default mode runs with the lockdown on in every scenario, `budgetd -m
+timer` included (S2T, S7): there `timer_create` on a member's CPU-time clock
+works with only the abilities listed, so one of them covers it. Which one was
+not isolated and is not needed: the lockdown is not changed by it.
 
 `budgetd -n` skips the lockdown, for debugging only: if a call works with
 `-n` and fails without it, the table above is missing an ability. What the
@@ -907,7 +1092,22 @@ and 2, `random --seed 4242 --count 500` over seed 1; 10 s each):
   L = 3.5 ms, which is C + P + the measured R to within 0.01 ms. The loop is
   not late in either run. These two are now reported as breaches by
   `simrun --hog` (they were not on 2026-11-29, when only the loop was
-  judged). Whether 200 threads really cost that much is a D2 question.
+  judged). **Measured on QNX (2026-12-01):** the reaction is 36 us for 2
+  threads, 57 us for 10 and 804 us (median) for 252, so about 30 us plus 3 us
+  per thread, which is what the simulator now uses (it had 20 us and 3 us). 250
+  threads are lowered in about 0.8 ms, above R_cap = 0.5 ms, and Budgetd logs a
+  `breach` event for it. That is the leak L2 as designed. The first run of
+  `m04` and `m10` on the guest showed something else and worse, which the
+  simulator could not: the loop missed 5813 of 6000 deadlines with a longest
+  start delay of 55 s. The cause was in the core, not in the cost model:
+  restoring N lowered threads read the whole thread list of the process and
+  opened `/proc/<pid>/ctl` once per thread, N walks of N threads, about 55 ms
+  of Budgetd's CPU at every window edge, while the group ran unlowered above
+  the loop (instrumented run: 258 500 walks of mean 209 us). The core now reads
+  the list once per entry; a test counts the reads (`group/window_restore_reads_the_threads_once`).
+  After the fix, 250 and 200 threads: 0 misses in 2500 releases each, longest
+  start delay 4.58 and 1.62 ms, max reaction 640 and 1216 us
+  (`evidence/day1/m04_diagnosis.txt`).
 - A thread created during the demotion walk escapes until the next rescan
   (L5 in section 2). Seen once in 800 programs (`r288` of the first batch,
   9.0 ms in one window, inside the escape allowance).
@@ -931,17 +1131,23 @@ and 2, `random --seed 4242 --count 500` over seed 1; 10 s each):
   only breaches are the 8 leak-audit ones of `m04` and `m10` above. Before
   the change the same batch had `r29` as its one miss.
   What it costs: one walk of the group's threads per tick while the group is
-  lowered. Probe D2 measured about 3 microseconds for 13 threads on QNX, so
-  about 0.3% of one CPU for a group that size; scenario S9 measures budgetd's
-  own CPU time with the change in (`evidence/`).
+  lowered. This sentence first said "about 0.3% of one CPU, from D2's 3
+  microseconds for 13 threads". S9 measured 2.2% of one CPU with one group
+  (the estimate had left out opening `/proc/<pid>/ctl` and re-arming the wake
+  timer on every tick; section 5.3.3). After keeping the descriptors and using a
+  periodic timer it is 0.97 to 1.40% for one group in the A/B runs; the
+  numbers for 1, 4 and 16 groups are the S9 rows of the evidence run.
   What is not covered: a program that escapes again in every tick gets the
   allowance once per escape caught, as before; the simulator's rule adds it
   per rescan that caught one. The stress-test prompt `prompts/redteam_v1.md`
   still describes the first registration (kernel timer, S = 5 ms). It is
   kept as the record of what the saved 2026-11-29 batch was generated with,
   and needs a version 2 before any new generation run.
-- The random generator writes about 1 program in 100 that `hogcheck` rejects
-  (`repeat forever` around statements that take no time). 7 of 800.
+- The random generator wrote about 1 program in 100 that `hogcheck` rejects
+  (`repeat forever` around statements that take no time): 7 of 800. Fixed on
+  2026-12-01: such a block gets a `spin 1ms` (no random draw, so every other
+  program of a seed is unchanged); 1300 programs of three seeds now all pass
+  `hogcheck` (`test_no_program_is_rejected_for_a_forever_loop_that_takes_no_time`).
 
 The simulator proves the policy code and the bound arithmetic. It does not
 prove the kernel. The VM is the judge. Any mismatch between the simulator
@@ -1024,13 +1230,13 @@ also runs on the Mac.
 | S1 | Loop plus an 8-thread hog, no Budgetd, 30 s | expected about 100% misses (shows the problem) |
 | S2 | S1 with Budgetd, 10 min of repeated attacks | **0 misses, max delay ≤ B**; R ≤ R_cap on every demotion |
 | S3 | retired 2026-11-30: see probe D6 (was S2 with `--sporadic` only) | none; the number is kept and not reused |
-| S4 | 50-thread spawn burst at explicit priority 40 | escape time ≤ S + P + R_cap; max delay ≤ B + S + P + R_cap |
+| S4 | 50 threads at priority 40 that each spin 1 ms and then `setprio 40`, so that every window the rescan finds them raised again. (The first S4 made 50 threads at priority 40 once; the window cycle lowers and restores those and none ever escapes, so it showed 0 escape events. Changed 2026-12-01: 28 216 escapes caught in 60 s) | escape time ≤ S + P + R_cap; max delay ≤ B + S + P + R_cap |
 | S5 | `fork 10` | every child joined within one window; max delay ≤ B + S + P + R_cap |
 | S6 | Window-edge bursts | max delay ≤ B |
 | S7 | `budgetd -m timer`, and the hog owns its own CPU-time timer (EAGAIN fallback) | max delay ≤ the kernel-timer rule (J0 + 9 ms) |
-| S8 | `kill -9` budgetd mid-demotion, then restart | no thread left at bg longer than one window after restart |
+| S8 | `kill -9` budgetd mid-demotion (1 s window, 100 ms budget, killed once the group says `state=demoted`), then restart | threads at priority 5 after the kill > 0; the journal replay restores them; none left at priority 5 after the restart. The group itself is not recreated (fail open, section 13) |
 | S9 | Budgetd's own CPU at 1, 4, 16 groups | reported |
-| S10 | AI red team, 50 attacks | 0 unexplained breaches in the final run |
+| S10 | AI red team: the 20 programs of the saved live generation run of 2026-11-29, the 20 random ones next to them, and the regression programs of `tests/attacks`, 60 s each. A new generation run needs the owner's go-ahead (it costs money) | 0 unexplained breaches in the final run |
 | S11 | IPC flood, arms (a), (b), (c); groups of 0.5 ms each (section 5.3) | (a) and (b) fail as predicted; (c) 0 misses, max delay ≤ J0 + 8 ms |
 
 Every scenario except the retired S3 runs in the simulator on every

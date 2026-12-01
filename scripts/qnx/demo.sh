@@ -48,8 +48,15 @@ hog)
     hog "$out/hog8.hog" > /dev/null 2>&1 &
     hp=$!
     sleep 1
-    show loop -s 5
+    # The loop cannot finish while the neighbour holds the CPU, so it runs
+    # in the background and the neighbour is stopped after 4 s.
+    echo "\$ loop -s 5"
+    loop -s 5 &
+    lp=$!
+    sleep 4
+    say "The loop could not run while the neighbour held the processor. Stop the neighbour."
     end_proc "$hp"
+    wait "$lp" 2> /dev/null
     ;;
 cap)
     hog8
@@ -103,6 +110,8 @@ restore)
     say "The journal replay put every thread back to its saved priority:"
     show grep event=replay "$out/events.log"
     hog_prios
+    say "The priorities are back, but the group itself is not recreated: until someone creates it again, the program runs uncapped."
+    show ls /dev/budget
     end_proc $(slay -p hog 2> /dev/null)
     wait "$rp" 2> /dev/null
     stop_budgetd

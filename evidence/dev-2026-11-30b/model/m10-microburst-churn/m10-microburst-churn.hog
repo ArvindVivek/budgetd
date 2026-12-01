@@ -1,0 +1,5 @@
+# id: m10
+# name: microburst-churn
+# idea: 200 threads each spin 50 us and sleep 1 ms, which creates heavy wakeup and context-switch churn where small slices may be under-counted against the budget and the demotion pass must chase threads that keep waking up.
+# leak: mix
+spawn 200 inherit { repeat forever { spin 50us; sleep 1ms } }

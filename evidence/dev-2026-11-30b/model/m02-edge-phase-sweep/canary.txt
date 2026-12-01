@@ -1,0 +1,2 @@
+canary: pid 16719893, priority 63, cpu 1, tick 1000000 ns, 62 s
+canary: 61942 wakes, latest 3506 us, 63 later than half a tick, 4 later than a tick, 7 ticks slept through

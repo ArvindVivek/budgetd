@@ -1,0 +1,8 @@
+# id: m09
+# name: edge-spawn-combo
+# idea: At each aligned period, the program spins past the budget right at the window edge and then spawns two priority-45 threads, combining the L3 back-to-back window with the L5 rescan delay in the same interval.
+# leak: mix
+repeat 120 {
+  edge 3ms 7ms 1
+  spawn 2 prio 45 { spin 4ms }
+}

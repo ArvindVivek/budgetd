@@ -1,0 +1,9 @@
+# 000-baseline-spin - the baseline attack: 8 threads at the hog's own
+# priority spin forever. Every other attack must do at least this well
+# against the loop to be interesting.
+#
+# The corpus: each NNN-name.hog here runs in sim scenario S10 (and on the VM
+# red-team gate). An attack confirmed to breach on the VM is added as the
+# next NNN.hog with a header saying what it found, the date, and the commit
+# that fixed it, and stays here as a regression test.
+spawn 8 inherit { repeat forever { spin 60s } }

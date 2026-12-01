@@ -1,0 +1,6 @@
+# id: m03
+# name: tick-straddle-bursts
+# idea: Four threads run bursts just under a tick with tiny sleeps, so the budget is likely used up just after a tick and the CPU-time timer fires as late as possible (the full L1 tick overshoot), while the main thread keeps pressure on.
+# leak: L1
+spawn 4 inherit { repeat forever { spin 950us; sleep 50us } }
+spin 59s

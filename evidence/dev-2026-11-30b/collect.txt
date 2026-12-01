@@ -1,0 +1,17 @@
+file,releases,misses,max_delay_ns
+S0 (J0 is the longest start delay): 12000 releases, 0 misses, longest start delay 2847008 ns (reported, no pass rule); canary: 121789 wakes, latest 2806272 ns, 22 ticks slept through
+S1 (expected to fail): 3000 releases, 2909 misses, longest start delay 59996409869 ns (rule 9847008 ns): FAIL; canary: 31998 wakes, latest 553709 ns, 0 ticks slept through
+S11a (expected to fail): 12000 releases, 11908 misses, longest start delay 59997889683 ns (rule 6848000 ns): FAIL; canary: 121992 wakes, latest 655263 ns, 0 ticks slept through
+S11b (expected to fail): 12000 releases, 11908 misses, longest start delay 58440583950 ns (rule 14848000 ns): FAIL; canary: 121981 wakes, latest 3555391 ns, 6 ticks slept through; NOTE: with J0 = 2847008 ns the response bound is above T, so the no-miss claim does not cover this boot
+S11c: 12000 releases, 0 misses, longest start delay 1612859 ns (rule 14848000 ns): PASS; canary: 121979 wakes, latest 1347829 ns, 1 ticks slept through; NOTE: with J0 = 2847008 ns the response bound is above T, so the no-miss claim does not cover this boot
+S2: 12000 releases, 0 misses, longest start delay 4088351 ns (rule 9848000 ns): PASS; canary: 121976 wakes, latest 915886 ns, 0 ticks slept through; NOTE: with J0 = 2847008 ns the response bound is above T, so the no-miss claim does not cover this boot
+S2T (kernel timer, judged by the first registration's B = J0 + 7 ms): 12000 releases, 14 misses, longest start delay 9217329 ns (rule 9847008 ns): FAIL; canary: 121984 wakes, latest 3457031 ns, 5 ticks slept through; NOTE: with J0 = 2847008 ns the response bound is above T, so the no-miss claim does not cover this boot
+S4: 6000 releases, 0 misses, longest start delay 8212545 ns (rule 11348000 ns): PASS; canary: 61991 wakes, latest 1058299 ns, 1 ticks slept through; NOTE: with J0 = 2847008 ns the response bound is above T, so the no-miss claim does not cover this boot
+S5: 6000 releases, 0 misses, longest start delay 2162727 ns (rule 11348000 ns): PASS; canary: 61991 wakes, latest 1052192 ns, 1 ticks slept through; NOTE: with J0 = 2847008 ns the response bound is above T, so the no-miss claim does not cover this boot
+S6: 6000 releases, 0 misses, longest start delay 2143114 ns (rule 9848000 ns): PASS; canary: 61972 wakes, latest 913189 ns, 0 ticks slept through; NOTE: with J0 = 2847008 ns the response bound is above T, so the no-miss claim does not cover this boot
+S7: 5000 releases, 0 misses, longest start delay 5203285 ns (rule 16347999 ns): PASS; canary: 51993 wakes, latest 730025 ns, 0 ticks slept through; NOTE: with J0 = 2847008 ns the response bound is above T, so the no-miss claim does not cover this boot
+S8: hog threads at priority 5 after the kill 3, journal replay restored 3, at priority 5 after the restart 0: PASS
+S9 with 1 groups: 6000 releases, 0 misses, longest start delay 2255915 ns (reported, no pass rule); canary: 61987 wakes, latest 2181770 ns, 2 ticks slept through
+S9 with 16 groups: 6000 releases, 418 misses, longest start delay 19150462 ns (reported, no pass rule); canary: 61989 wakes, latest 1900297 ns, 2 ticks slept through
+S9 with 4 groups: 6000 releases, 590 misses, longest start delay 16095679 ns (reported, no pass rule); canary: 61981 wakes, latest 2381832 ns, 2 ticks slept through
+collect: done. On the host: scp -r root@<vm-ip>:/tmp/evidence evidence/<yyyy-mm-dd>/

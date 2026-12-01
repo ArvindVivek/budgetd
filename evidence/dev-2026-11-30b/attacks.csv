@@ -1,0 +1,3 @@
+id,file,setup,releases,misses,max_delay_ns,rule_ns,breach,canary_max_late_ns,canary_skipped_ticks
+000-baseline-spin,000-baseline-spin.hog,s2,6000,0,5170123,11348000,0,1144694,1
+001-late-sender,001-late-sender.hog,s11c,6000,0,2046703,16348000,0,1009136,1

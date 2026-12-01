@@ -1,0 +1,1 @@
+hog: pid 3612698 running /tmp/evidence/S4/spawn50.hog at priority 30

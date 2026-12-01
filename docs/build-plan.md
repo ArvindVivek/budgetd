@@ -1,6 +1,6 @@
 # Build plan
 
-**Resume from `docs/handoff-open-items.md` (2026-11-30): it has the state of the QNX phase, every open item and the next step for each. The status sections below predate it.**
+**State of the QNX phase: `docs/handoff-open-items.md`. The status sections below are in date order, newest last.**
 
 Deadline: 2026-12-15, 2:00 pm ET. One builder, no target hardware.
 
@@ -10,7 +10,8 @@ Two phases:
   portable core, the simulator, the red team, the report generator, the QNX
   layer (parsed against `tests/qnx_shim/`), scripts and docs. The goal is that
   the Windows phase only builds, runs and captures evidence.
-- **[WIN]**: on the Windows PC with QNX SDP 8.0 and the VMware guest.
+- **[WIN]**: on the Windows PC with QNX SDP 8.0 and a QEMU/KVM guest inside
+  WSL2 (VMware did not boot QNX here with Hyper-V on; see `windows-runbook.md`).
   Probes, real runs, evidence, video.
 
 Every task has an acceptance check. A task is done only when its check passes
@@ -55,30 +56,39 @@ What changed since 2026-11-29:
 | gcc | The tree now builds with gcc 15 `-Werror` (7 format-truncation sites fixed). clang never reported them |
 | `tests/attacks/001-late-sender.hog` | Added. Found in the simulator, not on the VM, and its header says so |
 
-Open, for whoever resumes:
+Open at that date, and what became of each (2026-12-01):
 
-1. W1 is the next step and is blocked on Arvind installing the SDP and
-   VMware (`windows-runbook.md`). W2 to W10 follow from it.
+1. W1 was blocked on the SDP and a VM. Done: SDP in WSL, a QEMU/KVM guest.
 2. On the VM, run S11 arm (c) with `tests/attacks/001-late-sender.hog` and
    with m08 as soon as W7 is reachable. That is the first real check of the
    6.1 fix. D3 has a single flooder and cannot show the gap.
+   **Done:** S11 arm (c) 0 misses in 12 000 while (a) and (b) miss 11 908, and
+   `001-late-sender` and `m08-server-offload` judged on the guest, 0 misses.
 3. **Decide before W8:** an escape-type program can make the loop miss a
    deadline while inside the escape rule (design 11, "Open"; `r29` of
    `python3 -m host.redteam random --seed 20261130 --count 300`, simulator
    seed 1). Either the escape claim gets a no-miss condition it can keep, or
    the judges stop counting such a miss as a breach.
+   **Done:** r29, rescan on every tick, escape rule B + 1.5 ms (design 11).
 4. **Check before W7:** `scripts/qnx/run_scenario.sh` (S11) and
    `redteam_judge.sh` create "hungry" and "shared" with `-b 2ms` each and
    judge against 7.2 ms. `tests/sim/S11.scn` and the simulator's `s11c` setup
    use 0.5 ms each and B = 8 ms + J0, because two 2 ms groups have no bound
    under T = 10 ms. The scripts were not changed here (they cannot be run
    without the VM); they need the simulator's numbers.
+   **Done** (`3094365`, `40b93a3`): both scripts use 500 us and the bound from
+   `budget bound`.
 5. m04 and m10 of the saved batch lower 200 to 250 threads in more than
    R_cap under the simulator's cost model, and budgetd logs a breach event
    every window. After D2 gives the real per-thread cost, either R_cap or a
    thread limit at admission has to follow.
+   **Measured on the guest:** about 30 us + 3 us per thread, 804 us for 252
+   threads, so those two programs do exceed R_cap and budgetd logs a breach;
+   the loop is not late. The real problem they showed was elsewhere and is
+   fixed (design 11: restore walked the thread list once per thread). R_cap
+   stays at 0.5 ms as registered; the breach is the leak L2, reported.
 6. The random generator writes about 1 program in 100 that `hogcheck`
-   rejects (`host/redteam/gen_random.py`). Harmless, not fixed.
+   rejects (`host/redteam/gen_random.py`). **Fixed** 2026-12-01 (design 11).
 
 ### Status (2026-11-29)
 
@@ -99,7 +109,7 @@ plain and the same under ASan/UBSan, 115 Python tests OK, 4 scripts through
 | M22 | done | fixture mode default, lazy SDK import, refusal and max_tokens handled; Python tests |
 | M23 | done | golden report on `tests/fixtures/report/` |
 | M24 | changed | `make test` runs every suite in one command and each suite prints its own count line; there is no single combined line |
-| M25 | done | README rewritten for the formula bound, the VMware disclosure and the abilities |
+| M25 | done | README rewritten for the formula bound, the VM disclosure and the abilities |
 | M26 | done | video script and form updated for the formula bound; voice is 320 words (target about 380), tagline 150 characters (limit 200); Codelab outline needed no change |
 | M27 | done | random baseline `python3 -m host.redteam random` and the model-vs-random table in `prescreen`/`compare` (plan review, 2026-11-28) |
 
@@ -155,7 +165,7 @@ plain and the same under ASan/UBSan, 115 Python tests OK, 4 scripts through
 
 | ID | Task | Acceptance check |
 |----|------|------------------|
-| W1 | Set up SDP 8.0 and the VMware guest (2 vCPUs) per `windows-runbook.md` | `uname -a` on the guest shows QNX 8.0; `make qnx` builds the probes |
+| W1 | Set up SDP 8.0 and the QEMU/KVM guest (2 vCPUs) per `windows-runbook.md` | `uname -a` on the guest shows QNX 8.0; `make qnx` builds the probes |
 | W2 | Run D1 to D3, commit `evidence/day1/` | each check PASS, or its fallback applied and committed |
 | W3 | Put measured R, overshoot and J0 into the simulator defaults and rerun `make test` | Mac gate green with real numbers |
 | W4 | Build budgetd and tools with `qcc`; fix anything the shim missed | builds with `-Wall -Wextra -Werror`; every fix also lands in the shim |
@@ -166,18 +176,26 @@ plain and the same under ASan/UBSan, 115 Python tests OK, 4 scripts through
 | W9 | Report: `host/report` over all evidence; screenshots; record the video | report has both columns; video under 3 minutes |
 | W10 | Submit by 2026-12-14 (one day of slack) | form complete, repo public only when the owner decides |
 
-Status (2026-11-30): W1 to W10 are all open. The Windows machine has WSL,
-clang and gcc but no SDP and no VMware guest yet, so W1 has not started. See
-the 2026-11-30 status block above for what was done without them.
+Status (2026-11-30, end of the QNX phase; numbers are development numbers
+from a shared host unless a row says `evidence/final/`):
 
-- **Next step (W1):** on the Windows PC, follow `windows-runbook.md` steps 1 to 3
-  to install SDP 8.0 and boot the 2-vCPU VMware guest, then run `make qnx`.
-- Mac follow-up for W8: the first live generation run
-  (`tests/fixtures/live/2026-11-29/`) gave 0 refusals, and 1 of 10 model
-  programs broke the bound in the simulator (`m08-server-offload`, an L8
-  server flood), against 0 of 10 random ones. Check whether
-  `host/sim/attacks.c` puts `srv` in the group as a server member before
-  calling it a new leak.
+| ID | Status | Evidence |
+|----|--------|----------|
+| W1 | done | SDP 8.0 in WSL, guest `~/qnx-vm/budgetd` (QEMU/KVM, 2 vCPUs), `make qnx` builds with `-Werror` |
+| W2 | done | D1 to D7 in `evidence/day1/` and `docs/day1-probes.md`; D1 `overshoot` failed and led to the second registration (design 5.3.1); D6 removed sporadic mode |
+| W3 | done | measured fixed and per-thread costs are in `cfg_defaults` of `host/sim/scenarios.c` (see the handoff file, item m04/m10) |
+| W4 | done | budgetd and the tools build with qcc; every shim mismatch was fixed in `tests/qnx_shim/` |
+| W5 | development pass done | S0, S1, S2 (10 min in `evidence/dev-2026-11-30/`) |
+| W6 | development pass done | S2T, S4 to S9, with S3 retired; S4 reworked so that it exercises the rescan; S9 at 1, 4 and 16 groups |
+| W7 | done | S11 (a) and (b) fail, (c) passes, on the guest |
+| W8 | development pass done | the saved 2026-11-29 batch (20 programs), 2 regression programs and the random baseline judged on the guest; no live generation run (needs the owner's go-ahead and money) |
+| W9 | clips and chart data recorded | `video/clips/`, `media/`; the animated video is built later |
+| W10 | with the owner | `docs/submission-form.md` is ready except for the final numbers |
+
+The one run still to do is the quiet-machine evidence run
+(`scripts/host/quiet_run.sh`, `evidence/final/`), which the coordinator
+starts on an otherwise idle PC. Its path was rehearsed once end to end
+(`evidence/dev-2026-11-30b/`).
 
 Counts: 28 [MAC] tasks (M0 to M27): 27 done and M24 done with a changed
 check; 10 [WIN] tasks, all open.

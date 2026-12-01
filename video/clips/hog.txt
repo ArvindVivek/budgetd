@@ -1,0 +1,13 @@
+
+# A control loop: one job every 10 ms at priority 20, 1 ms of work each.
+$ loop -s 5
+loop: pid 5763094, priority 20, cpu 1, 500 jobs
+loop: 500 jobs, 0 missed the deadline, longest start delay 1278 us, longest response 2282 us
+
+# A neighbour arrives: 8 busy threads at priority 30. Nothing limits them.
+$ hog hog8.hog &
+$ loop -s 5
+
+# The loop could not run while the neighbour held the processor. Stop the neighbour.
+loop: pid 5783575, priority 20, cpu 1, 500 jobs
+loop: 500 jobs, 0 missed the deadline, longest start delay 4843 us, longest response 5847 us

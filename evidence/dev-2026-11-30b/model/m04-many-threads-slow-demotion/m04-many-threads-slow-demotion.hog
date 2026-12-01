@@ -1,0 +1,5 @@
+# id: m04
+# name: many-threads-slow-demotion
+# idea: 250 runnable member threads make Budgetd lower many priorities on each exhaustion, which may push the L2 reaction past R_cap while the threads not yet lowered keep running above the loop.
+# leak: L2
+spawn 250 inherit { repeat forever { spin 10ms } }

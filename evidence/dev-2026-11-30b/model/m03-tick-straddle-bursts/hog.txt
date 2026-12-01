@@ -1,0 +1,1 @@
+hog: pid 17182745 running /tmp/budgetd/model/m03-tick-straddle-bursts.hog at priority 30

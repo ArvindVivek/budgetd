@@ -1,0 +1,5 @@
+# S4: 50 threads that raise themselves back to 40 whenever they find
+# themselves lowered, so every window the rescan has escapes to catch.
+# (50 threads made once at priority 40 are lowered and restored by the
+# normal window cycle and never escape: that was the first S4.)
+spawn 50 prio 40 { repeat forever { spin 1ms; setprio 40 } }

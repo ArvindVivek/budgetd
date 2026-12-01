@@ -1,0 +1,1 @@
+S9 with 4 groups: 6000 releases, 11 misses, longest start delay 8616105 ns (reported, no pass rule); canary: 61973 wakes, latest 3516371 ns, 27 ticks slept through
