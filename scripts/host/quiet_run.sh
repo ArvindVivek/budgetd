@@ -33,7 +33,7 @@ guest=$HOME/bin/qnx-guest.sh
 
 "$guest" stop budgetd > /dev/null 2>&1 || true
 sleep 2
-others=$(pgrep -c qemu-system || true)
+others=$("$guest" status | grep -c ": running" || true)
 if [ "${others:-0}" -gt 0 ] && [ "${ALLOW_BUSY:-0}" != 1 ]; then
     echo "quiet_run: $others other QEMU guest(s) are running; stop them (~/bin/qnx-guest.sh status)" >&2
     echo "quiet_run: or set ALLOW_BUSY=1 for a development run" >&2
@@ -47,6 +47,10 @@ make qnx > /dev/null
 "$guest" start budgetd "$port"
 # shellcheck disable=SC2086
 scripts/host/guest.sh pin $cpus
+# The guest disk is 64 MB and qnx6 gives deleted blocks back only at a sync. A
+# core file of io-sock (55 MB, seen on 2026-12-01) or the evidence of an
+# earlier run would fill it and the deploy would fail without a word.
+scripts/host/guest.sh ssh 'rm -rf /tmp/evidence /tmp/budgetd /data/var/dumper/*; sync; sleep 3; sync' > /dev/null 2>&1 || true
 scripts/host/guest.sh deploy > /dev/null
 # 5 s of the canary before the long run: on a machine that is really quiet it
 # wakes 5000 times and is never more than a few hundred microseconds late.

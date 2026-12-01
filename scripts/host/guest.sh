@@ -25,6 +25,8 @@ case ${1:-} in
 deploy)
     [ -x build/qnx/budgetd ] || { echo "guest.sh: run make qnx first" >&2; exit 1; }
     g 'rm -rf /tmp/budgetd; mkdir -p /tmp/budgetd' || exit 1
+    free=$(g 'sync; df -k /data | awk "NR>1 {print \$4; exit}"')
+    [ "${free:-0}" -ge 20000 ] || { echo "guest.sh: only ${free:-?} KB free on the guest's /data (a core file in /data/var/dumper? old evidence?); free it first" >&2; exit 1; }
     cp_to build/qnx /tmp/budgetd/bin
     cp_to scripts/qnx /tmp/budgetd/scripts
     cp_to tests/attacks /tmp/budgetd/attacks
@@ -57,7 +59,8 @@ fetch)
     {
         echo "host: $(uname -srm), $(nproc) CPUs, load $(cut -d' ' -f1-3 /proc/loadavg)"
         qemu-system-x86_64 --version | head -1
-        echo "other qemu guests running on this host: $(($(pgrep -c qemu-system) - 1))"
+        echo "other qemu guests running on this host: $(($("$HOME/bin/qnx-guest.sh" status | grep -c ": running") - 1))"
+        echo "core files on the guest: $(g 'ls /data/var/dumper 2> /dev/null | wc -l')"
         pid=$(cat "$vm/output/qemu.pid" 2> /dev/null) && for t in /proc/"$pid"/task/*; do
             echo "qemu thread ${t##*/}: cpus $(taskset -pc "${t##*/}" | sed 's/.*: //'), cpu ticks $(awk '{print $14+$15}' "$t/stat")"
         done
