@@ -29,6 +29,14 @@ static void blocked_on(int32_t pid, int32_t tid, int32_t state, int32_t server)
     }
 }
 
+static void server_state(int32_t state)
+{
+    plat_thread_t *t = fake_thread(SRV, 1);
+    CHECK(t != NULL);
+    if (t)
+        t->state = state;
+}
+
 /* Groups "shared" (server SRV, bg 3) and "hungry" (hog HOG, bg 5). The hog
  * has a SEND-blocked thread 1, a REPLY-blocked thread 2 and a ready thread
  * 3; the loop sends to the server at 40. `first` is the group created first
@@ -49,6 +57,7 @@ static budget_core_t *flood_phased(uint32_t demote_senders, const char *first, i
 
     fake_add_proc(SRV, 1, 1000);
     fake_add_thread(SRV, 1, 10);
+    server_state(PLAT_TS_RECEIVE);   /* idle between messages unless a test says otherwise */
     fake_add_proc(HOG, 1, 2000);
     fake_add_thread(HOG, 1, 30);
     fake_add_thread(HOG, 2, 30);
@@ -347,6 +356,120 @@ static void test_senders_are_lowered_before_the_server(void)
     core_free(c);
 }
 
+/* Design 6.2. At the window of "shared" a server thread is still in the
+ * middle of a message. A sender put back to 30 here and sending within the
+ * next tick would, on QNX, raise the busy server to 30 for the rest of the
+ * message and budgetd could not lower it again (probe D13). So the senders
+ * stay at bg until the server is idle; the server's own threads and
+ * everyone else's records are restored as usual. */
+static void test_hold_keeps_senders_low_while_the_server_is_busy(void)
+{
+    budget_core_t *c = flood(1);
+    serve(c);
+    server_state(PLAT_TS_RUNNING);
+    fake_run(c, 0, 0, MS(10), MS(1));           /* the window of "shared" passes */
+    CHECK_I64(prio(SRV, 1), 10);                /* the server's own record is restored */
+    CHECK_I64(prio(HOG, 1), 3);
+    CHECK_I64(prio(HOG, 2), 3);
+    CHECK_I64(prio(HOG, 3), 3);
+    CHECK_I64(fake_event_has("group=shared event=hold senders=3"), 1);
+    CHECK_I64(fake_event_has("group=shared event=window used_us=2000 restored=1"), 1);
+    CHECK_I64(journal_count(fake_journal_mem()), 3);
+    /* Three more windows with the server still busy: nothing changes. */
+    fake_run(c, 0, 0, MS(30), MS(1));
+    CHECK_I64(prio(HOG, 1), 3);
+    CHECK_I64(prio(HOG, 3), 3);
+    CHECK_I64(fake_event_has("event=hold"), 1);   /* one hold, not one per window */
+    CHECK_I64(fake_event_has("event=unhold"), 0);
+    budget_info_t i;
+    CHECK_I64(core_info(c, "shared", &i), 0);
+    CHECK_I64(i.state, BUDGET_ST_ARMED);         /* held senders do not make the group exhausted */
+    /* A server that is idle for a few ticks is not yet quiet: a flood with
+     * gaps would be let go at every gap. */
+    server_state(PLAT_TS_RECEIVE);
+    fake_run(c, 0, 0, MS(5), MS(1));
+    CHECK_I64(prio(HOG, 1), 3);
+    server_state(PLAT_TS_RUNNING);              /* a message again: the quiet time starts over */
+    fake_run(c, 0, 0, MS(8), MS(1));
+    server_state(PLAT_TS_RECEIVE);
+    fake_run(c, 0, 0, MS(8), MS(1));
+    CHECK_I64(prio(HOG, 1), 3);
+    fake_run(c, 0, 0, MS(3), MS(1));            /* a whole window of quiet */
+    CHECK_I64(prio(HOG, 1), 30);
+    CHECK_I64(prio(HOG, 2), 30);
+    CHECK_I64(prio(HOG, 3), 30);
+    CHECK_I64(fake_event_has("group=shared event=unhold held_us="), 1);
+    CHECK_I64(fake_event_has("restored=3"), 1);
+    CHECK_I64(journal_count(fake_journal_mem()), 0);
+    CHECK_I64(prio(LOOP, 1), 40);
+    CHECK_I64(fake_call_index(FAKE_CALL_PRIO, LOOP, 1, 0), -1);
+    core_free(c);
+}
+
+/* RUNNING, READY and REPLY mean a message in hand; RECEIVE does not. */
+static void test_hold_states(void)
+{
+    int32_t busy[] = { PLAT_TS_RUNNING, PLAT_TS_READY, PLAT_TS_REPLY };
+    for (unsigned k = 0; k < sizeof busy / sizeof busy[0]; k++) {
+        budget_core_t *c = flood(1);
+        serve(c);
+        server_state(busy[k]);
+        fake_run(c, 0, 0, MS(10), MS(1));
+        CHECK_I64(prio(HOG, 1), 3);
+        CHECK_I64(fake_event_has("event=hold"), 1);
+        core_free(c);
+    }
+    budget_core_t *c = flood(1);
+    serve(c);
+    server_state(PLAT_TS_RECEIVE);
+    fake_run(c, 0, 0, MS(10), MS(1));
+    CHECK_I64(prio(HOG, 1), 30);
+    CHECK_I64(fake_event_has("event=hold"), 0);
+    core_free(c);
+}
+
+/* While the senders are held, a thread that raises itself and a process that
+ * joins are caught like during exhaustion. */
+static void test_hold_still_catches_escapes_and_newcomers(void)
+{
+    budget_core_t *c = flood(1);
+    serve(c);
+    server_state(PLAT_TS_RUNNING);
+    fake_run(c, 0, 0, MS(10), MS(1));
+    CHECK_I64(prio(HOG, 2), 3);
+    plat_thread_t *t = fake_thread(HOG, 2);
+    t->prio = t->real_prio = 30;
+    fake_run(c, 0, 0, MS(1), MS(1));
+    CHECK_I64(prio(HOG, 2), 3);
+    CHECK_I64(fake_event_has("group=shared event=escape pid=100 tid=2 prio=30"), 1);
+    fake_add_proc(200, 1, 5000);
+    fake_add_thread(200, 1, 30);
+    budget_join_t j = fake_join("hungry", 200, BUDGET_MEMBER_PROCESS);
+    CHECK_I64(core_join(c, &j), 0);
+    CHECK_I64(prio(200, 1), 3);
+    server_state(PLAT_TS_RECEIVE);
+    fake_run(c, 0, 0, MS(12), MS(1));
+    CHECK_I64(prio(HOG, 2), 30);
+    CHECK_I64(prio(200, 1), 30);
+    CHECK_I64(journal_count(fake_journal_mem()), 0);
+    core_free(c);
+}
+
+/* Deleting the group, or a sender leaving, ends the hold for them. */
+static void test_hold_ends_with_the_group(void)
+{
+    budget_core_t *c = flood(1);
+    serve(c);
+    server_state(PLAT_TS_RUNNING);
+    fake_run(c, 0, 0, MS(10), MS(1));
+    CHECK_I64(prio(HOG, 1), 3);
+    CHECK_I64(core_delete(c, "shared"), 0);
+    CHECK_I64(prio(HOG, 1), 30);
+    CHECK_I64(prio(HOG, 3), 30);
+    CHECK_I64(journal_count(fake_journal_mem()), 0);
+    core_free(c);
+}
+
 const tt_case_t senders_cases[] = {
     { "senders/arm_b_senders_untouched", test_arm_b_senders_untouched },
     { "senders/arm_c_senders_lowered_and_restored", test_arm_c_senders_lowered_and_restored },
@@ -359,5 +482,9 @@ const tt_case_t senders_cases[] = {
     { "senders/no_server_member_no_senders", test_no_server_member_no_senders },
     { "senders/delete_restores_senders", test_delete_restores_senders },
     { "senders/senders_are_lowered_before_the_server", test_senders_are_lowered_before_the_server },
+    { "senders/hold_keeps_senders_low_while_the_server_is_busy", test_hold_keeps_senders_low_while_the_server_is_busy },
+    { "senders/hold_states", test_hold_states },
+    { "senders/hold_still_catches_escapes_and_newcomers", test_hold_still_catches_escapes_and_newcomers },
+    { "senders/hold_ends_with_the_group", test_hold_ends_with_the_group },
     { NULL, NULL },
 };

@@ -60,6 +60,10 @@ typedef struct {
     int64_t            gone_ns;    /* CPU this window of members that left */
     int                exhausted_now;
     int                cancelled;  /* bankrupt=cancel fired: Bc is 0 until restart */
+    int64_t            hold_start; /* a server group holds its senders low since, 0 = no */
+    int64_t            idle_since; /* its servers have been idle since, 0 = busy */
+    uint64_t           holds;      /* times the senders were held at a window edge */
+    int64_t            held_ns;    /* total time senders were held past a window edge */
 } group_t;
 
 struct budget_core {
@@ -84,6 +88,7 @@ struct budget_core {
     int32_t           tc_pid;     /* 0: nothing cached */
     plat_proc_t       pi;
     int32_t           pi_pid;     /* 0: nothing cached */
+    int8_t            busy[BUDGET_MAX_GROUPS];   /* server_busy per group slot this call, -1 unknown */
 };
 
 /* Forget what was read: call at every entry into the core. */
@@ -91,6 +96,7 @@ static void cache_drop(budget_core_t *c)
 {
     c->tc_pid = 0;
     c->pi_pid = 0;
+    memset(c->busy, -1, sizeof c->busy);
 }
 
 /* ---- small helpers ---- */
@@ -444,12 +450,69 @@ static int demote_senders(budget_core_t *c, group_t *g, int escape)
     return n;
 }
 
+/* Records of g that lower threads of other groups (senders), not g's own. */
+static int sender_records(budget_core_t *c, const group_t *g)
+{
+    int n = 0, gslot = slot_of(c, g);
+    for (int i = 0; i < c->ndem; i++)
+        if (c->dem[i].gslot == gslot && member_of(c, c->dem[i].pid, NULL) != g)
+            n++;
+    return n;
+}
+
+/* 1 while g, a server group that holds its senders, has them lowered past its
+ * window edge because a server is mid-message (design 6.2). */
+static int is_holding(budget_core_t *c, const group_t *g)
+{
+    return holds_senders(g) && g->state != BUDGET_ST_DEMOTED && g->hold_start != 0 &&
+           sender_records(c, g) > 0;
+}
+
+/* 1 if a thread of one of g's servers is working on a message: RUNNING or
+ * READY (it has a message in hand), or REPLY-blocked (it waits on something
+ * downstream with one in hand). A server thread blocked in RECEIVE is idle. */
+static int server_busy(budget_core_t *c, const group_t *g)
+{
+    for (int i = 0; i < g->nm; i++) {
+        if (g->m[i].kind != BUDGET_MEMBER_SERVER || collect(c, g->m[i].pid) != 0)
+            continue;
+        for (int j = 0; j < c->nth; j++) {
+            int32_t st = c->th[j].state;
+            if (st == PLAT_TS_RUNNING || st == PLAT_TS_READY || st == PLAT_TS_REPLY)
+                return 1;
+        }
+    }
+    return 0;
+}
+
+static int64_t next_tick(const budget_core_t *c, int64_t t);
+
+/* server_busy, sampled once per entry into the core. */
+static int busy_of(budget_core_t *c, const group_t *g)
+{
+    int8_t *b = &c->busy[slot_of(c, g)];
+    if (*b < 0)
+        *b = (int8_t)server_busy(c, g);
+    return *b;
+}
+
+/* g starts holding the senders it has lowered (or keeps holding them). */
+static void begin_hold(budget_core_t *c, group_t *g)
+{
+    if (!g->hold_start) {
+        g->hold_start = now(c) ? now(c) : 1;
+        g->holds++;
+        emit(c, g->cfg.name, "hold", "senders=%d", sender_records(c, g));
+    }
+    c->p->wake_at(c->p->ctx, BUDGET_PULSE_RESCAN, token(c, g), next_tick(c, now(c)));
+}
+
 /* The group, other than g, that still needs the thread of record d low: its
  * own group if that one is exhausted, or an exhausted group that holds
- * senders. NULL if nobody does and g may restore it. Without this, two
- * groups whose windows are out of phase would undo each other: the first
- * window edge would put a thread back while the other group still counts on
- * it staying low. */
+ * senders (or still holds them past its window edge). NULL if nobody does and
+ * g may restore it. Without this, two groups whose windows are out of phase
+ * would undo each other: the first window edge would put a thread back while
+ * the other group still counts on it staying low. */
 static group_t *held_by(budget_core_t *c, const group_t *g, const dem_t *d)
 {
     group_t *own = member_of(c, d->pid, NULL);
@@ -460,6 +523,8 @@ static group_t *held_by(budget_core_t *c, const group_t *g, const dem_t *d)
         if (h == g)
             continue;
         if (h->state == BUDGET_ST_DEMOTED && (h == own || holds_senders(h)))
+            return h;
+        if (h != own && (is_holding(c, h) || (holds_senders(h) && busy_of(c, h))))
             return h;
         if (h->state == BUDGET_ST_CRITICAL && h == own && d->saved_prio < h->cfg.critical_prio)
             return h;
@@ -493,6 +558,8 @@ static int release_one(budget_core_t *c, group_t *g, int i)
                 (bg == d->bg_prio || set_prio(c, d->pid, d->tid, bg) == 0))
                 d->bg_prio = bg;
             d->gslot = slot_of(c, h);
+            if (holds_senders(h) && member_of(c, d->pid, NULL) != h && h->state != BUDGET_ST_DEMOTED)
+                begin_hold(c, h);
             return 0;
         }
         /* gone, or it moved itself: nothing to hand over */
@@ -500,6 +567,60 @@ static int release_one(budget_core_t *c, group_t *g, int i)
     int ok = restore_one(c, d);
     dem_drop(c, i);
     return ok ? 1 : -1;
+}
+
+typedef struct {
+    int32_t pid, tid, saved;
+} rkey_t;
+
+static int rkey_cmp(const void *a, const void *b)
+{
+    const rkey_t *x = a, *y = b;
+    if (x->saved != y->saved)
+        return x->saved > y->saved ? -1 : 1;
+    if (x->pid != y->pid)
+        return x->pid < y->pid ? -1 : 1;
+    return x->tid < y->tid ? -1 : (x->tid > y->tid);
+}
+
+/* Release the records of g, highest saved priority first. Which threads are
+ * released depends on `which`: 0 all, 1 only g's own members' threads, 2 only
+ * senders (other groups' threads). The order matters on QNX: a sender that
+ * sends while a server is busy with a lower-priority message raises the server
+ * to its own priority for the rest of that message (probe D13), so the thread
+ * that can lift it highest must already be running, and be served first, before
+ * any lower one is put back. Counts go to *restored and *changed; records
+ * handed to another group stay and are not counted. */
+static void release_ordered(budget_core_t *c, group_t *g, int which, int *restored, int *changed)
+{
+    int gslot = slot_of(c, g);
+    static rkey_t keys[JOURNAL_SLOTS];
+    int n = 0;
+    for (int i = 0; i < c->ndem && n < JOURNAL_SLOTS; i++) {
+        const dem_t *d = &c->dem[i];
+        if (d->gslot != gslot)
+            continue;
+        int sender = member_of(c, d->pid, NULL) != g;
+        if ((which == 1 && sender) || (which == 2 && !sender))
+            continue;
+        keys[n].pid = d->pid;
+        keys[n].tid = d->tid;
+        keys[n].saved = d->saved_prio;
+        n++;
+    }
+    qsort(keys, (size_t)n, sizeof keys[0], rkey_cmp);
+    for (int k = 0; k < n; k++) {
+        int i = 0;
+        while (i < c->ndem && !(c->dem[i].pid == keys[k].pid && c->dem[i].tid == keys[k].tid))
+            i++;
+        if (i == c->ndem)
+            continue;
+        int r = release_one(c, g, i);
+        if (r > 0)
+            (*restored)++;
+        else if (r < 0)
+            (*changed)++;
+    }
 }
 
 /* ---- members ---- */
@@ -726,8 +847,13 @@ static int add_member(budget_core_t *c, group_t *g, const plat_proc_t *pi, uint3
     /* A newcomer is a possible sender to every exhausted server group. */
     for (int k = 0; k < c->ngroups; k++) {
         group_t *h = &c->g[c->order[k]];
-        if (h != g && h->state == BUDGET_ST_DEMOTED && holds_senders(h))
+        if (h == g || !holds_senders(h))
+            continue;
+        if (h->state == BUDGET_ST_DEMOTED || h->hold_start != 0) {
             demote_member(c, h, mp, 0, 0);
+        } else if (busy_of(c, h) && demote_member(c, h, mp, 0, 0) > 0) {
+            begin_hold(c, h);   /* a server is mid-message: the newcomer stays low until it is idle */
+        }
     }
     if (g->state != BUDGET_ST_DEMOTED)
         evaluate(c, g, now(c));   /* re-split the timers over one more member */
@@ -736,6 +862,8 @@ static int add_member(budget_core_t *c, group_t *g, const plat_proc_t *pi, uint3
 }
 
 /* ---- pulses ---- */
+
+static void end_hold(budget_core_t *c, group_t *g, int64_t t, int release);
 
 static void on_window(budget_core_t *c, group_t *g)
 {
@@ -746,25 +874,18 @@ static void on_window(budget_core_t *c, group_t *g)
     int64_t late = t - g->planned;
     int stalled = late > c->o.tick_ns + c->o.reaction_cap_ns;
     int64_t used = read_used(c, g);
-    int restored = 0, changed = 0, gslot = slot_of(c, g);
+    int restored = 0, changed = 0;
     /* g is no longer exhausted, so no record released here can come back to
      * it through held_by of another group's release. */
     g->state = g->npoll ? BUDGET_ST_POLL : BUDGET_ST_ARMED;
-    for (int i = 0; i < c->ndem;) {
-        if (c->dem[i].gslot != gslot) {
-            i++;
-            continue;
-        }
-        int r = release_one(c, g, i);
-        if (r == 0) {
-            i++;   /* handed to another exhausted group, which restores it */
-            continue;
-        }
-        if (r > 0)
-            restored++;
-        else
-            changed++;
-    }
+    /* Design 6.2: a server group does not give its senders their priority back
+     * while one of its servers is mid-message. The kernel raises a busy server
+     * to the priority of any sender that queues behind it and never lowers it
+     * again until the message ends (probe D13), so a sender restored here that
+     * sent within the next tick would run the rest of the message above the
+     * loop, however soon budgetd lowered it again. */
+    int hold = holds_senders(g) && sender_records(c, g) > 0 && (g->hold_start != 0 || server_busy(c, g));
+    release_ordered(c, g, hold ? 1 : 0, &restored, &changed);
     g->last_window_ns = used;
     g->windows++;
     if (g->has_next) {
@@ -776,6 +897,12 @@ static void on_window(budget_core_t *c, group_t *g)
     for (int i = 0; i < g->nm; i++)
         g->m[i].baseline = g->m[i].last_cpu;
     c->p->wake_cancel(c->p->ctx, BUDGET_PULSE_RESCAN, tok);
+    int held = hold ? sender_records(c, g) : 0;
+    if (held > 0) {
+        begin_hold(c, g);
+    } else if (g->hold_start) {
+        end_hold(c, g, t, 0);
+    }
     arm_timers(c, g, g->cfg.budget_ns);
     if (g->npoll)
         c->p->wake_at(c->p->ctx, BUDGET_PULSE_POLL, tok, next_tick(c, t));
@@ -784,22 +911,53 @@ static void on_window(budget_core_t *c, group_t *g)
     if (g->planned <= t)   /* skip the whole windows a stall swallowed */
         g->planned += ((t - g->planned) / W + 1) * W;
     c->p->wake_at(c->p->ctx, BUDGET_PULSE_WINDOW, tok, g->planned);
-    emit(c, g->cfg.name, "window", "used_us=%lld restored=%d stalled=%d late_us=%lld changed=%d",
-         us(used), restored, stalled, us(late), changed);
+    emit(c, g->cfg.name, "window", "used_us=%lld restored=%d stalled=%d late_us=%lld changed=%d held=%d",
+         us(used), restored, stalled, us(late), changed, held);
     reap_dead(c);
+}
+
+/* g stops holding its senders. With `release`, the ones still recorded for g
+ * are restored (or handed on, as at any window edge). */
+static void end_hold(budget_core_t *c, group_t *g, int64_t t, int release)
+{
+    int restored = 0, changed = 0;
+    if (release)
+        release_ordered(c, g, 2, &restored, &changed);
+    g->held_ns += t - g->hold_start;
+    emit(c, g->cfg.name, "unhold", "held_us=%lld restored=%d", us(t - g->hold_start), restored);
+    g->hold_start = 0;
+    g->idle_since = 0;
 }
 
 static void on_rescan(budget_core_t *c, group_t *g)
 {
-    if (g->state != BUDGET_ST_DEMOTED)
+    int demoted = g->state == BUDGET_ST_DEMOTED;
+    int holding = !demoted && g->hold_start != 0;
+    if (!demoted && !holding)
         return;
     int64_t t0 = now(c);
     int n = demote_senders(c, g, 1);   /* senders first: see go_demoted */
-    for (int i = 0; i < g->nm; i++)
+    for (int i = 0; demoted && i < g->nm; i++)
         n += demote_member(c, g, &g->m[i], 0, 1);
     if (n)
         reaction(c, g, t0);
-    c->p->wake_at(c->p->ctx, BUDGET_PULSE_RESCAN, token(c, g), next_tick(c, now(c)));
+    if (holding) {
+        /* Released only after the servers have been idle for a whole window:
+         * one idle sample says nothing about the next tick, and a flood with
+         * gaps would otherwise be let go at every gap. */
+        int64_t t1 = now(c);
+        if (server_busy(c, g)) {
+            g->idle_since = 0;
+        } else if (!g->idle_since) {
+            g->idle_since = t1 ? t1 : 1;
+        }
+        if (g->idle_since && t1 - g->idle_since >= g->cfg.window_ns) {
+            end_hold(c, g, t1, 1);
+            holding = 0;
+        }
+    }
+    if (demoted || holding)
+        c->p->wake_at(c->p->ctx, BUDGET_PULSE_RESCAN, token(c, g), next_tick(c, now(c)));
     reap_dead(c);
 }
 
