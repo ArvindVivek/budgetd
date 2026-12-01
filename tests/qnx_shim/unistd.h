@@ -6,6 +6,8 @@
 
 pid_t fork(void);
 pid_t getpid(void);
+/* gettid.html: the calling thread's id (QNX 8.0: a pthread-visible tid). */
+int gettid(void);
 pid_t getppid(void);
 _Noreturn void _exit(int status);
 int pause(void);

@@ -8,6 +8,7 @@ _Noreturn void exit(int status);
 _Noreturn void _Exit(int status);
 _Noreturn void abort(void);
 int atoi(const char *s);
+long long atoll(const char *s);
 long strtol(const char *s, char **end, int base);
 long long strtoll(const char *s, char **end, int base);
 void *malloc(size_t n);
