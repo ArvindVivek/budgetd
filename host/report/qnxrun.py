@@ -32,20 +32,35 @@ run we therefore report
 The verdict never uses the canary: a run passes or fails on the loop alone.
 """
 import argparse
+import bisect
 import csv
+import gzip
 import json
 import re
 import sys
 from pathlib import Path
 
 BUCKET_NS = 10_000_000
+S9_SECONDS = 50.0             # the two `pidin times` snapshots of S9 are 50 s apart
 CANARY_LATE_NS = 500_000      # half a 1 ms tick
 LOOP_COLUMNS = ["seq", "release_ns", "start_ns", "end_ns", "delay_ns", "response_ns", "miss"]
 
 
+def open_text(path):
+    """The file, or the .gz beside it (evidence files over 1 MB are committed gzipped)."""
+    path = Path(path)
+    if not path.exists() and Path(str(path) + ".gz").exists():
+        return gzip.open(str(path) + ".gz", "rt", newline="", encoding="utf-8", errors="replace")
+    return open(path, newline="", encoding="utf-8", errors="replace")
+
+
+def exists_any(path):
+    return Path(path).exists() or Path(str(path) + ".gz").exists()
+
+
 def read_loop(path):
     rows = []
-    with open(path, newline="", encoding="utf-8") as f:
+    with open_text(path) as f:
         rd = csv.reader(f)
         head = next(rd, None)
         if head != LOOP_COLUMNS:
@@ -59,9 +74,9 @@ def read_loop(path):
 def read_canary(path):
     """{bucket_start_ns: (wakes, max_late_ns, skipped_ticks)}"""
     out = {}
-    if not path.exists():
+    if not exists_any(path):
         return out
-    with open(path, newline="", encoding="utf-8") as f:
+    with open_text(path) as f:
         rd = csv.reader(f)
         next(rd, None)
         for rec in rd:
@@ -90,6 +105,58 @@ def canary_late_near(canary, release_ns):
     return False
 
 
+def window_events(run_dir):
+    """[(t_ns, late_us, stalled)] for every window event of budgetd."""
+    p = run_dir / "events.log"
+    out = []
+    if not exists_any(p):
+        return out
+    with open_text(p) as f:
+        for line in f:
+            m = re.match(r"t=(\d+) .* event=window .*stalled=(\d) late_us=(-?\d+)", line)
+            if not m:
+                m2 = re.match(r"t=(\d+) .* event=window .*late_us=(-?\d+).*stalled=(\d)", line)
+                if not m2:
+                    continue
+                out.append((int(m2.group(1)), int(m2.group(2)), int(m2.group(3))))
+            else:
+                out.append((int(m.group(1)), int(m.group(3)), int(m.group(2))))
+    return out
+
+
+def budgetd_late_near(wins, times, release_ns, end_ns):
+    """Were budgetd's own window events late (more than half a tick, or marked
+    stalled) between 30 ms before the release and 30 ms after the job ended,
+    or was there a gap of more than 25 ms between two of them there? Then
+    budgetd itself was not running, and that is not the capped group's doing."""
+    lo = bisect.bisect_left(times, release_ns - 30_000_000)
+    hi = bisect.bisect_right(times, end_ns + 30_000_000)
+    for k in range(lo, hi):
+        if wins[k][1] > CANARY_LATE_NS // 1000 or wins[k][2]:
+            return True
+    for k in range(max(lo - 1, 0), min(hi, len(times) - 1)):
+        if times[k + 1] - times[k] > 25_000_000:
+            return True
+    return False
+
+
+def budgetd_cpu(run_dir):
+    """(seconds, share of one CPU) of budgetd between the two `pidin times`
+    snapshots of scenario S9, or None."""
+    vals = []
+    for n in ("budgetd_times_start.txt", "budgetd_times_end.txt"):
+        f = run_dir / n
+        if not f.exists():
+            return None
+        m = re.findall(r"\s(\d+\.\d+)\s+\d+\.\d+\s+\d+\.\d+\s+\d+\.\d+\s*$",
+                       f.read_text(encoding="utf-8", errors="replace"), re.M)
+        if not m:
+            return None
+        vals.append(float(m[-1]))
+    secs = vals[1] - vals[0]
+    return secs, secs / S9_SECONDS
+
+
 def rule_of(run_dir):
     """(rule_ns or None, verdict word) from verdict.txt."""
     v = run_dir / "verdict.txt"
@@ -106,9 +173,11 @@ def event_counts(run_dir):
     p = run_dir / "events.log"
     out = {"exhausted": 0, "breach": 0, "escape": 0, "stalled": 0, "max_reaction_us": 0,
            "max_overshoot_us": 0, "window": 0}
-    if not p.exists():
+    if not exists_any(p):
         return out
-    for line in p.read_text(encoding="utf-8", errors="replace").splitlines():
+    with open_text(p) as f:
+        lines = f.read().splitlines()
+    for line in lines:
         m = re.search(r" event=(\w+)", line)
         if not m:
             continue
@@ -135,7 +204,9 @@ def summarize(run_dir, name):
     lates = [r[4] for r in rows]
     c_lates = sorted(v[1] for v in canary.values() if v[0] > 0)
     limit = rule if rule is not None else None
-    with_c = without_c = 0
+    wins = window_events(run_dir)
+    wtimes = [w[0] for w in wins]
+    with_c = without_c = budgetd_only = 0
     quiet_max = 0
     for r in rows:
         near = canary_late_near(canary, r[1]) if canary else False
@@ -146,6 +217,9 @@ def summarize(run_dir, name):
                 with_c += 1
             else:
                 without_c += 1
+                if wins and budgetd_late_near(wins, wtimes, r[1], r[3]):
+                    budgetd_only += 1
+    cpu = budgetd_cpu(run_dir)
     ev = event_counts(run_dir)
     return {
         "run": name,
@@ -161,6 +235,10 @@ def summarize(run_dir, name):
         "max_delay_canary_on_time_ns": quiet_max if canary else "",
         "late_with_canary": with_c if limit is not None and canary else "",
         "late_without_canary": without_c if limit is not None and canary else "",
+        "late_budgetd_events_late": budgetd_only if limit is not None and canary else "",
+        "late_attributable_to_group": (without_c - budgetd_only) if limit is not None and canary else "",
+        "budgetd_cpu_s": "%.3f" % cpu[0] if cpu else "",
+        "budgetd_cpu_percent": "%.2f" % (100 * cpu[1]) if cpu else "",
         "canary_wakes": sum(v[0] for v in canary.values()),
         "canary_max_late_ns": max(c_lates) if c_lates else "",
         "canary_p99_late_ns": percentile(c_lates, 0.99) if c_lates else "",
@@ -221,8 +299,9 @@ def main(argv=None):
         media.mkdir(parents=True, exist_ok=True)
     out = []
     scen = {}
-    for loop in sorted(root.rglob("loop.csv")):
-        d = loop.parent
+    loops = sorted(set(p.parent for p in root.rglob("loop.csv")) |
+                   set(p.parent for p in root.rglob("loop.csv.gz")))
+    for d in loops:
         name = d.relative_to(root).as_posix()
         try:
             row, rows, canary = summarize(d, name)
@@ -233,7 +312,7 @@ def main(argv=None):
         if media and not name.startswith("redteam"):
             write_media(media, name, rows, canary)
         entry = {"csv": "%s/loop.csv" % name}
-        if (d / "events.log").exists():
+        if exists_any(d / "events.log"):
             entry["events"] = "%s/events.log" % name
         if row["rule_ns"] != "":
             entry["rule_ns"] = row["rule_ns"]
@@ -248,14 +327,16 @@ def main(argv=None):
         w.writerows(out)
     lines = [
         "| Run | Releases | Misses | Longest start delay (ms) | p99 (ms) | Rule (ms) | Verdict "
-        "| Canary worst (ms) | Late, canary late too | Late, canary on time |",
-        "|---|---|---|---|---|---|---|---|---|---|",
+        "| Canary worst (ms) | Late, canary late too | Late, canary on time, budgetd's own events late "
+        "| Late, attributable to the capped group | budgetd CPU (% of one CPU) |",
+        "|---|---|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     for r in out:
-        lines.append("| %s | %d | %d | %s | %s | %s | %s | %s | %s | %s |" % (
+        lines.append("| %s | %d | %d | %s | %s | %s | %s | %s | %s | %s | %s | %s |" % (
             r["run"], r["releases"], r["misses"], ms(r["max_delay_ns"]), ms(r["p99_delay_ns"]),
             ms(r["rule_ns"]), r["verdict"], ms(r["canary_max_late_ns"]),
-            r["late_with_canary"], r["late_without_canary"]))
+            r["late_with_canary"], r["late_budgetd_events_late"],
+            r["late_attributable_to_group"], r["budgetd_cpu_percent"]))
     # Runs judged by something other than a loop (S8: the journal).
     for v in sorted(root.rglob("verdict.txt")):
         if not (v.parent / "loop.csv").exists():

@@ -43,7 +43,7 @@ pin)
     done
     ;;
 run)
-    g 'rm -rf /tmp/evidence; (nohup sh /tmp/budgetd/scripts/full_run.sh > /tmp/full.log 2>&1 &); sleep 1; echo started'
+    g "rm -rf /tmp/evidence; (${GUEST_ENV:-} nohup sh /tmp/budgetd/scripts/full_run.sh > /tmp/full.log 2>&1 &); sleep 1; echo started"
     ;;
 wait)
     until g 'grep -q FULL_DONE /tmp/full.log' 2> /dev/null; do sleep 30; done
