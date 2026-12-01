@@ -3,13 +3,14 @@
  * file turns the request into devctl() calls on /dev/budget/ctl and reads
  * of the /dev/budget files.
  *
- * QNX 8.0 APIs (docs/design.md section 8): devctl, open/read, fork, pipe,
- * execvp, waitpid, kill, clock_getcpuclockid, clock_gettime,
+ * QNX 8.0 APIs (docs/design.md section 8): devctl, open/read, posix_spawnp
+ * with POSIX_SPAWN_HOLD, waitpid, kill, clock_getcpuclockid, clock_gettime,
  * clock_nanosleep.
  */
 #include <errno.h>
 #include <fcntl.h>
 #include <signal.h>
+#include <spawn.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -22,6 +23,8 @@
 #include "bound.h"
 #include "cli.h"
 #include "conf.h"
+
+extern char **environ;
 
 #define NS_PER_S 1000000000LL
 /* suggest: one sample per window; ten minutes of 1 ms windows at most. */
@@ -203,9 +206,7 @@ static int do_bound(const cli_req_t *r)
         g[k].budget_ns = info.cfg.budget_ns;
         g[k].critical_ns = info.cfg.critical_ns;
         g[k].extra_tick = info.extra_tick != 0;
-        /* budgetd rescans a demoted group every W/2; the slowest one bounds S. */
-        if (info.cfg.window_ns / 2 > sys.rescan_ns)
-            sys.rescan_ns = info.cfg.window_ns / 2;
+        /* budgetd rescans a demoted group on every tick: S stays 0. */
         k++;
     }
     bound_result_t res;
@@ -280,49 +281,39 @@ static int do_suggest(const cli_req_t *r)
     return 0;
 }
 
-/* run: the child waits on a pipe until it is a member, then execs, so the
- * program never runs a single instruction outside its group. */
+/* run: the program is spawned held (stopped before its first instruction),
+ * joined, and only then continued, so it never runs outside its group.
+ *
+ * Until 2026-11-30 this was fork, join, exec. On QNX 8.0 exec gives the
+ * process a new start time, and budgetd identifies a member by (pid, start
+ * time): after the exec it took the member for a reused pid, never restored
+ * its threads and dropped it (seen in the first run on QNX). */
 static int do_run(const cli_req_t *r)
 {
-    int fds[2];
-    if (pipe(fds) == -1) {
-        perror("budget: pipe");
-        return 1;
+    posix_spawnattr_t attr;
+    pid_t pid = -1;
+    int rc = posix_spawnattr_init(&attr);
+    if (rc == 0)
+        rc = posix_spawnattr_setxflags(&attr, POSIX_SPAWN_HOLD);
+    if (rc == 0)
+        rc = posix_spawnp(&pid, r->run_argv[0], NULL, &attr, r->run_argv, environ);
+    posix_spawnattr_destroy(&attr);
+    if (rc != 0) {
+        fprintf(stderr, "budget: run %s: %s\n", r->run_argv[0], strerror(rc));
+        return rc == ENOENT ? 127 : 126;
     }
-    pid_t pid = fork();
-    if (pid == -1) {
-        perror("budget: fork");
-        return 1;
-    }
-    if (pid == 0) {
-        close(fds[1]);
-        char go;
-        ssize_t n;
-        do {
-            n = read(fds[0], &go, 1);
-        } while (n == -1 && errno == EINTR);
-        if (n != 1)
-            _exit(126); /* the parent failed to join us */
-        close(fds[0]);
-        execvp(r->run_argv[0], r->run_argv);
-        fprintf(stderr, "budget: run %s: %s\n", r->run_argv[0], strerror(errno));
-        _exit(127);
-    }
-    close(fds[0]);
-    int rc = join_one(DCMD_BUDGET_JOIN, r->cfg.name, pid, r->kind);
+    rc = join_one(DCMD_BUDGET_JOIN, r->cfg.name, pid, r->kind);
     if (rc) {
         explain(rc, "run", r->cfg.name, rc == EEXIST || rc == ESRCH ? pid : 0);
         kill(pid, SIGKILL);
-        close(fds[1]);
+        kill(pid, SIGCONT);
         waitpid(pid, NULL, 0);
         return 1;
     }
-    char go = 1;
-    if (write(fds[1], &go, 1) != 1) {
+    if (kill(pid, SIGCONT) == -1) {
         perror("budget: run");
         kill(pid, SIGKILL);
     }
-    close(fds[1]);
     int status = 0;
     while (waitpid(pid, &status, 0) == -1) {
         if (errno != EINTR) {
