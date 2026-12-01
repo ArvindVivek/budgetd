@@ -25,7 +25,7 @@ case ${1:-} in
 deploy)
     [ -x build/qnx/budgetd ] || { echo "guest.sh: run make qnx first" >&2; exit 1; }
     g 'rm -rf /tmp/budgetd; mkdir -p /tmp/budgetd' || exit 1
-    free=$(g 'sync; df -k /data | awk "NR>1 {print \$4; exit}"')
+    free=$(g 'sync; df -k /data | tail -1' | awk '{print $4}')
     [ "${free:-0}" -ge 20000 ] || { echo "guest.sh: only ${free:-?} KB free on the guest's /data (a core file in /data/var/dumper? old evidence?); free it first" >&2; exit 1; }
     cp_to build/qnx /tmp/budgetd/bin
     cp_to scripts/qnx /tmp/budgetd/scripts
