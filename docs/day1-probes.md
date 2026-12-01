@@ -100,15 +100,18 @@ procfs every 10 ms.
 | `flood_starves_loop` | misses in `flood` (the attack reproduces) | no misses | S11 needs a stronger flood (raise `work_us`) |
 | `attacker_clock_tiny` | flooder CPU × 10 < server CPU | the flooder's clock grows | S11 arm (a) prediction |
 | `server_demotion_relapses` | after demoting the server, its `priority` goes above 5 while `real_priority` stays 5 | no relapse | S11 arm (b) prediction; the inheritance model in the simulator |
-| `blocked_pid_names_server` | send-blocked flooder threads show `blocked.connect.pid` equal to the server's pid | the field is wrong or empty | sender discovery for `demote_senders` |
+| `blocked_pid_names_server` | send-blocked flooder threads show `blocked.connect.pid` equal to the server's pid | the field is wrong or empty | information only since 2026-11-30: `demote_senders` no longer reads this field (design 6.1) |
 | `sender_demotion_fixes` | after demoting the flooder, 0 misses and max lateness ≤ B (J0 + 7 ms) | misses remain | S11 arm (c) works at all |
 
 Fallbacks:
 
-- `blocked_pid_names_server` FAIL → `demote_senders` demotes every thread of
-  the other members of the server's group (design section 6). Update the shim
-  comment marked FROM MEMORY in `tests/qnx_shim/sys/procfs.h` with the real
-  layout.
+- `blocked_pid_names_server` FAIL → no change to budgetd: since 2026-11-30
+  `demote_senders` lowers every thread of every other group's members and
+  does not look at the field (design 6.1). Still update the shim comment
+  marked FROM MEMORY in `tests/qnx_shim/sys/procfs.h` with the real layout.
+- D3 has one flooder thread, so it cannot show the late-sender gap of design
+  6.1. `tests/attacks/001-late-sender.hog` under S11 arm (c) is the VM check
+  for that.
 - `sender_demotion_fixes` FAIL → S11 is reported as an open leak, with
   numbers, and L8 stays "not covered" in the honest map.
 

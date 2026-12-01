@@ -70,10 +70,10 @@ as out of scope, so they are never hidden inside a "pass".
 | L2 | Reaction. Pulse delivery, re-reading clocks, and walking threads with `SchedSet` | up to R, capped at R_cap = 0.5 ms | yes, and enforced: a demotion slower than R_cap is logged as a bound breach | D2, S2 |
 | L3 | Window edge. A group can spend C at the end of one window and C again at the start of the next | the `+1` window in the interference sum | yes | S6 |
 | L4 | Critical budget. Threads at or above `critical_prio` may spend Bc more | Bc | yes | S2 with `-c` |
-| L5 | New threads created with an explicit high priority while the group is demoted | until the next rescan: S + P + R (S = W/2) | yes, as a separate escape allowance (section 5.2) | S4 |
+| L5 | New threads created with an explicit high priority while the group is demoted. Also a thread created at the member's normal priority while the demotion walk is under way: the walk works from a list taken a moment earlier and misses it (seen in the simulator on 2026-11-30, section 6.1) | until the next rescan: S + P + R (S = W/2) | yes, as a separate escape allowance (section 5.2) | S4 |
 | L6 | A member raising its own priority while demoted | S + P + R | yes, escape allowance | red team |
 | L7 | Poll mode. The member already owns the one timer allowed on its CPU clock, so Budgetd polls each tick | one extra P | yes (`poll` term) | S7 |
-| L8 | Work a shared server does on the member's behalf (QNX priority inheritance) | unbounded unless handled | only with a server member and `demote_senders` | S11 (section 6) |
+| L8 | Work a shared server does on the member's behalf (QNX priority inheritance) | unbounded unless handled | only with a server member and `demote_senders`, which lowers every capped thread while the server's group is exhausted (changed 2026-11-30, section 6.1) | S11 (section 6) |
 | L9 | Mutex priority inheritance. A demoted thread holding a lock wanted by a higher-priority thread is boosted while it holds the lock | the length of the critical section | no, out of scope | documented |
 | L10 | Interrupt service threads and kernel time that no member's CPU clock records | not attributable | no, out of scope | documented |
 | L11 | Hypervisor stalls on the VMware test machine | not visible to the guest | no. Flagged, reported, never excused (section 5.4) | every VM run |
@@ -337,18 +337,79 @@ Budgetd runs the attack in three arms, with the same loop and server each time:
 |-----|-------|------------|-----------|
 | (a) | The hog alone in group "hungry" (C = 2 ms / W = 10 ms) | **Fails.** The hog's clock never reaches C, so the cap never fires, and the loop misses | Reported as an expected failure. The loop must miss, otherwise the attack did not reproduce |
 | (b) | The server joined as a member of group "shared" (`budget join -s`), plain demotion | **Relapses.** Budgetd demotes the server, and the next message lifts it back to the hog's 30 | Expected failure, measured: `priority ≠ real_priority` on server threads |
-| (c) | Same as (b), plus `demote_senders = 1` | **Holds.** When "shared" is exhausted, Budgetd also demotes the threads that are SEND- or REPLY-blocked on the server and belong to a group member. The hog now sends at 5, so the server inherits 5 | 0 misses, max delay ≤ B |
+| (c) | Same as (b), plus `demote_senders = 1` | **Holds.** When "shared" is exhausted, Budgetd also demotes every thread of every member of every other group until the window of "shared" ends (section 6.1). The hog now sends at 5, so the server inherits 5 | 0 misses, max delay ≤ B |
 
-How (c) finds senders. It walks the threads of every group member and keeps
-those in `STATE_SEND` or `STATE_REPLY` whose `blocked.connect.pid` is the
-server's pid. That procfs field is **not confirmed for 8.0**. Probe D3 checks
-it (`blocked_pid_names_server`). If it fails, the fallback is to demote every
-thread of the other members of group "shared". That is coarser but uses only
-confirmed fields.
+Who (c) lowers. Every thread of every member of every other group, at the
+exhaustion and again at each rescan. It does not look at thread states, so
+it no longer depends on the `blocked.connect.pid` procfs field, which is not
+confirmed for 8.0 (probe D3 still reports it, but nothing hangs on it now).
 
 Why the senders' restore is safe. They are journaled like any other demotion
-and restored at the next WINDOW. Budgetd never demotes a thread whose process
-is in no group (section 4), so the loop is never touched.
+and restored at the next WINDOW of "shared". Budgetd never demotes a thread
+whose process is in no group (section 4), so the loop is never touched. If a
+thread's own group is exhausted too, whichever window comes first hands the
+record to the group that still needs the thread low instead of restoring it,
+and that group restores it at its own window (`release_one` in
+`target/core/group.c`).
+
+### 6.1 What changed on 2026-11-30, and why
+
+Until this date arm (c) lowered only the threads that were SEND- or
+REPLY-blocked on the server at the instant "shared" ran out. That is not
+enough, and the "Holds" this section claimed for arm (c) was wrong for more
+than one sender.
+
+The gap. With two or more threads sending in turn, one of them has always
+just been replied to: it is READY, waiting for the CPU, and blocked on
+nothing. The walk skips it. A moment later it sends at its full priority 30,
+the server inherits 30, and the server runs above the loop until the next
+rescan, S later. The rescan lowers that thread and misses the next one in the
+same way. So the server group ran above the loop for most of every window
+while reporting itself demoted.
+
+How it was found. The first live red-team batch (2026-11-29) contained
+`m08-server-offload` (five senders), which the simulator pre-screen flagged:
+9.03 ms against the 8 ms rule, 2 misses in 999 releases. The runner did put
+the server in the capped group with `demote_senders = 1`, so this was not the
+known arm (a) result. Numbers from the simulator, 10 s runs, seeds 1 to 8,
+two groups with L = 2 ms each and B = 8 ms:
+
+| Program | Before: worst loop delay | Before: worst time above the loop in one 10 ms window | After: worst delay | After: worst window |
+|---------|--------------------------|---------------------------------------------------------|--------------------|---------------------|
+| one sender | 1.03 ms | 1.48 ms | 1.03 ms | 1.48 ms |
+| two senders (`tests/attacks/001-late-sender.hog`) | 6.02 ms | 6.98 ms | 1.03 ms | 1.48 ms |
+| m08, five senders | 16.03 ms, 2 misses on every seed | 10.0 ms | 1.04 ms | 1.49 ms |
+
+("Before" is commit ddd25c1. Its window figures were taken with the first
+version of the audit, which cut windows up to 0.03 ms later.)
+
+The two-sender row is the reason for the new leak audit (section 11): its
+loop delay stayed under B on every seed, so the old pass rule could not see
+that the group was 3.5 times over its L.
+
+What did not change. The formula of section 5, every input in 5.3 and the
+pre-registered numbers are the same. The bug was in the mechanism that is
+supposed to make L8 fit inside L, not in the arithmetic. Nothing was
+re-registered.
+
+What it costs, stated plainly:
+
+- While a server group with `demote_senders` is exhausted, **every capped
+  group is lowered**, whether or not it ever talks to that server, including
+  its critical threads and including groups that have budget left. They get
+  the CPU only when nothing above them wants it, until that window ends. A
+  capped process that floods a shared server therefore slows every other
+  capped process. The protected loop is in no group and is not affected.
+- A capped process cannot be exempted. No walk can tell which thread will
+  send next, so there is no finer rule that is still safe.
+- The reaction walk now covers the threads of all groups, not one. With many
+  capped threads it reaches R_cap sooner (see the reaction note in 11).
+
+Status of the evidence. All of this is simulator and fake-platform evidence.
+The simulator models a replied-to client as READY behind a running server at
+equal priority and re-boosts the server on the next send, which is what the
+QNX documentation describes, but neither the gap nor the fix has run on the
+VM yet. S11 arm (c) and `001-late-sender.hog` are the VM checks.
 
 Probe D3 (`probes/p3_ipcflood.c`) reproduces all three mechanisms with raw
 `SchedSet` before any Budgetd code exists. The simulator models priority
@@ -483,12 +544,15 @@ one JSON object on one line:
     {"name":"S2","seed":1,"seconds":10,"releases":1000,"misses":0,
      "max_delay_ns":4210000,"bound_ns":7200000,"rule_ns":7200000,
      "pass":true,"breach":false,"escape_type":false,"demotions":990,
-     "escapes":0,"max_reaction_ns":44000,"poll":false}
+     "escapes":0,"max_reaction_ns":44000,"poll":false,
+     "max_leak_ns":3020000,"leak_rule_ns":3500000}
 
 `rule_ns` is B, or B + S + P + R_cap for an escape-type program (one that uses
-`setprio`, `spawn ... prio` or `fork`). `breach` is `misses > 0 or
-max_delay_ns > rule_ns`. Exit 0 when the run completed (whatever the
-verdict), 2 on a usage or parse error.
+`setprio`, `spawn ... prio` or `fork`). `max_leak_ns` and `leak_rule_ns` are
+the leak audit of section 11 (added 2026-11-30, at the end so older readers
+of this line still work; -1 when there is nothing to audit). `breach` is
+`misses > 0 or max_delay_ns > rule_ns or max_leak_ns > leak_rule_ns`. Exit 0
+when the run completed (whatever the verdict), 2 on a usage or parse error.
 
 ## 8. QNX 8.0 APIs used, with documentation URLs
 
@@ -689,6 +753,53 @@ change what we claim:
 - At 16 groups (S9) admission passes but B is 96 ms, far above T, and the loop
   misses. Admission (`Σ L/W + e/T ≤ 1`) is necessary, not sufficient;
   `budget bound` is the check that the loop meets its deadline.
+
+Leak audit (added 2026-11-30). The loop's delay is a weak witness: a group
+can run far over its L in a window and the loop still starts on time if the
+phases happen to be kind (section 6.1). So the simulator also measures the
+term the bound is built from. For every group and every window it adds up
+the CPU the group's members used at or above the loop's priority on the
+loop's CPU, and compares it with L_g = C + Bc + P + R_cap. Windows are cut
+where budgetd takes the window pulse. A window in which a rescan caught an
+escape gets S + P + R_cap more per such rescan, and an escape-type program
+gets it once more, so the audit is sharp only for windows without escapes.
+`expect_leak = L` turns it on in a `.scn` file (S2 and S11 arm (c) have it);
+`--hog` runs always have it and report `max_leak_ns` and `leak_rule_ns`.
+`tests/sim/test_attacks.c` checks that the audit can fail: S11 arm (b) shows
+10.98 ms against L = 2 ms.
+
+A `.scn` group can be created later than the one before it (`after=3ms`), so
+that windows are out of phase as they are on the VM, where each
+`budget create` is its own command.
+
+Findings from 2026-11-30 (WSL, 20 saved red-team programs over 8 seeds, and
+800 fresh random programs: `random --seed 20261130 --count 300` over seeds 1
+and 2, `random --seed 4242 --count 500` over seed 1; 10 s each):
+
+- The late sender of section 6.1. Before the fix 1 of the 20 saved programs
+  and 8 of the 800 random ones broke the loop rule through it (worst: 997
+  misses in 999 releases). After the fix none does.
+- Reaction over R_cap with hundreds of threads. `m04` (250 threads) and `m10`
+  (200) take 0.77 ms and 0.62 ms to lower under the simulator's cost model,
+  above R_cap = 0.5 ms. Budgetd logs a `breach` event in every window, as
+  designed (L2), and the audit shows 3.75 ms and 3.60 ms in a window against
+  L = 3.5 ms, which is C + P + the measured R to within 0.01 ms. The loop is
+  not late in either run. These two are now reported as breaches by
+  `simrun --hog` (they were not on 2026-11-29, when only the loop was
+  judged). Whether 200 threads really cost that much is a D2 question.
+- A thread created during the demotion walk escapes until the next rescan
+  (L5 in section 2). Seen once in 800 programs (`r288` of the first batch,
+  9.0 ms in one window, inside the escape allowance).
+- **Open.** An escape-type program can make the loop miss a deadline while
+  staying inside the escape rule: `r29` of the first batch has 1 miss in 999
+  releases with a longest start delay of 2.02 ms against 13.5 ms. The
+  allowance B + S + P + R_cap is larger than T = 10 ms, so the design never
+  promised zero misses for these programs, but `simrun` and
+  `redteam_judge.sh` count any miss as a breach. One of the two has to
+  change before the VM run; it is not decided here. This is the same before
+  and after the fix.
+- The random generator writes about 1 program in 100 that `hogcheck` rejects
+  (`repeat forever` around statements that take no time). 7 of 800.
 
 The simulator proves the policy code and the bound arithmetic. It does not
 prove the kernel. The VM is the judge. Any mismatch between the simulator
