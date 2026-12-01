@@ -1,0 +1,16 @@
+# Probe D7 (probes/p7_tickcost.c), QNX 8.0.0 guest under QEMU/KVM in WSL2, 2026-11-30.
+# Development numbers: shared host. First argument: threads in the child.
+# ./p7_tickcost 1
+PROBE D7 open_walk INFO median_ns=8303 p99_ns=20054 min_ns=8231 n=3000
+PROBE D7 fd_walk INFO median_ns=3053 p99_ns=7686 min_ns=2978 n=3000
+PROBE D7 cpuclock INFO median_ns=361 p99_ns=382 min_ns=356 n=3000
+PROBE D7 tick_cpu INFO median_ns=12086 p99_ns=26918 min_ns=4416 n=3000
+PROBE D7 tick_periodic_cpu INFO median_ns=4401 p99_ns=10329 min_ns=3916 n=3000
+# ./p7_tickcost 8
+PROBE D7 open_walk INFO median_ns=19070 p99_ns=42858 min_ns=18615 n=3000
+PROBE D7 fd_walk INFO median_ns=13853 p99_ns=30278 min_ns=13496 n=3000
+PROBE D7 cpuclock INFO median_ns=507 p99_ns=528 min_ns=499 n=3000
+PROBE D7 tick_cpu INFO median_ns=12234 p99_ns=29432 min_ns=4345 n=3000
+# Provenance: the lines of the 1-thread block come from two runs on the same boot: open_walk, fd_walk and cpuclock
+# from the first run, tick_cpu and tick_periodic_cpu from a second run made after the periodic case was added to the probe
+# (the first run read tick_cpu median 12136, p99 25699). The 8-thread block is the first run.

@@ -21,6 +21,7 @@ stalled=1, or when a release in it was late by more than B in a window that has
 no `exhausted` event (so the budget cannot explain the delay).
 """
 import csv
+import gzip
 import json
 from bisect import bisect_left
 from pathlib import Path
@@ -60,7 +61,7 @@ def parse_event_line(line):
 
 def load_events(path):
     out = []
-    for line in Path(path).read_text(encoding="utf-8").splitlines():
+    for line in _text(path).splitlines():
         ev = parse_event_line(line)
         if ev:
             out.append(ev)
@@ -69,7 +70,7 @@ def load_events(path):
 
 def load_loop_csv(path):
     rows = []
-    with open(path, newline="", encoding="utf-8") as f:
+    with _open(path) as f:
         rd = csv.reader(f)
         head = next(rd, None)
         if head is None or [h.strip() for h in head] != CSV_COLUMNS:
@@ -165,17 +166,36 @@ def load_run(run_dir):
     return run
 
 
+def _find(path):
+    """The file, or the .gz beside it (the guest run packs files over 100 KB)."""
+    path = Path(path)
+    gz = Path(str(path) + ".gz")
+    return path if path.is_file() or not gz.is_file() else gz
+
+
+def _open(path):
+    path = Path(path)
+    if path.suffix == ".gz":
+        return gzip.open(path, "rt", newline="", encoding="utf-8")
+    return open(path, newline="", encoding="utf-8")
+
+
+def _text(path):
+    with _open(path) as f:
+        return f.read()
+
+
 def analyze(run_dir, run):
     """Per scenario: stats for both columns, stall details, verdicts."""
     run_dir = Path(run_dir)
     bound = run["bound_ns"]
     out = []
     for name, sc in run["scenarios"].items():
-        csv_path = run_dir / sc["csv"]
+        csv_path = _find(run_dir / sc["csv"])
         if not csv_path.is_file():
             raise ReportError("scenario %s: %s is missing" % (name, csv_path))
         rows = load_loop_csv(csv_path)
-        ev_path = run_dir / sc["events"] if sc.get("events") else None
+        ev_path = _find(run_dir / sc["events"]) if sc.get("events") else None
         if ev_path is not None and not ev_path.is_file():
             raise ReportError("scenario %s: %s is missing" % (name, ev_path))
         if ev_path is not None:

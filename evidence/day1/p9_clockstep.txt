@@ -1,0 +1,8 @@
+# Probe D9 (probes/p9_clockstep.c), same boot as D8, development numbers.
+# The CPU-time clock of a spinning process on CPU 1, read from CPU 0 in a busy loop for 40 ms per round
+# (4096 recorded changes is the probe's cap, reached within each round).
+PROBE D9 steps INFO round=0 changes=4096 median_gap_us=0 max_gap_us=9 median_step_us=0 max_step_us=12 median_phase_us=462
+PROBE D9 steps INFO round=1 changes=4096 median_gap_us=0 max_gap_us=33 median_step_us=0 max_step_us=32 median_phase_us=513
+PROBE D9 steps INFO round=2 changes=4096 median_gap_us=0 max_gap_us=27 median_step_us=0 max_step_us=30 median_phase_us=475
+PROBE D9 steps INFO round=3 changes=4096 median_gap_us=0 max_gap_us=25 median_step_us=0 max_step_us=25 median_phase_us=446
+PROBE D9 steps INFO round=4 changes=4096 median_gap_us=0 max_gap_us=4 median_step_us=0 max_step_us=5 median_phase_us=521

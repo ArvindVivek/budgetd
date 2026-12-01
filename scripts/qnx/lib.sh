@@ -67,7 +67,7 @@ start_budgetd() {
         kill -0 "$bd" 2> /dev/null || die "budgetd exited at once (see $out/budgetd.log)"
         sleep 1
     done
-    cat /dev/budget/events >> "$out/events.log" &
+    cat /dev/budget/events >> "$out/events.log" 2> /dev/null &
     ev=$!
 }
 
@@ -138,3 +138,6 @@ loop_stats() {
 canary_stats() {
     awk -F, 'NR>1{n+=$2; s+=$4; if($3>d)d=$3} END{print n+0, d+0, s+0}' "$out/canary.csv"
 }
+
+# pack_tree and need_space (the guest disk is small): pack.sh
+. "${0%/*}/pack.sh"

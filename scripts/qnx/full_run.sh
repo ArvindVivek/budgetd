@@ -7,12 +7,16 @@
 # rule is computed from it. A scenario that cannot run prints
 # SCENARIO_ERROR and the rest go on. The last line is FULL_DONE.
 sc=${0%/*}
+. "$sc/pack.sh"
+ev_root=${BUDGETD_EVIDENCE:-/tmp/evidence}
 for s in S0 S1 S2 S2T S4 S5 S6 S7 S8 S9 S11; do
     sh "$sc/run_scenario.sh" "$s" || echo "SCENARIO_ERROR $s"
+    pack_tree "$ev_root"
 done
 for q in attacks model random; do
     [ -d "/tmp/budgetd/$q" ] || continue
     sh "$sc/redteam_judge.sh" "/tmp/budgetd/$q" "$q" || echo "SCENARIO_ERROR $q"
+    pack_tree "$ev_root"
 done
 sh "$sc/collect.sh" > /tmp/evidence/collect.txt 2>&1
 echo "hog processes left: $(pidin -F '%n' | grep -c 'bin/hog')"

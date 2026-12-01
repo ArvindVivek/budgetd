@@ -46,6 +46,7 @@ for f in "$queue"/*.hog; do
     id=${file%.hog}
     out=$ev_root/$name/$id
     rm -rf "$out"
+    need_space 12000
     mkdir -p "$out" || die "cannot make $out"
     cp "$f" "$out/$file"
 
@@ -97,6 +98,7 @@ for f in "$queue"/*.hog; do
     fi
     total=$((total + 1))
     echo "$id,$file,$setup,$1,$2,$3,$rule,$breach,$5,$6" >> "$csv"
+    pack_tree "$out"
     echo "$id ($setup): $1 releases, $2 misses, longest start delay $3 ns (rule $rule ns), breach=$breach; canary latest $5 ns"
 done
 

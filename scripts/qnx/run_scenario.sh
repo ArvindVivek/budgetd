@@ -37,6 +37,9 @@ usage() {
 new_out() {
     out=$ev_root/$1
     rm -rf "$out"
+    # A 10-minute scenario writes about 40 MB before it is packed; the
+    # others a few.
+    need_space 15000
     mkdir -p "$out" || die "cannot make $out"
     { uname -a; date; echo "budgetd options: ${bd_opts:-(none)}"; } > "$out/run.txt"
 }

@@ -43,6 +43,11 @@ from pathlib import Path
 BUCKET_NS = 10_000_000
 S9_SECONDS = 50.0             # the two `pidin times` snapshots of S9 are 50 s apart
 CANARY_LATE_NS = 500_000      # half a 1 ms tick
+# A window event is "late" for budgetd when it is later than one tick plus the
+# reaction cap (the stall detector of design 5.4). A window edge is served at
+# a tick, so it is up to one tick late on a healthy machine, and on some boots
+# a whole tick late every time (design 5.3.2): that is not a stall.
+BUDGETD_LATE_US = 1500
 LOOP_COLUMNS = ["seq", "release_ns", "start_ns", "end_ns", "delay_ns", "response_ns", "miss"]
 
 
@@ -132,7 +137,7 @@ def budgetd_late_near(wins, times, release_ns, end_ns):
     lo = bisect.bisect_left(times, release_ns - 30_000_000)
     hi = bisect.bisect_right(times, end_ns + 30_000_000)
     for k in range(lo, hi):
-        if wins[k][1] > CANARY_LATE_NS // 1000 or wins[k][2]:
+        if wins[k][1] > BUDGETD_LATE_US or wins[k][2]:
             return True
     for k in range(max(lo - 1, 0), min(hi, len(times) - 1)):
         if times[k + 1] - times[k] > 25_000_000:

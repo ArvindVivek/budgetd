@@ -1,0 +1,13 @@
+# Probe D8 (probes/p8_tickphase.c), QNX 8.0.0 guest, boot of 2026-12-01 07:03 UTC (guest clock), development numbers.
+# Lateness of an absolute CLOCK_MONOTONIC sleep, by the target's phase inside a 1 ms tick, 200 sleeps each.
+PROBE D8 tick INFO tick_ns=1000000
+PROBE D8 late INFO phase_us=0 median_us=1005 p90_us=1077 max_us=2372
+PROBE D8 late INFO phase_us=100 median_us=906 p90_us=919 max_us=1287
+PROBE D8 late INFO phase_us=200 median_us=806 p90_us=813 max_us=879
+PROBE D8 late INFO phase_us=300 median_us=706 p90_us=721 max_us=755
+PROBE D8 late INFO phase_us=400 median_us=617 p90_us=623 max_us=647
+PROBE D8 late INFO phase_us=500 median_us=509 p90_us=533 max_us=862
+PROBE D8 late INFO phase_us=600 median_us=410 p90_us=432 max_us=753
+PROBE D8 late INFO phase_us=700 median_us=318 p90_us=322 max_us=360
+PROBE D8 late INFO phase_us=800 median_us=208 p90_us=221 max_us=256
+PROBE D8 late INFO phase_us=900 median_us=119 p90_us=122 max_us=183
