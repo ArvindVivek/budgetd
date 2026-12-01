@@ -292,7 +292,7 @@ static void test_exhaust_without_critical(void)
     CHECK_I64(fake_event_has("event=bankrupt"), 0);
     int64_t at = 0;
     CHECK(fake_wake_pending(BUDGET_PULSE_RESCAN, TOK0, &at));
-    CHECK_I64(at, fake_now() + MS(5));          /* S = W/2 */
+    CHECK_I64(at, fake_now() + MS(1));          /* rescanned on every tick */
     /* A late timer pulse while DEMOTED changes nothing. */
     core_pulse(c, BUDGET_PULSE_EXHAUSTED, fake_timer_cookie(100));
     CHECK_I64(info_of(c, "hungry").demotions, 2);
@@ -423,7 +423,7 @@ static void test_rescan_counts_escapes(void)
     CHECK_I64(fake_event_has("event=escape pid=100 tid=3 prio=35"), 1);
     int64_t at = 0;
     CHECK(fake_wake_pending(BUDGET_PULSE_RESCAN, TOK0, &at));
-    CHECK_I64(at, fake_now() + MS(5));
+    CHECK_I64(at, fake_now() + MS(1));
     /* Thread 1 keeps its first saved priority; thread 3 goes back to 35. */
     fake_run(c, 0, 0, MS(5), MS(5));
     CHECK_I64(prio(100, 1), 30);

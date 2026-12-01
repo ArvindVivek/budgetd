@@ -743,7 +743,8 @@ static void sample(run_t *r)
         if (core_info_at(c, i, &gi) == 0 && gi.state == BUDGET_ST_POLL)
             r->res->poll = 1;
     }
-    bound_sys_t sys = { r->cfg->tick_ns, r->cfg->reaction_cap_ns, maxw / 2 };
+    bound_sys_t sys = { r->cfg->tick_ns, r->cfg->reaction_cap_ns, 0 }; /* rescan every tick */
+    (void)maxw;
     bound_loop_t lp = { r->cfg->loop_period_ns, r->cfg->loop_work_ns, r->j0 };
     bound_result_t out;
     if (bound_compute(g, n, &sys, &lp, &out) != 0) {
@@ -853,7 +854,8 @@ static void leak_audit(run_t *r, int gi, const budget_info_t *info)
     for (int i = 0; i < ng && i < BOUND_MAX_GROUPS; i++)
         if (all[i].window_ns > maxw)
             maxw = all[i].window_ns;
-    bound_sys_t sys = { r->cfg->tick_ns, r->cfg->reaction_cap_ns, maxw / 2 };
+    bound_sys_t sys = { r->cfg->tick_ns, r->cfg->reaction_cap_ns, 0 }; /* rescan every tick */
+    (void)maxw;
     int64_t rule = bound_leak_ns(&all[gi], &sys);
     if (rule < 0)
         return;

@@ -195,8 +195,9 @@ In `CRITICAL`, threads with `real_prio ≥ critical_prio` are skipped until
 `C + Bc` is used. The time from the pulse to the last `SchedSet` is R. It is
 measured on every demotion and compared to R_cap.
 
-**Rescan.** While a group is DEMOTED, a one-shot timer fires every S = W/2. It
-re-walks member threads, demotes any thread above `bg_prio` (a new thread with
+**Rescan.** While a group is DEMOTED, a one-shot timer fires on every tick
+(until 2026-11-30 it fired every S = W/2; section 11, "r29", says why that
+changed). It re-walks member threads, demotes any thread above `bg_prio` (a new thread with
 an explicit priority, or a thread that raised itself), and counts each one in
 `escapes`.
 
@@ -270,10 +271,11 @@ Response bound, the least fixed point of `x = J0 + e + I(x)`. The loop is
 schedulable if the response bound is T or less.
 
 Escape allowance. Scenarios that create threads with an explicit priority
-(L5, L6) may add S + P + R_cap once per escape event. The P is there because
-the rescan is a timer armed for now + S, and timers expire on a tick
-boundary, so consecutive rescans can be up to S + P apart (the simulator
-found this in S4 on 2026-11-29). Their pass rule is B + S + P + R_cap.
+(L5, L6) may add S + P + R_cap once per escape event, where S is the extra
+wait between two rescans beyond one tick. Since 2026-11-30 the rescan runs
+on every tick, so S = 0 and the allowance is P + R_cap: an escaped thread
+runs until the next tick, plus the time to lower it. Their pass rule is
+B + P + R_cap. (Before that S was W/2 = 5 ms and the rule B + 6.5 ms.)
 
 Admission check. `budget create` refuses a new group if
 `Σ L_g / W_g + e / T > 1`.
@@ -289,13 +291,13 @@ that the result is a true fixed point and grows with every input.
 | Group "hungry": W, C, Bc | 10 ms, 2 ms, 0 | 20% of a CPU, a typical "best effort" neighbor share |
 | P | 1 ms | procnto default `-C` tick |
 | R_cap | 0.5 ms | about 10x the walk time we expect for 8 to 16 threads; probe D2 must come in under it |
-| S | 5 ms | W/2 |
+| S | 0 | a lowered group is rescanned on every tick (changed 2026-11-30 from W/2 = 5 ms; section 11, r29) |
 | L | 3.5 ms | C + P + R_cap |
 | Loop: T, e | 10 ms (100 Hz), 1 ms | e is the loop's fixed work |
 | J0 | measured | the worst wakeup delay in S0 on the same VM, same boot. It is the only input not fixed here |
 | Wakeup bound B | **J0 + 7 ms** | least fixed point of x = J0 + Σ (ceil(x/W)+1) × L; with one group and J0 < 3 ms that is J0 + 2 × 3.5 |
 | Response bound | **J0 + 8 ms ≤ T** | schedulable while J0 ≤ 2 ms |
-| Escape pass rule | B + 6.5 ms | B + S + P + R_cap |
+| Escape pass rule | B + 1.5 ms | B + S + P + R_cap. Tightened on 2026-11-30 from B + 6.5 ms, after the first registration and before any scenario ran on QNX. With e = 1 ms the response is J0 + 9.5 ms, inside T while J0 is 0.5 ms or less |
 | Kernel-timer pass rule (S7, `budgetd -m timer`) | J0 + 9 ms | J0 + 2 × (2 + 2 + 0.5) |
 | S11 and every attack that uses `send`: groups "hungry" and "shared" | 10 ms, 0.5 ms, 0 each | two groups are charged, so each gets a quarter of the single-group budget; L = 2 ms each |
 | S11 wakeup bound | **J0 + 8 ms** | J0 + 2 groups × 2 windows × 2 ms; the response bound is J0 + 9 ms, schedulable while J0 ≤ 1 ms |
@@ -872,14 +874,35 @@ and 2, `random --seed 4242 --count 500` over seed 1; 10 s each):
 - A thread created during the demotion walk escapes until the next rescan
   (L5 in section 2). Seen once in 800 programs (`r288` of the first batch,
   9.0 ms in one window, inside the escape allowance).
-- **Open.** An escape-type program can make the loop miss a deadline while
-  staying inside the escape rule: `r29` of the first batch has 1 miss in 999
-  releases with a longest start delay of 2.02 ms against 13.5 ms. The
-  allowance B + S + P + R_cap is larger than T = 10 ms, so the design never
-  promised zero misses for these programs, but `simrun` and
-  `redteam_judge.sh` count any miss as a breach. One of the two has to
-  change before the VM run; it is not decided here. This is the same before
-  and after the fix.
+- **r29, decided 2026-11-30.** An escape-type program could make the loop
+  miss a deadline while staying inside the escape rule: `r29` of the first
+  batch had 1 miss in 999 releases with a longest start delay of 2.02 ms
+  against a rule of 13.5 ms. The allowance B + S + P + R_cap, with S = W/2,
+  was larger than T = 10 ms, so the design never promised zero misses for
+  these programs, yet `simrun` and `redteam_judge.sh` counted any miss as a
+  breach. The owner left the decision to us; we decided it by testing.
+  The choice: rescan a lowered group on every tick instead of every W/2. An
+  escaped thread then runs for at most one tick plus the reaction, the
+  allowance drops from 6.5 ms to 1.5 ms, and the escape rule becomes
+  B + 1.5 ms = J0 + 8.5 ms. With the loop's 1 ms of work that is a response
+  of J0 + 9.5 ms, so one escape in a busy period of the loop cannot cause a
+  miss while J0 is 0.5 ms or less. That condition is tighter than the 2 ms
+  the plain claim needs, and it is stated wherever the claim is.
+  What it was tested on: `r29` over seeds 1 to 3, the 300-program batch it
+  came from over seeds 1 and 2, the 20 saved programs over seeds 1 to 8 and
+  `tests/attacks` over seeds 1 to 3. 760 simulator runs: 0 misses, and the
+  only breaches are the 8 leak-audit ones of `m04` and `m10` above. Before
+  the change the same batch had `r29` as its one miss.
+  What it costs: one walk of the group's threads per tick while the group is
+  lowered. Probe D2 measured about 3 microseconds for 13 threads on QNX, so
+  about 0.3% of one CPU for a group that size; scenario S9 measures budgetd's
+  own CPU time with the change in (`evidence/`).
+  What is not covered: a program that escapes again in every tick gets the
+  allowance once per escape caught, as before; the simulator's rule adds it
+  per rescan that caught one. The stress-test prompt `prompts/redteam_v1.md`
+  still describes the first registration (kernel timer, S = 5 ms). It is
+  kept as the record of what the saved 2026-11-29 batch was generated with,
+  and needs a version 2 before any new generation run.
 - The random generator writes about 1 program in 100 that `hogcheck` rejects
   (`repeat forever` around statements that take no time). 7 of 800.
 
