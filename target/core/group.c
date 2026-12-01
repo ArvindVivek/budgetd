@@ -74,7 +74,24 @@ struct budget_core {
     int               ndem;
     plat_thread_t     th[CORE_MAX_THREADS];
     int               nth;
+    /* One process's thread list and identity, read once per entry into the
+     * core (a pulse, a command) and reused by the lookups of that one call.
+     * Restoring N threads used to read the whole list for each of them,
+     * N * N thread reads and N opens: with 250 threads that took 55 ms
+     * every window and starved the protected loop (design 11, m04). */
+    plat_thread_t     tc[CORE_MAX_THREADS];
+    int               ntc;
+    int32_t           tc_pid;     /* 0: nothing cached */
+    plat_proc_t       pi;
+    int32_t           pi_pid;     /* 0: nothing cached */
 };
+
+/* Forget what was read: call at every entry into the core. */
+static void cache_drop(budget_core_t *c)
+{
+    c->tc_pid = 0;
+    c->pi_pid = 0;
+}
 
 /* ---- small helpers ---- */
 
@@ -230,29 +247,59 @@ static int collect(budget_core_t *c, int32_t pid)
     return c->p->threads(c->p->ctx, pid, collect_cb, c);
 }
 
-typedef struct {
-    int32_t        tid;
-    plat_thread_t *out;
-    int            found;
-} find_arg_t;
-
-static int find_cb(void *arg, const plat_thread_t *t)
+static int cache_cb(void *arg, const plat_thread_t *t)
 {
-    find_arg_t *a = arg;
-    if (t->tid != a->tid)
-        return 0;
-    *a->out = *t;
-    a->found = 1;
-    return 1;
+    budget_core_t *c = arg;
+    if (c->ntc >= CORE_MAX_THREADS)
+        return 1;
+    c->tc[c->ntc++] = *t;
+    return 0;
 }
 
-static int thread_of(const budget_core_t *c, int32_t pid, int32_t tid, plat_thread_t *out)
+static int thread_of(budget_core_t *c, int32_t pid, int32_t tid, plat_thread_t *out)
 {
-    find_arg_t a = { tid, out, 0 };
-    int err = c->p->threads(c->p->ctx, pid, find_cb, &a);
-    if (err)
-        return err;
-    return a.found ? 0 : ESRCH;
+    if (c->tc_pid != pid) {
+        c->tc_pid = 0;
+        c->ntc = 0;
+        int err = c->p->threads(c->p->ctx, pid, cache_cb, c);
+        if (err)
+            return err;
+        c->tc_pid = pid;
+    }
+    for (int i = 0; i < c->ntc; i++)
+        if (c->tc[i].tid == tid) {
+            *out = c->tc[i];
+            return 0;
+        }
+    return ESRCH;
+}
+
+/* proc_info with the same once-per-call memory. */
+static int proc_of(budget_core_t *c, int32_t pid, plat_proc_t *out)
+{
+    if (c->pi_pid != pid) {
+        int err = c->p->proc_info(c->p->ctx, pid, &c->pi);
+        if (err) {
+            c->pi_pid = 0;
+            return err;
+        }
+        c->pi_pid = pid;
+    }
+    *out = c->pi;
+    return 0;
+}
+
+/* set_prio that keeps the cached thread list true. */
+static int set_prio(budget_core_t *c, int32_t pid, int32_t tid, int32_t prio)
+{
+    int err = c->p->set_prio(c->p->ctx, pid, tid, prio);
+    if (!err && c->tc_pid == pid)
+        for (int i = 0; i < c->ntc; i++)
+            if (c->tc[i].tid == tid) {
+                c->tc[i].prio = prio;
+                c->tc[i].real_prio = prio;
+            }
+    return err;
 }
 
 static dem_t *dem_find(budget_core_t *c, int32_t pid, int32_t tid)
@@ -275,11 +322,11 @@ static int restore_one(budget_core_t *c, const dem_t *d)
 {
     plat_proc_t pi;
     plat_thread_t t;
-    if (c->p->proc_info(c->p->ctx, d->pid, &pi) != 0 || pi.start_ns != d->proc_start_ns)
+    if (proc_of(c, d->pid, &pi) != 0 || pi.start_ns != d->proc_start_ns)
         return 0;
     if (thread_of(c, d->pid, d->tid, &t) != 0 || t.real_prio != d->bg_prio)
         return 0;
-    return c->p->set_prio(c->p->ctx, d->pid, d->tid, d->saved_prio) == 0;
+    return set_prio(c, d->pid, d->tid, d->saved_prio) == 0;
 }
 
 /* Lower one thread of member m to g's bg_prio. Returns 1 if it was lowered.
@@ -319,7 +366,7 @@ static int demote_one(budget_core_t *c, group_t *g, const member_t *m, const pla
     }
     /* An existing record of this group means the thread escaped and is
      * lowered again; its first saved priority is the one to restore. */
-    if (c->p->set_prio(c->p->ctx, m->pid, t->tid, bg) != 0) {
+    if (set_prio(c, m->pid, t->tid, bg) != 0) {
         if (added)
             dem_drop(c, c->ndem - 1);
         return 0;
@@ -433,7 +480,7 @@ static int release_one(budget_core_t *c, group_t *g, int i)
             /* journal first, as in demote_one; on any failure the thread
              * simply stays where g left it, still below the loop */
             if (c->p->journal_put(c->p->ctx, &rec) == 0 &&
-                (bg == d->bg_prio || c->p->set_prio(c->p->ctx, d->pid, d->tid, bg) == 0))
+                (bg == d->bg_prio || set_prio(c, d->pid, d->tid, bg) == 0))
                 d->bg_prio = bg;
             d->gslot = slot_of(c, h);
             return 0;
@@ -792,6 +839,7 @@ int core_pulse(budget_core_t *c, int32_t code, int32_t value)
 {
     if (!c)
         return EINVAL;
+    cache_drop(c);
     group_t *g;
     switch (code) {
     case BUDGET_PULSE_EXHAUSTED:
@@ -871,6 +919,7 @@ int core_start(budget_core_t *c)
 {
     if (!c)
         return EINVAL;
+    cache_drop(c);
     replay_t r = { c, 0, 0 };
     int err = c->p->journal_each(c->p->ctx, replay_cb, &r);
     if (!err)
@@ -970,6 +1019,7 @@ int core_create(budget_core_t *c, const budget_group_cfg_t *cfg)
 {
     if (!c || !cfg)
         return EINVAL;
+    cache_drop(c);
     if (c->locked)
         return EBUSY;
     int err = core_check_cfg(cfg, &c->o);
@@ -1005,6 +1055,7 @@ int core_modify(budget_core_t *c, const budget_group_cfg_t *cfg)
 {
     if (!c || !cfg)
         return EINVAL;
+    cache_drop(c);
     if (c->locked)
         return EBUSY;
     int err = core_check_cfg(cfg, &c->o);
@@ -1024,6 +1075,7 @@ int core_delete(budget_core_t *c, const char *name)
 {
     if (!c)
         return EINVAL;
+    cache_drop(c);
     if (c->locked)
         return EBUSY;
     group_t *g = by_name(c, name);
@@ -1065,6 +1117,7 @@ int core_join(budget_core_t *c, const budget_join_t *j)
 {
     if (!c || !j)
         return EINVAL;
+    cache_drop(c);
     if (c->locked)
         return EBUSY;
     if (j->kind > BUDGET_MEMBER_SERVER || j->pid <= 0)
@@ -1087,6 +1140,7 @@ int core_leave(budget_core_t *c, const budget_join_t *j)
 {
     if (!c || !j)
         return EINVAL;
+    cache_drop(c);
     if (c->locked)
         return EBUSY;
     group_t *g = by_name(c, j->group);

@@ -458,6 +458,26 @@ static void test_window_restore_and_changed(void)
     core_free(c);
 }
 
+/* Restoring N lowered threads reads the process's thread list once, not N
+ * times (m04 on QNX: 250 threads, 55 ms per window, loop starved). */
+static void test_window_restore_reads_the_threads_once(void)
+{
+    budget_core_t *c = setup();
+    for (int32_t t = 3; t <= 14; t++)
+        fake_add_thread(100, t, 30);
+    exhaust(c);
+    for (int32_t t = 1; t <= 14; t++)
+        CHECK_I64(prio(100, t), 5);
+    int before = fake_threads_reads();
+    fake_advance(MS(10));
+    fake_deliver_due(c);
+    for (int32_t t = 1; t <= 14; t++)
+        CHECK_I64(prio(100, t), 30);
+    CHECK(fake_threads_reads() - before <= 3);
+    CHECK_I64(fake_event_has("restored=14"), 1);
+    core_free(c);
+}
+
 static void test_window_stall_and_skip_ahead(void)
 {
     budget_core_t *c = setup();
@@ -867,6 +887,7 @@ const tt_case_t group_cases[] = {
     { "group/bankrupt_kill", test_bankrupt_kill },
     { "group/rescan_counts_escapes", test_rescan_counts_escapes },
     { "group/window_restore_and_changed", test_window_restore_and_changed },
+    { "group/window_restore_reads_the_threads_once", test_window_restore_reads_the_threads_once },
     { "group/window_stall_and_skip_ahead", test_window_stall_and_skip_ahead },
     { "group/poll_mode", test_poll_mode },
     { "group/poll_every_tick_is_the_default", test_poll_every_tick_is_the_default },

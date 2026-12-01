@@ -244,7 +244,7 @@ static void cfg_defaults(sim_cfg_t *c)
     c->run_ns = SIM_S(10);
     c->tick_ns = SIM_MS(1);
     c->reaction_cap_ns = SIM_US(500);
-    c->pulse_cost_ns = SIM_US(20);
+    c->pulse_cost_ns = SIM_US(30);   /* measured on QNX 8.0: 36 us for 2 threads, 57 us for 10, 804 us (median) for 252 */
     c->call_cost_ns = SIM_US(3);
     c->seed = 1;
     c->ncpus = 2;

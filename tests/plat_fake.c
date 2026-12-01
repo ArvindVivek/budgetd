@@ -43,6 +43,7 @@ typedef struct {
 static struct {
     int64_t           now;
     int64_t           prio_cost;
+    int               threads_reads;   /* calls of the threads op */
     fake_proc_t       procs[FAKE_MAX_PROCS];
     struct plat_timer timers[FAKE_MAX_TIMERS];
     fake_wake_t       wakes[FAKE_MAX_WAKES];
@@ -116,6 +117,7 @@ static int op_threads(void *ctx, int32_t pid, int (*cb)(void *, const plat_threa
     fake_proc_t *p = proc(pid);
     if (!p)
         return ESRCH;
+    F.threads_reads++;
     if (p->threads_err)
         return p->threads_err;
     for (int i = 0; i < p->nth; i++) {
@@ -298,6 +300,11 @@ static const plat_ops_t fake_ops = {
 };
 
 /* ---- setup ---- */
+
+int fake_threads_reads(void)
+{
+    return F.threads_reads;
+}
 
 void fake_init(void)
 {

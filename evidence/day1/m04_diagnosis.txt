@@ -1,0 +1,24 @@
+Diagnosis of the 250-thread stall (attack m04, tests/fixtures/live/2026-11-29/model), QNX 8.0.0 guest,
+2026-12-01, development numbers (shared host).
+
+Symptom, rehearsal run evidence/dev-2026-11-30b/model/m04-*/: 5813 of 6000 loop releases missed, longest start delay
+55.0 s. budgetd's own window events were 47 to 77 ms late (stalled=1), each `exhausted` event reported 53 to 74 ms
+of overshoot, and `pidin` on a priority-63 sampler showed budgetd alternating READY, REPLY (blocked on pid 1) and
+MUON_MUTEX. The same with the build of commit e17da9f, so it is not the later changes.
+
+Instrumented budgetd (timing around SchedSet and around the thread walk, run of 25 s):
+    SchedSet: mean under 1 us, max 253 us             -> not the cause
+    thread walk (DCMD_PROC_TIDSTATUS over the process): n=258500 walks, mean 209 us, max 2101 us
+    walk count per window: about 252 (should be 1 or 2)
+
+Cause: restoring a lowered thread called thread_of(), which walked the whole thread list of the process to find one
+thread, and proc_info, which opened /proc/<pid>/ctl, once for every thread. A window edge restoring 252 threads did
+252 walks of 252 threads and 252 opens: about 55 ms of budgetd's CPU, during which the group ran unlowered above the
+loop. Fix: the core reads a process's thread list and identity once per entry (a pulse or a command) and the
+restore lookups use that copy (target/core/group.c, test group/window_restore_reads_the_threads_once).
+
+After the fix, same program, same boot, 25 s each, rule J0 = 2 ms (instrumentation off):
+    m04 (250 threads): 2500 releases, 0 misses, longest start delay 4.58 ms, max reaction 640 us
+    m10 (200 threads): 2500 releases, 0 misses, longest start delay 1.62 ms, max reaction 1216 us
+Reaction above R_cap = 0.5 ms for these two is the L2 leak of the design (budgetd logs a `breach` event);
+the loop was not late.
