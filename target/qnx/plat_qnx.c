@@ -32,6 +32,9 @@
  * the diff misses the highest pids until the count drops. */
 #define PROC_MAX 4096
 
+/* /proc descriptors kept open for the per-tick rescan. */
+#define FDC_MAX 64
+
 /* Shared memory object for the journal (design 13): /dev/shmem/budgetd.journal. */
 #define JOURNAL_SHM "/budgetd.journal"
 
@@ -61,7 +64,16 @@ typedef struct {
     size_t jsize;
 
     timer_t wake_timer;
-    int64_t wake_armed_ns; /* abs time the timer is armed for, 0 if disarmed */
+    int64_t wake_armed_ns; /* abs time the one-shot is armed for, 0 if disarmed */
+    int64_t tick_ns;       /* the kernel clock period */
+    int     periodic;      /* the timer runs once per tick (see wake_rearm) */
+
+    /* /proc/<pid>/ctl descriptors kept open for the rescan (see q_threads). */
+    struct {
+        int32_t pid;
+        int     fd;
+    } fdc[FDC_MAX];
+    int fdc_next;
     wake_t  wake[WAKE_MAX]; /* sorted by abs_ns */
     int     nwake;
 
@@ -158,26 +170,21 @@ static int32_t map_state(int st)
 }
 
 /* DCMD_PROC_TIDSTATUS: ask for tid t, get the thread with the next tid >= t,
- * ESRCH when none is left. */
-static int q_threads(void *ctx, int32_t pid,
-                     int (*cb)(void *arg, const plat_thread_t *t), void *arg)
+ * ESRCH when none is left. Returns 0 at the end of the list, else the errno;
+ * *seen is how many threads were reported. */
+static int walk_fd(int fd, int (*cb)(void *arg, const plat_thread_t *t), void *arg, int *seen)
 {
-    (void)ctx;
-    int fd;
-    int rc = proc_open(pid, &fd);
-    if (rc)
-        return rc;
     procfs_status st;
+    int rc;
+    *seen = 0;
     for (pthread_t tid = 1;; tid = st.tid + 1) {
         memset(&st, 0, sizeof st);
         st.tid = tid;
         rc = devctl(fd, DCMD_PROC_TIDSTATUS, &st, sizeof st, NULL);
-        if (rc == ESRCH) {
-            rc = 0;
-            break;
-        }
+        if (rc == ESRCH)
+            return 0;
         if (rc != EOK)
-            break;
+            return rc;
         plat_thread_t t;
         memset(&t, 0, sizeof t);
         t.tid = st.tid;
@@ -189,11 +196,55 @@ static int q_threads(void *ctx, int32_t pid,
             t.blocked_pid = st.blocked.connect.pid;
         t.start_ns = st.start_time;
         t.cpu_ns = st.sutime;
+        (*seen)++;
         if (cb(arg, &t))
-            break;
+            return 0;
     }
-    close(fd);
-    return rc;
+}
+
+/* A lowered group is walked on every tick (design 11, r29). Opening
+ * /proc/<pid>/ctl costs more than the walk of a small process (probe D7:
+ * 8.3 us against 3.1 us for one thread), so the descriptor is kept. A process
+ * that has died, or been replaced under the same pid, answers the first call
+ * with an error or with no thread at all (a live process always has one);
+ * then the descriptor is dropped and one fresh open settles it. */
+static int q_threads(void *ctx, int32_t pid,
+                     int (*cb)(void *arg, const plat_thread_t *t), void *arg)
+{
+    platq_t *q = ctx;
+    int seen, rc;
+    for (int i = 0; i < FDC_MAX; i++) {
+        if (q->fdc[i].fd <= 0 || q->fdc[i].pid != pid)
+            continue;
+        rc = walk_fd(q->fdc[i].fd, cb, arg, &seen);
+        if (rc == 0 && seen > 0)
+            return 0;
+        close(q->fdc[i].fd);
+        q->fdc[i].fd = 0;
+        if (seen > 0)
+            return rc;
+        break;
+    }
+    int fd;
+    rc = proc_open(pid, &fd);
+    if (rc)
+        return rc;
+    rc = walk_fd(fd, cb, arg, &seen);
+    if (rc != 0 || seen == 0) {
+        close(fd);
+        return rc;
+    }
+    int slot = -1;
+    for (int i = 0; i < FDC_MAX && slot < 0; i++)
+        if (q->fdc[i].fd <= 0)
+            slot = i;
+    if (slot < 0) {
+        slot = q->fdc_next++ % FDC_MAX;
+        close(q->fdc[slot].fd);
+    }
+    q->fdc[slot].pid = pid;
+    q->fdc[slot].fd = fd;
+    return 0;
 }
 
 static int q_procs(void *ctx, int (*cb)(void *arg, const plat_proc_t *p), void *arg)
@@ -325,18 +376,42 @@ static int journal_open(platq_t *q)
     return journal_attach(mem, q->jsize);
 }
 
-/* Point the one wake timer at the earliest pending wakeup. */
+/* Point the one wake timer at the earliest pending wakeup.
+ *
+ * A group that is polled or lowered asks for a wakeup on every tick, and
+ * arming a one-shot timer each time is a system call (probe D7: 12.1 us of
+ * CPU per tick cycle, against 4.4 us for a periodic timer armed once). So
+ * when the next wakeup is the next tick, the timer is made periodic with one
+ * tick as its interval and is left alone while wakeups stay within three
+ * ticks. A pulse that finds nothing due costs one clock read. A wakeup
+ * further out puts the timer back to a one-shot, and none disarms it. */
 static int wake_rearm(platq_t *q)
 {
     int64_t want = q->nwake ? q->wake[0].abs_ns : 0;
-    if (want == q->wake_armed_ns)
+    int64_t now = want > 0 ? q_now_ns(q) : 0;
+    if (q->periodic) {
+        if (want > 0 && want - now <= 3 * q->tick_ns)
+            return 0;
+        q->periodic = 0;
+        q->wake_armed_ns = -1;
+    } else if (want == q->wake_armed_ns) {
         return 0;
+    }
     struct itimerspec its;
     memset(&its, 0, sizeof its);
-    if (want > 0)
-        its.it_value = ns_ts(want);
+    int periodic = 0;
+    if (want > 0) {
+        if (q->tick_ns > 0 && want - now <= q->tick_ns) {
+            periodic = 1;
+            its.it_value = ns_ts(want > now ? want : now + 1);
+            its.it_interval = ns_ts(q->tick_ns);
+        } else {
+            its.it_value = ns_ts(want);
+        }
+    }
     if (timer_settime(q->wake_timer, TIMER_ABSTIME, &its, NULL) == -1)
         return errno;
+    q->periodic = periodic;
     q->wake_armed_ns = want;
     return 0;
 }
@@ -407,14 +482,17 @@ void plat_qnx_on_wake(void)
         memmove(&q->wake[0], &q->wake[1], (size_t)(q->nwake - 1) * sizeof q->wake[0]);
         q->nwake--;
     }
-    /* This pulse means the timer expired, whatever it was armed for. */
-    q->wake_armed_ns = -1;
-    int rc = wake_rearm(q);
-    if (rc)
-        fprintf(stderr, "budgetd: wake timer: %s\n", strerror(rc));
+    /* A one-shot has expired whatever it was armed for; a periodic timer
+     * keeps running. wake_at re-arms as the core adds wakeups, and the
+     * last call settles the case where it added none. */
+    if (!q->periodic)
+        q->wake_armed_ns = -1;
     for (int i = 0; i < ndue; i++)
         if (q->core)
             core_pulse(q->core, due[i].code, due[i].value);
+    int rc = wake_rearm(q);
+    if (rc)
+        fprintf(stderr, "budgetd: wake timer: %s\n", strerror(rc));
 }
 
 static int snap_add(void *arg, const plat_proc_t *p)
@@ -507,6 +585,9 @@ int plat_qnx_init(plat_ops_t *ops, int coid, int pulse_prio,
         fprintf(stderr, "budgetd: wake timer: %s\n", strerror(rc));
         return rc;
     }
+
+    struct timespec res;
+    q->tick_ns = clock_getres(CLOCK_MONOTONIC, &res) == 0 ? ts_ns(&res) : 0;
 
     rc = snap_take(q);
     if (rc) {

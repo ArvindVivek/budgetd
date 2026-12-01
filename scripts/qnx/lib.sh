@@ -58,7 +58,7 @@ start_budgetd() {
         [ -e /dev/budget/ctl ] && die "another budgetd holds /dev/budget and will not die"
     fi
     # Word splitting of $bd_opts is wanted.
-    "$bin/budgetd" $bd_opts >> "$out/budgetd.log" 2>&1 &
+    "${BUDGETD_BIN:-$bin/budgetd}" $bd_opts >> "$out/budgetd.log" 2>&1 &
     bd=$!
     tries=0
     while [ ! -e /dev/budget/ctl ]; do

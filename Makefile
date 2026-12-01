@@ -107,7 +107,7 @@ check-qnx:
 $(QNX_OUT):
 	mkdir -p $(QNX_OUT)
 
-PROBES := p1_cputimer p2_schedset p3_ipcflood p4_timergrid p5_kill p6_sporadic
+PROBES := p1_cputimer p2_schedset p3_ipcflood p4_timergrid p5_kill p6_sporadic p7_tickcost
 QINC   := -Itarget/include -Itarget/core -Itarget/tools
 
 qnx: | $(QNX_OUT)
