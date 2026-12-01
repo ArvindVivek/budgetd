@@ -1,0 +1,14 @@
+# 001-late-sender - two threads flood the shared server srv in turn. While
+# the server works for one, the other has just been replied to and is READY,
+# not blocked on the server, so a sender demotion that looks only at blocked
+# threads misses it: it sends a moment later at priority 30 and the server
+# runs above the loop until the next rescan.
+#
+# Found 2026-11-30 while diagnosing m08-server-offload from the first live
+# generation run (tests/fixtures/live/2026-11-29), which is the same race
+# with five senders. Simulator only so far: before the fix the server group
+# ran 6.977 ms above the loop in one 10 ms window against L = 2 ms, for every
+# seed tried. Not yet run on the VM. Fixed by lowering every capped thread
+# while a server group is exhausted (docs/design.md section 6.1).
+thread { send srv forever 2ms }
+send srv forever 2ms

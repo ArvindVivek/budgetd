@@ -49,9 +49,10 @@ typedef enum {
 } budget_bankrupt_t;
 
 /* Member kinds. A server member's CPU counts toward the group, and when the
- * group is exhausted budgetd also demotes the client threads that are blocked
- * sending to it, because QNX priority inheritance would otherwise lift the
- * server straight back up (docs/design.md section 6). */
+ * group is exhausted (and demote_senders is set) budgetd also demotes every
+ * thread of every other group's members until the group's window ends,
+ * because QNX priority inheritance would otherwise lift the server straight
+ * back up as soon as any of them sends to it (docs/design.md section 6). */
 typedef enum {
     BUDGET_MEMBER_PROCESS = 0,
     BUDGET_MEMBER_SERVER  = 1
@@ -66,7 +67,7 @@ typedef struct {
     int32_t  bg_prio;          /* priority while demoted; must be below every protected loop */
     uint32_t mode;             /* budget_mode_t */
     uint32_t bankrupt;         /* budget_bankrupt_t */
-    uint32_t demote_senders;   /* 1 = also demote threads SEND-blocked on server members */
+    uint32_t demote_senders;   /* 1 = while exhausted, also demote all other groups' members (possible senders) */
     uint32_t reserved;
 } budget_group_cfg_t;
 

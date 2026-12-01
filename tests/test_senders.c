@@ -31,8 +31,10 @@ static void blocked_on(int32_t pid, int32_t tid, int32_t state, int32_t server)
 
 /* Groups "shared" (server SRV, bg 3) and "hungry" (hog HOG, bg 5). The hog
  * has a SEND-blocked thread 1, a REPLY-blocked thread 2 and a ready thread
- * 3; the loop sends to the server at 40. */
-static budget_core_t *flood(uint32_t demote_senders)
+ * 3; the loop sends to the server at 40. `first` is the group created first
+ * and gap_ns the time until the other one, so their windows can be out of
+ * phase. */
+static budget_core_t *flood_phased(uint32_t demote_senders, const char *first, int64_t gap_ns)
 {
     fake_init();
     core_opts_t o = fake_opts();
@@ -40,8 +42,10 @@ static budget_core_t *flood(uint32_t demote_senders)
     budget_group_cfg_t s = fake_cfg("shared", MS(10), MS(2), 3);
     s.demote_senders = demote_senders;
     budget_group_cfg_t h = fake_cfg("hungry", MS(10), MS(2), 5);
-    CHECK_I64(core_create(c, &s), 0);
-    CHECK_I64(core_create(c, &h), 0);
+    int shared_first = strcmp(first, "shared") == 0;
+    CHECK_I64(core_create(c, shared_first ? &s : &h), 0);
+    fake_advance(gap_ns);
+    CHECK_I64(core_create(c, shared_first ? &h : &s), 0);
 
     fake_add_proc(SRV, 1, 1000);
     fake_add_thread(SRV, 1, 10);
@@ -60,6 +64,11 @@ static budget_core_t *flood(uint32_t demote_senders)
     j = fake_join("hungry", HOG, BUDGET_MEMBER_PROCESS);
     CHECK_I64(core_join(c, &j), 0);
     return c;
+}
+
+static budget_core_t *flood(uint32_t demote_senders)
+{
+    return flood_phased(demote_senders, "shared", 0);
 }
 
 /* The server does 2 ms of work for the hog: "shared" runs out. */
@@ -115,18 +124,22 @@ static void test_arm_c_senders_lowered_and_restored(void)
     CHECK_I64(prio(SRV, 1), 3);
     CHECK_I64(prio(HOG, 1), 3);                /* SEND-blocked on the server */
     CHECK_I64(prio(HOG, 2), 3);                /* REPLY-blocked on the server */
-    CHECK_I64(prio(HOG, 3), 30);               /* not talking to it */
+    /* READY, not blocked on the server right now. It is lowered all the
+     * same: left at 30 it sends a moment later and lifts the server back up
+     * (the m08 race, design 6.1). */
+    CHECK_I64(prio(HOG, 3), 3);
     CHECK_I64(prio(LOOP, 1), 40);              /* in no group: never touched */
     CHECK_I64(fake_call_index(FAKE_CALL_PRIO, LOOP, 1, 0), -1);
     CHECK_I64(fake_call_index(FAKE_CALL_JPUT, LOOP, 1, 0), -1);
-    CHECK_I64(fake_event_has("group=shared event=exhausted used_us=2000 overshoot_us=0 reaction_us=0 threads=1 senders=2"), 1);
+    CHECK_I64(fake_event_has("group=shared event=exhausted used_us=2000 overshoot_us=0 reaction_us=0 threads=1 senders=3"), 1);
     find_t f;
     CHECK(strcmp(journal_group(HOG, 1, &f), "shared") == 0);
     CHECK(strcmp(journal_group(HOG, 2, &f), "shared") == 0);
+    CHECK(strcmp(journal_group(HOG, 3, &f), "shared") == 0);
     CHECK(fake_call_index(FAKE_CALL_JPUT, HOG, 1, 0) < fake_call_index(FAKE_CALL_PRIO, HOG, 1, 0));
     budget_info_t i;
     CHECK_I64(core_info(c, "shared", &i), 0);
-    CHECK_I64(i.demotions, 3);
+    CHECK_I64(i.demotions, 4);
     CHECK_I64(core_info(c, "hungry", &i), 0);
     CHECK_I64(i.state, BUDGET_ST_ARMED);       /* the hog's own group did nothing */
     CHECK_I64(i.demotions, 0);
@@ -135,21 +148,129 @@ static void test_arm_c_senders_lowered_and_restored(void)
     CHECK_I64(prio(SRV, 1), 10);
     CHECK_I64(prio(HOG, 1), 30);
     CHECK_I64(prio(HOG, 2), 30);
-    CHECK_I64(fake_event_has("group=shared event=window used_us=2000 restored=3"), 1);
+    CHECK_I64(prio(HOG, 3), 30);
+    CHECK_I64(fake_event_has("group=shared event=window used_us=2000 restored=4"), 1);
     CHECK_I64(journal_count(fake_journal_mem()), 0);
     core_free(c);
 }
 
-static void test_rescan_catches_new_sender(void)
+/* The m08 race at the core level: at the instant "shared" runs out, no hog
+ * thread is blocked on the server (each was just replied to and is READY).
+ * Lowering only blocked senders would lower nobody here. */
+static void test_ready_senders_are_lowered_at_exhaustion(void)
 {
     budget_core_t *c = flood(1);
+    blocked_on(HOG, 1, PLAT_TS_READY, 0);
     blocked_on(HOG, 2, PLAT_TS_READY, 0);
     serve(c);
-    CHECK_I64(prio(HOG, 2), 30);
-    blocked_on(HOG, 2, PLAT_TS_SEND, SRV);     /* starts sending while "shared" is lowered */
+    CHECK_I64(prio(HOG, 1), 3);
+    CHECK_I64(prio(HOG, 2), 3);
+    CHECK_I64(prio(HOG, 3), 3);
+    CHECK_I64(fake_event_has("threads=1 senders=3"), 1);
+    CHECK_I64(fake_event_has("event=escape"), 0);
+    core_free(c);
+}
+
+static void test_rescan_catches_sender_that_raised_itself(void)
+{
+    budget_core_t *c = flood(1);
+    serve(c);
+    CHECK_I64(prio(HOG, 2), 3);
+    plat_thread_t *t = fake_thread(HOG, 2);
+    t->prio = t->real_prio = 30;               /* setprio while "shared" is lowered (L6) */
     fake_run(c, 0, 0, MS(5), MS(5));
     CHECK_I64(prio(HOG, 2), 3);
     CHECK_I64(fake_event_has("group=shared event=escape pid=100 tid=2 prio=30"), 1);
+    fake_run(c, 0, 0, MS(5), MS(5));           /* still restored to what it first had */
+    CHECK_I64(prio(HOG, 2), 30);
+    core_free(c);
+}
+
+/* A process that joins any group while "shared" is exhausted is a possible
+ * sender from its first instruction. */
+static void test_newcomer_is_lowered_while_server_group_is_exhausted(void)
+{
+    budget_core_t *c = flood(1);
+    serve(c);
+    fake_add_proc(200, 1, 5000);
+    fake_add_thread(200, 1, 30);
+    budget_join_t j = fake_join("hungry", 200, BUDGET_MEMBER_PROCESS);
+    CHECK_I64(core_join(c, &j), 0);
+    CHECK_I64(prio(200, 1), 3);
+    find_t f;
+    CHECK(strcmp(journal_group(200, 1, &f), "shared") == 0);
+    fake_run(c, 0, 0, MS(10), MS(10));
+    CHECK_I64(prio(200, 1), 30);
+    CHECK_I64(journal_count(fake_journal_mem()), 0);
+    core_free(c);
+}
+
+/* Windows out of phase, "shared" 4 ms ahead. "shared" lowers the hog, then
+ * the hog's own group runs out too. At the window of "shared" the hog must
+ * stay low, because "hungry" is still exhausted for 4 ms more: the records
+ * move to "hungry" (at its bg 5), which restores them at its own window. */
+static void test_window_hands_threads_to_the_own_group_still_exhausted(void)
+{
+    budget_core_t *c = flood_phased(1, "shared", MS(4));
+    serve(c);
+    CHECK_I64(prio(HOG, 3), 3);
+    fake_burn(HOG, 3, MS(2));
+    fake_deliver_due(c);
+    budget_info_t i;
+    CHECK_I64(core_info(c, "hungry", &i), 0);
+    CHECK_I64(i.state, BUDGET_ST_DEMOTED);
+    fake_advance(MS(6) + 1);                   /* just past the window of "shared" */
+    fake_deliver_due(c);
+    CHECK_I64(core_info(c, "shared", &i), 0);
+    CHECK_I64(i.state, BUDGET_ST_ARMED);
+    CHECK_I64(prio(SRV, 1), 10);
+    CHECK_I64(prio(HOG, 1), 5);
+    CHECK_I64(prio(HOG, 2), 5);
+    CHECK_I64(prio(HOG, 3), 5);
+    find_t f;
+    CHECK(strcmp(journal_group(HOG, 1, &f), "hungry") == 0);
+    CHECK_I64(journal_count(fake_journal_mem()), 3);
+    CHECK_I64(fake_event_has("group=shared event=window used_us=2000 restored=1"), 1);
+    CHECK_I64(fake_event_has("event=escape"), 0);
+    fake_advance(MS(4));                       /* the window of "hungry" */
+    fake_deliver_due(c);
+    CHECK_I64(prio(HOG, 1), 30);
+    CHECK_I64(prio(HOG, 2), 30);
+    CHECK_I64(prio(HOG, 3), 30);
+    CHECK_I64(journal_count(fake_journal_mem()), 0);
+    core_free(c);
+}
+
+/* The other way round, "hungry" 4 ms ahead: its own group lowers the hog
+ * first, then "shared" runs out. At the window of "hungry" the hog must not
+ * come back to 30 while "shared" is exhausted, or it floods the server at
+ * full priority until the next rescan. */
+static void test_window_hands_threads_to_the_server_group_still_exhausted(void)
+{
+    budget_core_t *c = flood_phased(1, "hungry", MS(4));
+    fake_burn(HOG, 3, MS(2));
+    fake_deliver_due(c);
+    CHECK_I64(prio(HOG, 1), 5);
+    serve(c);
+    CHECK_I64(prio(HOG, 1), 5);                /* "hungry" holds the record */
+    fake_advance(MS(6) + 1);                   /* just past the window of "hungry" */
+    fake_deliver_due(c);
+    budget_info_t i;
+    CHECK_I64(core_info(c, "hungry", &i), 0);
+    CHECK_I64(i.state, BUDGET_ST_ARMED);
+    CHECK_I64(prio(HOG, 1), 3);                /* now held by "shared", at its bg */
+    CHECK_I64(prio(HOG, 2), 3);
+    CHECK_I64(prio(HOG, 3), 3);
+    find_t f;
+    CHECK(strcmp(journal_group(HOG, 3, &f), "shared") == 0);
+    CHECK_I64(fake_event_has("group=hungry event=window used_us=2000 restored=0"), 1);
+    CHECK_I64(fake_event_has("event=escape"), 0);
+    fake_advance(MS(4));                       /* the window of "shared" */
+    fake_deliver_due(c);
+    CHECK_I64(prio(HOG, 1), 30);
+    CHECK_I64(prio(HOG, 3), 30);
+    CHECK_I64(prio(SRV, 1), 10);
+    CHECK_I64(journal_count(fake_journal_mem()), 0);
     core_free(c);
 }
 
@@ -206,7 +327,7 @@ static void test_delete_restores_senders(void)
     CHECK_I64(prio(HOG, 1), 30);
     CHECK_I64(prio(HOG, 2), 30);
     CHECK_I64(prio(SRV, 1), 10);
-    CHECK_I64(fake_event_has("group=shared event=delete restored=3"), 1);
+    CHECK_I64(fake_event_has("group=shared event=delete restored=4"), 1);
     CHECK_I64(journal_count(fake_journal_mem()), 0);
     core_free(c);
 }
@@ -214,7 +335,11 @@ static void test_delete_restores_senders(void)
 const tt_case_t senders_cases[] = {
     { "senders/arm_b_senders_untouched", test_arm_b_senders_untouched },
     { "senders/arm_c_senders_lowered_and_restored", test_arm_c_senders_lowered_and_restored },
-    { "senders/rescan_catches_new_sender", test_rescan_catches_new_sender },
+    { "senders/ready_senders_are_lowered_at_exhaustion", test_ready_senders_are_lowered_at_exhaustion },
+    { "senders/rescan_catches_sender_that_raised_itself", test_rescan_catches_sender_that_raised_itself },
+    { "senders/newcomer_is_lowered_while_server_group_is_exhausted", test_newcomer_is_lowered_while_server_group_is_exhausted },
+    { "senders/window_hands_threads_to_the_own_group_still_exhausted", test_window_hands_threads_to_the_own_group_still_exhausted },
+    { "senders/window_hands_threads_to_the_server_group_still_exhausted", test_window_hands_threads_to_the_server_group_still_exhausted },
     { "senders/sender_lowered_by_own_group_is_left_to_it", test_sender_lowered_by_own_group_is_left_to_it },
     { "senders/no_server_member_no_senders", test_no_server_member_no_senders },
     { "senders/delete_restores_senders", test_delete_restores_senders },

@@ -34,4 +34,5 @@ group = shared window=10ms budget=0.5ms critical=0 bg=5 demote_senders=1
 server = srv prio=10 cpus=1 join=shared
 expect_misses = 0
 expect_delay = B
+expect_leak = L
 expect_breach_events = 0

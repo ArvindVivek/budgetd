@@ -166,14 +166,6 @@ static group_t *member_of(budget_core_t *c, int32_t pid, int *idx)
     return NULL;
 }
 
-static int is_server_of(const group_t *g, int32_t pid)
-{
-    for (int i = 0; i < g->nm; i++)
-        if (g->m[i].pid == pid && g->m[i].kind == BUDGET_MEMBER_SERVER)
-            return 1;
-    return 0;
-}
-
 static int has_server(const group_t *g)
 {
     for (int i = 0; i < g->nm; i++)
@@ -368,45 +360,94 @@ static int demote_member(budget_core_t *c, group_t *g, member_t *m, int32_t belo
     return n;
 }
 
-/* Design 6, arm (c): threads of other groups' members that are SEND- or
- * REPLY-blocked on one of g's servers would lend the server their priority,
- * so they are lowered to g's bg_prio and restored at g's window. Only group
- * members are walked: a process in no group is never touched. */
+/* 1 if g lowers the members of every other group while it is exhausted. */
+static int holds_senders(const group_t *g)
+{
+    return g->cfg.mode == BUDGET_MODE_DEMOTE && g->cfg.demote_senders && has_server(g);
+}
+
+/* Design 6, arm (c): any thread of any other group's member can lend one of
+ * g's servers its priority by sending to it, so while g is exhausted they
+ * are all lowered to g's bg_prio and restored at g's window.
+ *
+ * Until 2026-11-30 only the threads SEND- or REPLY-blocked on the server at
+ * that instant were lowered. A thread that was READY then (just replied to,
+ * waiting for the CPU) sent a moment later at its full priority and the
+ * server ran above the loop until the next rescan, in every window (design
+ * 6.1, red-team program m08). No walk can tell who will send next, so every
+ * capped thread is treated as a sender. Only group members are walked: a
+ * process in no group is never touched. */
 static int demote_senders(budget_core_t *c, group_t *g, int escape)
 {
-    if (!g->cfg.demote_senders || !has_server(g))
+    if (!holds_senders(g))
         return 0;
     int n = 0;
     for (int k = 0; k < c->ngroups; k++) {
         group_t *h = &c->g[c->order[k]];
         if (h == g)
             continue;   /* g's own members were lowered by demote_member */
-        for (int i = 0; i < h->nm; i++) {
-            member_t *m = &h->m[i];
-            int err = collect(c, m->pid);
-            if (err == ESRCH)
-                m->dead = 1;
-            if (err)
-                continue;
-            for (int j = 0; j < c->nth; j++) {
-                const plat_thread_t *t = &c->th[j];
-                if (t->state != PLAT_TS_SEND && t->state != PLAT_TS_REPLY)
-                    continue;
-                if (!is_server_of(g, t->blocked_pid))
-                    continue;
-                int32_t was = t->real_prio;
-                if (demote_one(c, g, m, t)) {
-                    n++;
-                    if (escape) {
-                        g->escapes++;
-                        emit(c, g->cfg.name, "escape", "pid=%d tid=%d prio=%d",
-                             (int)m->pid, (int)t->tid, (int)was);
-                    }
-                }
-            }
-        }
+        for (int i = 0; i < h->nm; i++)
+            n += demote_member(c, g, &h->m[i], 0, escape);
     }
     return n;
+}
+
+/* The group, other than g, that still needs the thread of record d low: its
+ * own group if that one is exhausted, or an exhausted group that holds
+ * senders. NULL if nobody does and g may restore it. Without this, two
+ * groups whose windows are out of phase would undo each other: the first
+ * window edge would put a thread back while the other group still counts on
+ * it staying low. */
+static group_t *held_by(budget_core_t *c, const group_t *g, const dem_t *d)
+{
+    group_t *own = member_of(c, d->pid, NULL);
+    if (!own)
+        return NULL;
+    for (int k = 0; k < c->ngroups; k++) {
+        group_t *h = &c->g[c->order[k]];
+        if (h == g || h->cfg.mode != BUDGET_MODE_DEMOTE)
+            continue;
+        if (h->state == BUDGET_ST_DEMOTED && (h == own || holds_senders(h)))
+            return h;
+        if (h->state == BUDGET_ST_CRITICAL && h == own && d->saved_prio < h->cfg.critical_prio)
+            return h;
+    }
+    return NULL;
+}
+
+/* g gives record i up. If another exhausted group still needs the thread
+ * low, the record moves to that group (at that group's bg_prio) and 0 is
+ * returned; otherwise the thread is restored, the record dropped, and the
+ * result is 1 (restored) or -1 (the thread had changed, left alone). */
+static int release_one(budget_core_t *c, group_t *g, int i)
+{
+    dem_t *d = &c->dem[i];
+    group_t *h = held_by(c, g, d);
+    if (h) {
+        plat_thread_t t;
+        int32_t bg = h->cfg.bg_prio;
+        if (thread_of(c, d->pid, d->tid, &t) == 0 && t.real_prio == d->bg_prio) {
+            plat_jrec_t rec;
+            memset(&rec, 0, sizeof rec);
+            rec.pid = d->pid;
+            rec.tid = d->tid;
+            rec.saved_prio = d->saved_prio;
+            rec.bg_prio = bg;
+            rec.proc_start_ns = d->proc_start_ns;
+            memcpy(rec.group, h->cfg.name, sizeof rec.group);
+            /* journal first, as in demote_one; on any failure the thread
+             * simply stays where g left it, still below the loop */
+            if (c->p->journal_put(c->p->ctx, &rec) == 0 &&
+                (bg == d->bg_prio || c->p->set_prio(c->p->ctx, d->pid, d->tid, bg) == 0))
+                d->bg_prio = bg;
+            d->gslot = slot_of(c, h);
+            return 0;
+        }
+        /* gone, or it moved itself: nothing to hand over */
+    }
+    int ok = restore_one(c, d);
+    dem_drop(c, i);
+    return ok ? 1 : -1;
 }
 
 static void sporadic_member(budget_core_t *c, group_t *g, member_t *m)
@@ -624,6 +665,12 @@ static int add_member(budget_core_t *c, group_t *g, const plat_proc_t *pi, uint3
         demote_member(c, g, mp, 0, 0);
     else if (g->state == BUDGET_ST_CRITICAL)
         demote_member(c, g, mp, g->cfg.critical_prio, 0);
+    /* A newcomer is a possible sender to every exhausted server group. */
+    for (int k = 0; k < c->ngroups; k++) {
+        group_t *h = &c->g[c->order[k]];
+        if (h != g && h->state == BUDGET_ST_DEMOTED && holds_senders(h))
+            demote_member(c, h, mp, 0, 0);
+    }
     if (g->cfg.mode == BUDGET_MODE_DEMOTE && g->state != BUDGET_ST_DEMOTED)
         evaluate(c, g, now(c));   /* re-split the timers over one more member */
     reap_dead(c);
@@ -642,16 +689,23 @@ static void on_window(budget_core_t *c, group_t *g)
     int stalled = late > c->o.tick_ns + c->o.reaction_cap_ns;
     int64_t used = read_used(c, g);
     int restored = 0, changed = 0, gslot = slot_of(c, g);
+    /* g is no longer exhausted, so no record released here can come back to
+     * it through held_by of another group's release. */
+    g->state = g->npoll ? BUDGET_ST_POLL : BUDGET_ST_ARMED;
     for (int i = 0; i < c->ndem;) {
         if (c->dem[i].gslot != gslot) {
             i++;
             continue;
         }
-        if (restore_one(c, &c->dem[i]))
+        int r = release_one(c, g, i);
+        if (r == 0) {
+            i++;   /* handed to another exhausted group, which restores it */
+            continue;
+        }
+        if (r > 0)
             restored++;
         else
             changed++;
-        dem_drop(c, i);
     }
     g->last_window_ns = used;
     g->windows++;
@@ -663,7 +717,6 @@ static void on_window(budget_core_t *c, group_t *g)
     g->exhausted_now = 0;
     for (int i = 0; i < g->nm; i++)
         g->m[i].baseline = g->m[i].last_cpu;
-    g->state = g->npoll ? BUDGET_ST_POLL : BUDGET_ST_ARMED;
     c->p->wake_cancel(c->p->ctx, BUDGET_PULSE_RESCAN, tok);
     if (g->cfg.mode == BUDGET_MODE_DEMOTE) {
         arm_timers(c, g, g->cfg.budget_ns);
@@ -991,15 +1044,19 @@ int core_delete(budget_core_t *c, const char *name)
     int32_t tok = token(c, g);
     while (g->nm)
         restored += remove_member(c, g, 0, NULL, 1);
-    /* Senders in other groups that this group lowered. */
+    /* Senders in other groups that this group lowered. The group is on its
+     * way out, so it must not look exhausted to held_by any more. */
+    g->state = BUDGET_ST_ARMED;
     for (int i = 0; i < c->ndem;) {
         if (c->dem[i].gslot != gslot) {
             i++;
             continue;
         }
-        if (restore_one(c, &c->dem[i]))
+        int r = release_one(c, g, i);
+        if (r == 0)
+            i++;
+        else if (r > 0)
             restored++;
-        dem_drop(c, i);
     }
     c->p->wake_cancel(c->p->ctx, BUDGET_PULSE_WINDOW, tok);
     c->p->wake_cancel(c->p->ctx, BUDGET_PULSE_RESCAN, tok);
