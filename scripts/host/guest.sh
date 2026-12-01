@@ -61,6 +61,7 @@ fetch)
         qemu-system-x86_64 --version | head -1
         echo "other qemu guests running on this host: $(($("$HOME/bin/qnx-guest.sh" status | grep -c ": running") - 1))"
         echo "core files on the guest: $(g 'ls /data/var/dumper 2> /dev/null | wc -l')"
+        [ -f "$dir/iosock.txt" ] && cat "$dir/iosock.txt"
         pid=$(cat "$vm/output/qemu.pid" 2> /dev/null) && for t in /proc/"$pid"/task/*; do
             echo "qemu thread ${t##*/}: cpus $(taskset -pc "${t##*/}" | sed 's/.*: //'), cpu ticks $(awk '{print $14+$15}' "$t/stat")"
         done

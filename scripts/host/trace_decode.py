@@ -93,10 +93,17 @@ def main():
     print("focus: " + ", ".join(f"{names[p]}={p}" for p in sorted(focus)))
 
     hist = {}
+    where = {}
     for e in ev:
         if e["ev"] == "THRUNNING":
             hist.setdefault(e["cpu"], []).append(
                 (e["t"], int(e["kv"]["pid"]), int(e["kv"]["tid"]), e["kv"]["priority"]))
+            if t_from <= e["t"] <= t_to:
+                where.setdefault(names.get(int(e["kv"]["pid"]), "?"), set()).add(e["cpu"])
+    print("CPUs each focus process ran on in the window below (the runmasks): " +
+          ", ".join("%s on CPU %s" % (n, "+".join(str(c) for c in sorted(where.get(n, ())))
+                                      or "-")
+                    for n in sorted({names[p] for p in focus})))
     print("\n== who ran, per CPU (same thread merged; short non-focus runs hidden) ==")
     for c in sorted(hist):
         print(f"CPU {c}:")
@@ -111,7 +118,7 @@ def main():
             else:
                 merged.append([key, max(t, t_from), end])
         for (pid, tid, pr), x, y in merged:
-            if pid in focus or (y - x) / cyc >= a.min_run:
+            if (pid in focus and (nm(pid) != "budgetd" or (y - x) / cyc >= 30)) or (y - x) / cyc >= a.min_run:
                 print(f"  {us(x):9.0f} .. {us(y):9.0f}  ({(y - x) / cyc:8.0f} us)  {nm(pid)}[{pid}:{tid}] prio {pr}")
 
     print("\n== SchedSet calls, thread states, messages of the focus processes ==")
