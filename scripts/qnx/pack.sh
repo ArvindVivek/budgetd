@@ -16,6 +16,6 @@ pack_tree() {
 # need_space KB: stop early, with a clear message, instead of writing a run
 # that the disk cannot hold.
 need_space() {
-    free=$(df -k "$ev_root" 2> /dev/null | tail -1 | awk '{print $4}')
+    free=$(df -k /data 2> /dev/null | tail -1 | awk '{print $4}')
     [ -z "$free" ] || [ "$free" -ge "$1" ] || die "only $free KB free under $ev_root, need $1 (rm -rf old evidence)"
 }
