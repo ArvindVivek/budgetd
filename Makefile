@@ -40,7 +40,7 @@ TEST_DEPS   = $(TEST_SRC) $(CORE_H) $(SIM_H) $(wildcard tests/*.h) $(wildcard te
               $(wildcard tests/attacks/*.hog)
 
 # Code that only compiles on QNX. check-qnx parses it on the Mac.
-QNX_TOOLS := $(wildcard target/tools/budget.c target/tools/loop.c target/tools/hog_main.c target/tools/srv.c)
+QNX_TOOLS := $(wildcard target/tools/budget.c target/tools/loop.c target/tools/hog_main.c target/tools/srv.c target/tools/canary.c)
 QNX_SRC   := $(wildcard probes/*.c) $(wildcard target/qnx/*.c) $(QNX_TOOLS)
 SHIM      := tests/qnx_shim
 SHIMFLAGS := -std=c11 -Wall -Wextra -Werror -fsyntax-only -nostdlibinc \
@@ -106,7 +106,7 @@ check-qnx:
 $(QNX_OUT):
 	mkdir -p $(QNX_OUT)
 
-PROBES := p1_cputimer p2_schedset p3_ipcflood
+PROBES := p1_cputimer p2_schedset p3_ipcflood p4_timergrid p5_kill
 QINC   := -Itarget/include -Itarget/core -Itarget/tools
 
 qnx: | $(QNX_OUT)
@@ -119,6 +119,7 @@ qnx: | $(QNX_OUT)
 	$(QCC) $(QCCFLAGS) $(QINC) -o $(QNX_OUT)/loop target/tools/loop.c
 	$(QCC) $(QCCFLAGS) $(QINC) -o $(QNX_OUT)/hog target/tools/hog_main.c target/core/hog.c
 	$(QCC) $(QCCFLAGS) $(QINC) -o $(QNX_OUT)/srv target/tools/srv.c
+	$(QCC) $(QCCFLAGS) $(QINC) -o $(QNX_OUT)/canary target/tools/canary.c
 
 clean:
 	rm -rf build

@@ -8,6 +8,7 @@ pid_t fork(void);
 pid_t getpid(void);
 pid_t getppid(void);
 _Noreturn void _exit(int status);
+int pause(void);
 int usleep(useconds_t us);
 unsigned sleep(unsigned s);
 int close(int fd);

@@ -3,8 +3,9 @@
  * process has used a given amount of CPU, and how late does it come?
  *
  * What it does:
- *   1. Forks a victim that spins on 1 thread pinned to CPU 1 (phase "pinned1"),
- *      then on 4 unpinned threads (phase "unpinned4").
+ *   1. Forks a victim that spins on 1 thread (FIFO 9) pinned to CPU 1 (phase
+ *      "pinned1"), then on 4 unpinned threads (phase "unpinned4"). The
+ *      victim's main thread only waits; the spinners are threads 2 and up.
  *   2. Gets the victim's process CPU-time clock with clock_getcpuclockid()
  *      (and ClockId() for comparison), and arms timer_create() on it with a
  *      SIGEV_PULSE to our own private channel. If the unregistered event is
@@ -40,11 +41,25 @@
 static int g_chid = -1;
 static int g_coid = -1;
 
+/* How the victim is built, and why. Found on the QNX 8.0 guest on
+ * 2026-11-30: the first version (main thread spinning with the others, all
+ * at FIFO 10, four threads on two CPUs) could not be killed. SIGKILL never
+ * finished, the probe stayed REPLY-blocked on procnto, the spinners kept
+ * both CPUs and the guest had to be restarted (thread dump:
+ * evidence/day1/kill_hang_pidin.txt). Two things were needed, each tried
+ * on its own first:
+ *   - the main thread must be able to run when the signal comes, so it
+ *     only waits here and the spinners are threads 2 and up;
+ *   - the spinners must stay below priority 10, where procnto's own
+ *     threads wait, or one CPU must be left free of them. */
+#define SPIN_PRIO 9
+
 static void *spin_thread(void *arg)
 {
     int pinned = (int)(intptr_t)arg;
     if (pinned)
         probe_pin_self(1);
+    probe_sched_self(SCHED_FIFO, SPIN_PRIO);
     for (;;) {
     }
     return NULL;
@@ -53,11 +68,12 @@ static void *spin_thread(void *arg)
 static void victim(int nthreads, int pinned)
 {
     probe_sched_self(SCHED_FIFO, 10);
-    for (int i = 1; i < nthreads; i++) {
+    for (int i = 0; i < nthreads; i++) {
         pthread_t t;
         pthread_create(&t, NULL, spin_thread, (void *)(intptr_t)pinned);
     }
-    spin_thread((void *)(intptr_t)pinned);
+    for (;;)
+        pause();
 }
 
 static int make_timer(clockid_t clk, int code, timer_t *out, int *registered)
@@ -188,13 +204,13 @@ static void run_phase(const char *phase, int nthreads, int pinned, int iters, in
     }
 
     /* Cross-process thread clock: needed only for per-thread accounting. */
-    int tclk = ClockId(pid, 1);
+    int tclk = ClockId(pid, 2);
     if (tclk == -1) {
-        probe_result("D1", "thread_clock_other_process", "INFO", "phase=%s ClockId(pid,1) err=%s",
+        probe_result("D1", "thread_clock_other_process", "INFO", "phase=%s ClockId(pid,2) err=%s",
                      phase, strerror(errno));
     } else {
         int64_t v = probe_clock_ns((clockid_t)tclk, &err);
-        probe_result("D1", "thread_clock_other_process", "INFO", "phase=%s ClockId(pid,1)=%d read=%s ns=%lld",
+        probe_result("D1", "thread_clock_other_process", "INFO", "phase=%s ClockId(pid,2)=%d read=%s ns=%lld",
                      phase, tclk, err ? strerror(err) : "ok", (long long)v);
     }
 

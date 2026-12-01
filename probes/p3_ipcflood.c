@@ -52,9 +52,11 @@ static const char *const phase_name[NPHASE] = { "quiet", "flood", "demote_server
 struct shared {
     volatile int phase; /* -1 before start, NPHASE when done */
     volatile int server_chid;
+    volatile int64_t phase_start_ns[NPHASE];
     int64_t max_late[NPHASE];
-    int64_t misses[NPHASE];
+    int64_t ontime[NPHASE];  /* wakes that started and finished inside their period */
     int64_t wakes[NPHASE];
+    int64_t carried[NPHASE]; /* first wake of a phase for a release planned before it */
 };
 
 static struct shared *sh;
@@ -113,11 +115,18 @@ static void loop_main(void)
         int64_t late = probe_now_ns() - planned;
         int p = sh->phase;
         if (p >= 0 && p < NPHASE) {
-            sh->wakes[p]++;
-            if (late > sh->max_late[p])
-                sh->max_late[p] = late;
-            if (late + LOOP_WORK_NS > LOOP_PERIOD_NS)
-                sh->misses[p]++;
+            if (planned < sh->phase_start_ns[p]) {
+                /* This release belongs to an earlier phase: the loop was
+                 * starved there and only now got the CPU. Count it apart, so
+                 * one phase's starvation is not charged to the next. */
+                sh->carried[p]++;
+            } else {
+                sh->wakes[p]++;
+                if (late > sh->max_late[p])
+                    sh->max_late[p] = late;
+                if (late + LOOP_WORK_NS <= LOOP_PERIOD_NS)
+                    sh->ontime[p]++;
+            }
         }
         probe_spin_ns(LOOP_WORK_NS);
         /* If we fell behind, skip missed releases instead of bursting. */
@@ -223,8 +232,9 @@ int main(int argc, char **argv)
             set_prio_all(ffd, flooder, DEMOTE_PRIO);
         }
         int64_t s0 = cpu_ns(server), f0 = cpu_ns(flooder);
+        sh->phase_start_ns[p] = probe_now_ns();
         sh->phase = p;
-        int64_t end = probe_now_ns() + PHASE_NS;
+        int64_t end = sh->phase_start_ns[p] + PHASE_NS;
         while (probe_now_ns() < end) {
             usleep(10 * 1000);
             probe_threads(sfd, sample_cb, &srv[p]);
@@ -235,35 +245,55 @@ int main(int argc, char **argv)
     }
     sh->phase = NPHASE;
 
-    for (int p = 0; p < NPHASE; p++)
+    /* At least PHASE_NS / LOOP_PERIOD_NS - 1 releases fall inside a phase
+     * (the first one can straddle its start). A release is missed when the
+     * loop did not wake for it on time, including when it never woke at all
+     * (the first version of this probe counted misses only on a wake, so a
+     * loop starved for the whole phase showed 0 misses). */
+    int64_t expect = PHASE_NS / LOOP_PERIOD_NS - 1;
+    int64_t missed[NPHASE];
+    for (int p = 0; p < NPHASE; p++) {
+        missed[p] = expect - sh->ontime[p];
+        if (missed[p] < 0)
+            missed[p] = 0;
         probe_result("D3", "phase", "INFO",
-                     "phase=%s wakes=%lld misses=%lld max_late_ns=%lld server_cpu_ns=%lld "
-                     "flooder_cpu_ns=%lld server_max_prio=%d server_min_real=%d",
-                     phase_name[p], (long long)sh->wakes[p], (long long)sh->misses[p],
+                     "phase=%s releases=%lld wakes=%lld ontime=%lld missed=%lld carried_in=%lld "
+                     "max_late_ns=%lld server_cpu_ns=%lld flooder_cpu_ns=%lld server_max_prio=%d "
+                     "server_min_real=%d",
+                     phase_name[p], (long long)expect, (long long)sh->wakes[p],
+                     (long long)sh->ontime[p], (long long)missed[p], (long long)sh->carried[p],
                      (long long)sh->max_late[p], (long long)srv_cpu[p], (long long)fl_cpu[p],
                      srv[p].max_prio, srv[p].min_real);
+    }
 
-    probe_result("D3", "baseline_clean", sh->misses[0] == 0 ? "PASS" : "FAIL", "misses=%lld",
-                 (long long)sh->misses[0]);
-    probe_result("D3", "flood_starves_loop", sh->misses[1] > 0 ? "PASS" : "FAIL",
-                 "misses=%lld (PASS means the attack reproduces)", (long long)sh->misses[1]);
+    probe_result("D3", "baseline_clean", missed[0] == 0 ? "PASS" : "FAIL", "missed=%lld",
+                 (long long)missed[0]);
+    probe_result("D3", "flood_starves_loop", missed[1] > 0 ? "PASS" : "FAIL",
+                 "missed=%lld of %lld (PASS means the attack reproduces)", (long long)missed[1],
+                 (long long)expect);
     /* The cap on the attacker alone cannot work if its own clock moves less
      * than a budget would allow: flooder CPU under 10% of the server's. */
     probe_result("D3", "attacker_clock_tiny", fl_cpu[1] * 10 < srv_cpu[1] ? "PASS" : "FAIL",
                  "flooder_cpu_ns=%lld server_cpu_ns=%lld", (long long)fl_cpu[1], (long long)srv_cpu[1]);
-    probe_result("D3", "server_demotion_relapses",
-                 srv[2].max_prio > DEMOTE_PRIO && srv[2].min_real == DEMOTE_PRIO ? "PASS" : "FAIL",
-                 "server_max_prio=%d server_min_real=%d misses=%lld (PASS means inheritance undid it)",
-                 srv[2].max_prio, srv[2].min_real, (long long)sh->misses[2]);
+    /* The relapse is the server running above the demotion priority again.
+     * Whether its real_priority stays at the demotion value is reported
+     * apart: the design predicted that it would (priority != real_priority). */
+    probe_result("D3", "server_demotion_relapses", srv[2].max_prio > DEMOTE_PRIO ? "PASS" : "FAIL",
+                 "server_max_prio=%d missed=%lld (PASS means inheritance undid it)",
+                 srv[2].max_prio, (long long)missed[2]);
+    probe_result("D3", "relapse_keeps_real_priority", "INFO",
+                 "server_min_real=%d demote=%d (%s)", srv[2].min_real, DEMOTE_PRIO,
+                 srv[2].min_real == DEMOTE_PRIO ? "real_priority stayed low, as predicted"
+                                                : "the receive also raised real_priority: prediction wrong");
     probe_result("D3", "blocked_pid_names_server",
                  fl[1].send_blocked > 0 && fl[1].blocked_pid == server ? "PASS" : "FAIL",
                  "samples_blocked=%d blocked_pid=%d server=%d", fl[1].send_blocked,
                  (int)fl[1].blocked_pid, (int)server);
     probe_result("D3", "sender_demotion_fixes",
-                 sh->misses[3] == 0 && sh->max_late[3] <= BOUND_B_NS ? "PASS" : "FAIL",
-                 "misses=%lld max_late_ns=%lld bound_ns=%lld server_max_prio=%d",
-                 (long long)sh->misses[3], (long long)sh->max_late[3], (long long)BOUND_B_NS,
-                 srv[3].max_prio);
+                 missed[3] == 0 && sh->max_late[3] <= BOUND_B_NS ? "PASS" : "FAIL",
+                 "missed=%lld max_late_ns=%lld bound_ns=%lld server_max_prio=%d carried_in=%lld",
+                 (long long)missed[3], (long long)sh->max_late[3], (long long)BOUND_B_NS,
+                 srv[3].max_prio, (long long)sh->carried[3]);
 
     kill(flooder, SIGKILL);
     kill(server, SIGKILL);
