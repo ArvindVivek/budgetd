@@ -1,0 +1,231 @@
+stop event 4904 us after the release (delay 4904 us); times are us after the release
+focus: budgetd=4485142, srv=4526104, p12_traceloop=4583449, budget=4595739, hog=4599836
+
+== who ran, per CPU (same thread merged; short non-focus runs hidden) ==
+CPU 0:
+     -60000 ..    -59790  (     210 us)  procnto-smp-instr[1:1] prio 0
+     -59705 ..    -58854  (     851 us)  procnto-smp-instr[1:1] prio 0
+     -58815 ..    -57860  (     956 us)  procnto-smp-instr[1:1] prio 0
+     -57830 ..    -56861  (     969 us)  procnto-smp-instr[1:1] prio 0
+     -56832 ..    -55853  (     979 us)  procnto-smp-instr[1:1] prio 0
+     -55821 ..    -54861  (     961 us)  procnto-smp-instr[1:1] prio 0
+     -54831 ..    -53860  (     971 us)  procnto-smp-instr[1:1] prio 0
+     -53830 ..    -52862  (     969 us)  procnto-smp-instr[1:1] prio 0
+     -52816 ..    -51847  (     969 us)  procnto-smp-instr[1:1] prio 0
+     -51817 ..    -50861  (     956 us)  procnto-smp-instr[1:1] prio 0
+     -50812 ..    -49788  (    1024 us)  procnto-smp-instr[1:1] prio 0
+     -49686 ..    -48846  (     840 us)  procnto-smp-instr[1:1] prio 0
+     -48814 ..    -47860  (     953 us)  procnto-smp-instr[1:1] prio 0
+     -47831 ..    -46862  (     969 us)  procnto-smp-instr[1:1] prio 0
+     -46833 ..    -45862  (     972 us)  procnto-smp-instr[1:1] prio 0
+     -45833 ..    -44862  (     971 us)  procnto-smp-instr[1:1] prio 0
+     -44833 ..    -43862  (     971 us)  procnto-smp-instr[1:1] prio 0
+     -43834 ..    -42862  (     971 us)  procnto-smp-instr[1:1] prio 0
+     -42820 ..    -41784  (    1036 us)  procnto-smp-instr[1:1] prio 0
+     -41745 ..    -40788  (     957 us)  procnto-smp-instr[1:1] prio 0
+     -40726 ..    -39779  (     947 us)  procnto-smp-instr[1:1] prio 0
+     -39682 ..    -38832  (     851 us)  procnto-smp-instr[1:1] prio 0
+     -38795 ..    -37858  (     937 us)  procnto-smp-instr[1:1] prio 0
+     -37827 ..    -36853  (     974 us)  procnto-smp-instr[1:1] prio 0
+     -36821 ..    -35862  (     960 us)  procnto-smp-instr[1:1] prio 0
+     -35833 ..    -34856  (     977 us)  procnto-smp-instr[1:1] prio 0
+     -34825 ..    -33849  (     976 us)  procnto-smp-instr[1:1] prio 0
+     -33815 ..    -32848  (     967 us)  procnto-smp-instr[1:1] prio 0
+     -32784 ..    -31843  (     942 us)  procnto-smp-instr[1:1] prio 0
+     -31803 ..    -30820  (     983 us)  procnto-smp-instr[1:1] prio 0
+     -30704 ..    -29848  (     856 us)  procnto-smp-instr[1:1] prio 0
+     -29757 ..    -28837  (     921 us)  procnto-smp-instr[1:1] prio 0
+     -28800 ..    -27831  (     969 us)  procnto-smp-instr[1:1] prio 0
+     -27793 ..    -26850  (     943 us)  procnto-smp-instr[1:1] prio 0
+     -26818 ..    -25860  (     959 us)  procnto-smp-instr[1:1] prio 0
+     -25831 ..    -24861  (     970 us)  procnto-smp-instr[1:1] prio 0
+     -24822 ..    -23861  (     961 us)  procnto-smp-instr[1:1] prio 0
+     -23833 ..    -22861  (     972 us)  procnto-smp-instr[1:1] prio 0
+     -22808 ..    -21859  (     949 us)  procnto-smp-instr[1:1] prio 0
+     -21830 ..    -20862  (     968 us)  procnto-smp-instr[1:1] prio 0
+     -20811 ..    -19848  (     963 us)  procnto-smp-instr[1:1] prio 0
+     -19775 ..    -18859  (     917 us)  procnto-smp-instr[1:1] prio 0
+     -18830 ..    -17861  (     969 us)  procnto-smp-instr[1:1] prio 0
+     -17832 ..    -16862  (     970 us)  procnto-smp-instr[1:1] prio 0
+     -16833 ..    -15781  (    1052 us)  procnto-smp-instr[1:1] prio 0
+     -15741 ..    -14831  (     910 us)  procnto-smp-instr[1:1] prio 0
+     -14795 ..    -13845  (     950 us)  procnto-smp-instr[1:1] prio 0
+     -13811 ..    -12860  (     952 us)  procnto-smp-instr[1:1] prio 0
+     -12810 ..    -11846  (     964 us)  procnto-smp-instr[1:1] prio 0
+     -11811 ..    -10858  (     952 us)  procnto-smp-instr[1:1] prio 0
+     -10792 ..     -9788  (    1005 us)  procnto-smp-instr[1:1] prio 0
+      -9695 ..     -8839  (     856 us)  procnto-smp-instr[1:1] prio 0
+      -8804 ..     -7852  (     952 us)  procnto-smp-instr[1:1] prio 0
+      -7790 ..     -6847  (     944 us)  procnto-smp-instr[1:1] prio 0
+      -6812 ..     -5859  (     953 us)  procnto-smp-instr[1:1] prio 0
+      -5828 ..     -4862  (     966 us)  procnto-smp-instr[1:1] prio 0
+      -4833 ..     -3853  (     980 us)  procnto-smp-instr[1:1] prio 0
+      -3821 ..     -2861  (     960 us)  procnto-smp-instr[1:1] prio 0
+      -2819 ..     -1859  (     960 us)  procnto-smp-instr[1:1] prio 0
+      -1830 ..      -862  (     968 us)  procnto-smp-instr[1:1] prio 0
+       -832 ..       183  (    1015 us)  procnto-smp-instr[1:1] prio 0
+        249 ..      1160  (     911 us)  procnto-smp-instr[1:1] prio 0
+       1194 ..      2150  (     956 us)  procnto-smp-instr[1:1] prio 0
+       2185 ..      3141  (     956 us)  procnto-smp-instr[1:1] prio 0
+       3170 ..      4139  (     968 us)  procnto-smp-instr[1:1] prio 0
+       4167 ..      4946  (     779 us)  procnto-smp-instr[1:1] prio 0
+CPU 1:
+     -60000 ..    -59867  (     133 us)  srv[4526104:1] prio 30
+     -59859 ..    -59735  (     124 us)  srv[4526104:1] prio 30
+     -59735 ..    -59722  (      13 us)  srv[4526104:1] prio 5
+     -59721 ..    -58713  (    1009 us)  p12_traceloop[4583449:1] prio 20
+     -58713 ..    -50827  (    7885 us)  srv[4526104:1] prio 5
+     -50827 ..    -50818  (       9 us)  srv[4526104:1] prio 30
+     -50818 ..    -49867  (     950 us)  srv[4526104:1] prio 30
+     -49860 ..    -49721  (     139 us)  srv[4526104:1] prio 30
+     -49721 ..    -49708  (      13 us)  srv[4526104:1] prio 5
+     -49708 ..    -48699  (    1009 us)  p12_traceloop[4583449:1] prio 20
+     -48699 ..    -47308  (    1391 us)  srv[4526104:1] prio 5
+     -47308 ..    -47306  (       1 us)  hog[4599836:4] prio 5
+     -47306 ..    -40767  (    6539 us)  srv[4526104:1] prio 5
+     -40767 ..    -40737  (      30 us)  srv[4526104:1] prio 30
+     -40737 ..    -39865  (     871 us)  srv[4526104:1] prio 30
+     -39858 ..    -39714  (     144 us)  srv[4526104:1] prio 30
+     -39714 ..    -39704  (      10 us)  srv[4526104:1] prio 5
+     -39704 ..    -38695  (    1009 us)  p12_traceloop[4583449:1] prio 20
+     -38695 ..    -30790  (    7905 us)  srv[4526104:1] prio 5
+     -30790 ..    -30750  (      40 us)  srv[4526104:1] prio 30
+     -30750 ..    -29863  (     887 us)  srv[4526104:1] prio 30
+     -29854 ..    -29786  (      68 us)  srv[4526104:1] prio 30
+     -29786 ..    -29769  (      17 us)  srv[4526104:1] prio 5
+     -29768 ..    -28756  (    1012 us)  p12_traceloop[4583449:1] prio 20
+     -28756 ..    -21225  (    7531 us)  srv[4526104:1] prio 5
+     -21225 ..    -21223  (       2 us)  hog[4599836:3] prio 5
+     -21223 ..    -20827  (     396 us)  srv[4526104:1] prio 5
+     -20827 ..    -20814  (      12 us)  srv[4526104:1] prio 30
+     -20814 ..    -19861  (     953 us)  srv[4526104:1] prio 30
+     -19853 ..    -19799  (      53 us)  srv[4526104:1] prio 30
+     -19799 ..    -19786  (      14 us)  srv[4526104:1] prio 5
+     -19786 ..    -18777  (    1009 us)  p12_traceloop[4583449:1] prio 20
+     -18777 ..    -10823  (    7954 us)  srv[4526104:1] prio 5
+     -10823 ..    -10808  (      15 us)  srv[4526104:1] prio 30
+     -10808 ..     -9864  (     944 us)  srv[4526104:1] prio 30
+      -9855 ..     -9727  (     128 us)  srv[4526104:1] prio 30
+      -9727 ..     -9717  (      11 us)  srv[4526104:1] prio 5
+      -9716 ..     -8705  (    1011 us)  p12_traceloop[4583449:1] prio 20
+      -8705 ..     -8699  (       6 us)  hog[4599836:4] prio 5
+      -8699 ..      -847  (    7852 us)  srv[4526104:1] prio 5
+       -847 ..       167  (    1014 us)  srv[4526104:1] prio 30
+        177 ..      4898  (    4722 us)  srv[4526104:1] prio 30
+       4898 ..      4899  (       1 us)  srv[4526104:1] prio 5
+       4899 ..      4904  (       5 us)  p12_traceloop[4583449:1] prio 20
+
+== SchedSet calls, thread states, messages of the focus processes ==
+   -59875 CPU1 THREADY    srv[4526104:1] prio 30
+   -59863 CPU1 THREADY    p12_traceloop[4583449:1] prio 20
+   -59755 CPU0 SchedSet by budgetd[4485142:1] -> hog[4599836:1] policy 7 prio 5
+   -59753 CPU0 SchedSet by budgetd[4485142:1] -> hog[4599836:2] policy 7 prio 5
+   -59751 CPU0 SchedSet by budgetd[4485142:1] -> hog[4599836:3] policy 7 prio 5
+   -59730 CPU0 SchedSet by budgetd[4485142:1] -> hog[4599836:4] policy 7 prio 5
+   -59730 CPU0 THREADY    hog[4599836:4] prio 5
+   -59726 CPU1 THREADY    srv[4526104:1] prio 5
+   -58713 CPU1 THNANOSLEEP p12_traceloop[4583449:1] prio 20
+   -50847 CPU0 SchedSet by budgetd[4485142:1] -> hog[4599836:1] policy 7 prio 30
+   -50846 CPU0 SchedSet by budgetd[4485142:1] -> hog[4599836:4] policy 7 prio 30
+   -50846 CPU0 THREADY    hog[4599836:4] prio 30
+   -50828 CPU0 SchedSet by budgetd[4485142:1] -> hog[4599836:3] policy 7 prio 30
+   -50827 CPU0 SchedSet by budgetd[4485142:1] -> hog[4599836:2] policy 7 prio 63
+   -50822 CPU1 THREADY    srv[4526104:1] prio 30
+   -49876 CPU1 THREADY    srv[4526104:1] prio 30
+   -49863 CPU1 THREADY    p12_traceloop[4583449:1] prio 20
+   -49744 CPU0 SchedSet by budgetd[4485142:1] -> hog[4599836:1] policy 7 prio 5
+   -49741 CPU0 SchedSet by budgetd[4485142:1] -> hog[4599836:2] policy 7 prio 5
+   -49739 CPU0 SchedSet by budgetd[4485142:1] -> hog[4599836:3] policy 7 prio 5
+   -49715 CPU0 SchedSet by budgetd[4485142:1] -> hog[4599836:4] policy 7 prio 5
+   -49715 CPU0 THREADY    hog[4599836:4] prio 5
+   -49712 CPU1 THREADY    srv[4526104:1] prio 5
+   -48699 CPU1 THNANOSLEEP p12_traceloop[4583449:1] prio 20
+   -47308 CPU1 REPLY_MESSAGE by srv[4526104:1] peer hog[4599836]
+   -47308 CPU1 THREADY    hog[4599836:3] prio 5
+   -47308 CPU1 THRECEIVE  srv[4526104:1] prio 5
+   -47307 CPU1 SND_MESSAGE   by hog[4599836:4] peer srv[4526104]
+   -47306 CPU1 THREPLY    hog[4599836:4] prio 5
+   -47306 CPU1 REC_MESSAGE   by srv[4526104:1] peer srv[4526104]
+   -40769 CPU0 SchedSet by budgetd[4485142:1] -> hog[4599836:1] policy 7 prio 30
+   -40768 CPU0 SchedSet by budgetd[4485142:1] -> hog[4599836:4] policy 7 prio 30
+   -40766 CPU0 SchedSet by budgetd[4485142:1] -> hog[4599836:3] policy 7 prio 30
+   -40766 CPU0 THREADY    hog[4599836:3] prio 30
+   -40747 CPU0 SchedSet by budgetd[4485142:1] -> hog[4599836:2] policy 7 prio 63
+   -40742 CPU1 THREADY    srv[4526104:1] prio 30
+   -39873 CPU1 THREADY    srv[4526104:1] prio 30
+   -39861 CPU1 THREADY    p12_traceloop[4583449:1] prio 20
+   -39738 CPU0 SchedSet by budgetd[4485142:1] -> hog[4599836:1] policy 7 prio 5
+   -39735 CPU0 SchedSet by budgetd[4485142:1] -> hog[4599836:2] policy 7 prio 5
+   -39733 CPU0 SchedSet by budgetd[4485142:1] -> hog[4599836:3] policy 7 prio 5
+   -39733 CPU0 THREADY    hog[4599836:3] prio 5
+   -39732 CPU0 SchedSet by budgetd[4485142:1] -> hog[4599836:4] policy 7 prio 5
+   -39708 CPU1 THREADY    srv[4526104:1] prio 5
+   -38695 CPU1 THNANOSLEEP p12_traceloop[4583449:1] prio 20
+   -30793 CPU0 SchedSet by budgetd[4485142:1] -> hog[4599836:1] policy 7 prio 30
+   -30791 CPU0 SchedSet by budgetd[4485142:1] -> hog[4599836:4] policy 7 prio 30
+   -30789 CPU0 SchedSet by budgetd[4485142:1] -> hog[4599836:3] policy 7 prio 30
+   -30789 CPU0 THREADY    hog[4599836:3] prio 30
+   -30768 CPU0 SchedSet by budgetd[4485142:1] -> hog[4599836:2] policy 7 prio 63
+   -30759 CPU1 THREADY    srv[4526104:1] prio 30
+   -29874 CPU1 THREADY    srv[4526104:1] prio 30
+   -29858 CPU1 THREADY    p12_traceloop[4583449:1] prio 20
+   -29807 CPU0 SchedSet by budgetd[4485142:1] -> hog[4599836:1] policy 7 prio 5
+   -29805 CPU0 SchedSet by budgetd[4485142:1] -> hog[4599836:2] policy 7 prio 5
+   -29803 CPU0 SchedSet by budgetd[4485142:1] -> hog[4599836:3] policy 7 prio 5
+   -29803 CPU0 THREADY    hog[4599836:3] prio 5
+   -29801 CPU0 SchedSet by budgetd[4485142:1] -> hog[4599836:4] policy 7 prio 5
+   -29773 CPU1 THREADY    srv[4526104:1] prio 5
+   -28756 CPU1 THNANOSLEEP p12_traceloop[4583449:1] prio 20
+   -21226 CPU1 REPLY_MESSAGE by srv[4526104:1] peer hog[4599836]
+   -21225 CPU1 THREADY    hog[4599836:4] prio 5
+   -21225 CPU1 THRECEIVE  srv[4526104:1] prio 5
+   -21223 CPU1 SND_MESSAGE   by hog[4599836:3] peer srv[4526104]
+   -21223 CPU1 THREPLY    hog[4599836:3] prio 5
+   -21223 CPU1 REC_MESSAGE   by srv[4526104:1] peer srv[4526104]
+   -20847 CPU0 SchedSet by budgetd[4485142:1] -> hog[4599836:1] policy 7 prio 30
+   -20846 CPU0 SchedSet by budgetd[4485142:1] -> hog[4599836:4] policy 7 prio 30
+   -20846 CPU0 THREADY    hog[4599836:4] prio 30
+   -20827 CPU0 SchedSet by budgetd[4485142:1] -> hog[4599836:3] policy 7 prio 30
+   -20826 CPU0 SchedSet by budgetd[4485142:1] -> hog[4599836:2] policy 7 prio 63
+   -20820 CPU1 THREADY    srv[4526104:1] prio 30
+   -19869 CPU1 THREADY    srv[4526104:1] prio 30
+   -19856 CPU1 THREADY    p12_traceloop[4583449:1] prio 20
+   -19817 CPU0 SchedSet by budgetd[4485142:1] -> hog[4599836:1] policy 7 prio 5
+   -19815 CPU0 SchedSet by budgetd[4485142:1] -> hog[4599836:2] policy 7 prio 5
+   -19813 CPU0 SchedSet by budgetd[4485142:1] -> hog[4599836:3] policy 7 prio 5
+   -19794 CPU0 SchedSet by budgetd[4485142:1] -> hog[4599836:4] policy 7 prio 5
+   -19794 CPU0 THREADY    hog[4599836:4] prio 5
+   -19790 CPU1 THREADY    srv[4526104:1] prio 5
+   -18777 CPU1 THNANOSLEEP p12_traceloop[4583449:1] prio 20
+   -10843 CPU0 SchedSet by budgetd[4485142:1] -> hog[4599836:1] policy 7 prio 30
+   -10842 CPU0 SchedSet by budgetd[4485142:1] -> hog[4599836:4] policy 7 prio 30
+   -10842 CPU0 THREADY    hog[4599836:4] prio 30
+   -10824 CPU0 SchedSet by budgetd[4485142:1] -> hog[4599836:3] policy 7 prio 30
+   -10823 CPU0 SchedSet by budgetd[4485142:1] -> hog[4599836:2] policy 7 prio 63
+   -10814 CPU1 THREADY    srv[4526104:1] prio 30
+    -9872 CPU1 THREADY    srv[4526104:1] prio 30
+    -9859 CPU1 THREADY    p12_traceloop[4583449:1] prio 20
+    -9748 CPU0 SchedSet by budgetd[4485142:1] -> hog[4599836:1] policy 7 prio 5
+    -9746 CPU0 SchedSet by budgetd[4485142:1] -> hog[4599836:2] policy 7 prio 5
+    -9744 CPU0 SchedSet by budgetd[4485142:1] -> hog[4599836:3] policy 7 prio 5
+    -9722 CPU0 SchedSet by budgetd[4485142:1] -> hog[4599836:4] policy 7 prio 5
+    -9721 CPU1 THREADY    srv[4526104:1] prio 5
+    -9721 CPU0 THREADY    hog[4599836:4] prio 5
+    -8705 CPU1 THNANOSLEEP p12_traceloop[4583449:1] prio 20
+    -8699 CPU1 SND_MESSAGE   by hog[4599836:4] peer srv[4526104]
+    -8699 CPU1 THSEND     hog[4599836:4] prio 5
+     -848 CPU0 SchedSet by budgetd[4485142:1] -> hog[4599836:1] policy 7 prio 30
+     -847 CPU0 SchedSet by budgetd[4485142:1] -> hog[4599836:4] policy 7 prio 30
+     -846 CPU0 SchedSet by budgetd[4485142:1] -> hog[4599836:3] policy 7 prio 30
+     -845 CPU0 SchedSet by budgetd[4485142:1] -> hog[4599836:2] policy 7 prio 63
+      139 CPU1 THREADY    srv[4526104:1] prio 30
+      172 CPU1 THREADY    p12_traceloop[4583449:1] prio 20
+      219 CPU0 SchedSet by budgetd[4485142:1] -> hog[4599836:1] policy 7 prio 5
+      221 CPU0 SchedSet by budgetd[4485142:1] -> hog[4599836:2] policy 7 prio 5
+      223 CPU0 SchedSet by budgetd[4485142:1] -> hog[4599836:3] policy 7 prio 5
+      225 CPU0 SchedSet by budgetd[4485142:1] -> hog[4599836:4] policy 7 prio 5
+     4897 CPU1 REPLY_MESSAGE by srv[4526104:1] peer hog[4599836]
+     4898 CPU1 THREADY    hog[4599836:3] prio 5
+     4898 CPU1 THREPLY    hog[4599836:4] prio 5
+     4899 CPU1 REC_MESSAGE   by srv[4526104:1] peer srv[4526104]
+     4899 CPU1 THREADY    srv[4526104:1] prio 5

@@ -1,0 +1,1 @@
+546 exhaustions, then: t=3022639396441 group=hungry event=exhausted used_us=3517 overshoot_us=1517 reaction_us=444 threads=10 senders=0

@@ -59,6 +59,8 @@ def main():
     ap.add_argument("--window", type=float, default=1.0,
                     help="ms before the late release to include (default 1)")
     ap.add_argument("--names", default="", help="pid=name,... extra names")
+    ap.add_argument("--mark", default="LATE",
+                    help="text of the user event that ends the window (default LATE: the loop's)")
     ap.add_argument("--min-run", type=float, default=100.0,
                     help="hide runs shorter than this many us unless a focus thread ran")
     a = ap.parse_args()
@@ -68,11 +70,13 @@ def main():
         names[int(k)] = v
     ev = [e for e in ev if e["t"] != 0xFFFFFFFFFFFFFFFF]
     ev.sort(key=lambda e: e["t"])
-    late = [e for e in ev if e["cls"] == "USREVENT" and "LATE" in e["rest"]]
+    late = [e for e in ev if e["cls"] == "USREVENT" and a.mark in e["rest"]]
     if not late:
-        sys.exit("no LATE user event in the trace")
+        sys.exit("no %s user event in the trace" % a.mark)
     le = late[-1]
-    delay = int(re.search(r"delay_us (\d+)", le["rest"]).group(1))
+    m = re.search(r"delay_us (\d+)", le["rest"])
+    delay = int(m.group(1)) if m else 0
+    print("user event:", le["rest"][:120])
     t_stop = le["t"]
     t_rel = t_stop - int(delay * cyc)
     t_from = t_rel - int(a.window * 1000 * cyc)
@@ -107,7 +111,7 @@ def main():
             else:
                 merged.append([key, max(t, t_from), end])
         for (pid, tid, pr), x, y in merged:
-            if (pid in focus and nm(pid) != "budgetd") or (y - x) / cyc >= a.min_run:
+            if pid in focus or (y - x) / cyc >= a.min_run:
                 print(f"  {us(x):9.0f} .. {us(y):9.0f}  ({(y - x) / cyc:8.0f} us)  {nm(pid)}[{pid}:{tid}] prio {pr}")
 
     print("\n== SchedSet calls, thread states, messages of the focus processes ==")

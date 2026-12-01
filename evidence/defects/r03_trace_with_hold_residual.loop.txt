@@ -1,0 +1,2 @@
+p12: pid 17375257 tid 1 priority 20 cpu 1, 25 s, stop at 3000 us late
+p12: release 526 started 23494 us late (rel_ns 2186774000000 start_ns 2186797494065); trace stopped

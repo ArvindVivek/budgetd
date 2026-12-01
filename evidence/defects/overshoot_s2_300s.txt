@@ -1,0 +1,58 @@
+Defect 2: overshoot at exhaustion above the registered 1.5 ms (P + R_cap), scenario S2 on the QNX guest, 2026-12-01.
+S2: group hungry, C = 2 ms, W = 10 ms, 8 spinning threads; budgetd polls on every tick (poll mode).
+poll_late_us is the lateness of the poll pulse that found the exhaustion after the tick it was asked for
+(new field of the exhausted event). A second canary (priority 61, CPU 0, 1 ms buckets) ran on budgetd's CPU.
+
+== 300 s run (30 004 exhaustions) ==
+over: overshoot 1530 poll_late 1185 reaction 125  (t=3440410313098)
+over: overshoot 1864 poll_late 1520 reaction 107  (t=3440700629710)
+over: overshoot 1700 poll_late 1387 reaction 184  (t=3443960574099)
+over: overshoot 1557 poll_late 1226 reaction 249  (t=3446600477850)
+over: overshoot 1522 poll_late 1181 reaction 101  (t=3450180293156)
+over: overshoot 2361 poll_late 2107 reaction 56  (t=3453361169467)
+over: overshoot 1670 poll_late 1350 reaction 218  (t=3455900571941)
+over: overshoot 2290 poll_late 2988 reaction 59  (t=3456121049264)
+over: overshoot 1608 poll_late 1274 reaction 241  (t=3465730525697)
+over: overshoot 1579 poll_late 1240 reaction 302  (t=3474660552773)
+over: overshoot 1653 poll_late 1316 reaction 177  (t=3478240495481)
+over: overshoot 1588 poll_late 1601 reaction 57  (t=3487000660655)
+over: overshoot 1936 poll_late 1724 reaction 75  (t=3491450800894)
+over: overshoot 1754 poll_late 1437 reaction 56  (t=3496480495065)
+over: overshoot 1766 poll_late 1437 reaction 102  (t=3496680548631)
+over: overshoot 1682 poll_late 1608 reaction 53  (t=3497011663834)
+over: overshoot 2103 poll_late 1810 reaction 59  (t=3502370871070)
+over: overshoot 1567 poll_late 1237 reaction 216  (t=3516680454829)
+over: overshoot 1534 poll_late 1258 reaction 760  (t=3526851033105)
+over: overshoot 1678 poll_late 1367 reaction 177  (t=3530500546971)
+over: overshoot 1639 poll_late 1393 reaction 400  (t=3565970802932)
+over: overshoot 1630 poll_late 1307 reaction 96  (t=3578820413602)
+over: overshoot 1658 poll_late 1368 reaction 216  (t=3585670587064)
+over: overshoot 1834 poll_late 1515 reaction 52  (t=3588620572974)
+over: overshoot 1721 poll_late 1410 reaction 98  (t=3588650518809)
+over: overshoot 1689 poll_late 1373 reaction 216  (t=3591040592309)
+over: overshoot 1517 poll_late 1210 reaction 228  (t=3593630440225)
+over: overshoot 1771 poll_late 1456 reaction 160  (t=3613510620638)
+over: overshoot 1671 poll_late 1417 reaction 47  (t=3621940469928)
+over: overshoot 1647 poll_late 1348 reaction 135  (t=3639140492983)
+over: overshoot 1677 poll_late 1390 reaction 97  (t=3639360498137)
+over: overshoot 1531 poll_late 1256 reaction 42  (t=3674180303478)
+over: overshoot 1613 poll_late 1309 reaction 61  (t=3681740372384)
+over: overshoot 3064 poll_late 2849 reaction 61  (t=3681791912363)
+over: overshoot 1541 poll_late 1240 reaction 412  (t=3714850654538)
+over: overshoot 1641 poll_late 1346 reaction 66  (t=3716020414763)
+over: overshoot 2347 poll_late 3067 reaction 59  (t=3717481128631)
+over: overshoot 1726 poll_late 1439 reaction 52  (t=3718000496866)
+over: overshoot 1839 poll_late 1647 reaction 69  (t=3727510723088)
+over: overshoot 2330 poll_late 2085 reaction 56  (t=3730251147098)
+over: overshoot 2333 poll_late 2077 reaction 56  (t=3732251139628)
+30004 exhaustions; overshoot median 919 p99 1000 p999 1588 max 3064; poll_late median 612 p99 746 p999 1403 max 3067; reaction median 53 max 952; over 1500: 41
+
+== the same exhaustions against the CPU-0 canary ==
+over: 41 exhaustions, cpu0 canary late >= 0.3 ms in the interval: 41 (100.0%), mean worst late 950 us
+ok: 29963 exhaustions, cpu0 canary late >= 0.3 ms in the interval: 228 (0.8%), mean worst late 15 us
+over cases (overshoot_us, poll_late_us, canary_us): [(1530, 1185, 594), (1864, 1520, 929), (1700, 1387, 767), (1557, 1226, 617), (1522, 1181, 588), (2361, 2107, 1447), (1670, 1350, 734), (2290, 2988, 2369), (1608, 1274, 685), (1579, 1240, 643), (1653, 1316, 711), (1588, 1601, 775), (1936, 1724, 1108), (1754, 1437, 640), (1766, 1437, 841), (1682, 1608, 2196), (2103, 1810, 1203), (1567, 1237, 590), (1534, 1258, 576), (1678, 1367, 763), (1639, 1393, 720), (1630, 1307, 677), (1658, 1368, 754), (1834, 1515, 900), (1721, 1410, 796), (1689, 1373, 757), (1517, 1210, 552), (1771, 1456, 840), (1671, 1417, 808), (1647, 1348, 656), (1677, 1390, 765), (1531, 1256, 637), (1613, 1309, 688), (3064, 2849, 2184), (1541, 1240, 603), (1641, 1346, 709), (2347, 3067, 2425), (1726, 1439, 811), (1839, 1647, 1077), (2330, 2085, 1372), (2333, 2077, 1419)]
+canary buckets total 330000 late>=0.3ms 1108 max 3111 us
+
+== two earlier 120 s runs (12 001 exhaustions each, before poll_late_us existed) ==
+no spinner:                       median 918, p90 934, p99 997, max 1824 us, over 1500: 4
+spinner at priority 1 on CPU 0:   median 915, p90 930, p99 990, max 3227 us, over 1500: 7 (the idle halt of the virtual CPU is not the cause)
