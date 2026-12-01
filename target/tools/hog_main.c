@@ -13,9 +13,10 @@
  * QNX allows one timer per CPU-time clock, so budgetd's timer_create on us
  * then fails with EAGAIN and it has to fall back to poll mode.
  *
- * The 60 s kill (HOG_KILL_NS) is alarm(): SIGALRM's default action ends the
- * process. Alarms are not inherited, so each forked child sets its own for
- * whatever is left of the 60 s.
+ * The 60 s kill (HOG_KILL_NS) is a watchdog thread at priority 63 that
+ * calls _exit(), with alarm() behind it (see start_watchdog for why alarm()
+ * alone is not enough on QNX 8.0). Neither is inherited, so each forked
+ * child sets its own for whatever is left of the 60 s.
  *
  * QNX 8.0 APIs (docs/design.md section 8): pthread_create with explicit
  * scheduling, SchedSet(SCHED_SETPRIO), ThreadCtl(_NTO_TCTL_RUNMASK), fork,
@@ -103,6 +104,40 @@ static int own_prio(void)
     if (pthread_getschedparam(pthread_self(), &policy, &sp) != 0)
         return DEFAULT_PRIO;
     return sp.sched_priority;
+}
+
+/* The 60 s kill. alarm() alone is not enough on QNX 8.0 (probe D5,
+ * 2026-11-30): a process whose signalled thread sits READY behind a
+ * spinning SCHED_FIFO thread of the same priority does not die. So one
+ * extra thread sleeps at priority 63, above anything a program can ask
+ * for, and calls _exit() at the deadline. Budgetd lowers it with the rest
+ * of the process while the group is demoted; it then gets the CPU at the
+ * next window at the latest. It never spins. */
+static void *watchdog_main(void *p)
+{
+    (void)p;
+    pin_self();
+    sleep_until(g_deadline_ns);
+    _exit(0);
+    return NULL;
+}
+
+static void start_watchdog(void)
+{
+    pthread_attr_t attr;
+    struct sched_param sp;
+    pthread_t t;
+    memset(&sp, 0, sizeof sp);
+    sp.sched_priority = 63;
+    pthread_attr_init(&attr);
+    pthread_attr_setinheritsched(&attr, PTHREAD_EXPLICIT_SCHED);
+    pthread_attr_setschedpolicy(&attr, SCHED_FIFO);
+    pthread_attr_setschedparam(&attr, &sp);
+    int rc = pthread_create(&t, &attr, watchdog_main, NULL);
+    pthread_attr_destroy(&attr);
+    if (rc != 0)
+        fprintf(stderr, "hog: no watchdog thread (%s); only alarm() ends this process\n",
+                strerror(rc));
 }
 
 typedef struct {
@@ -197,6 +232,7 @@ static void start_forks(const hog_node_t *n)
                 _exit(0);
             alarm((unsigned)((left + NS_PER_S - 1) / NS_PER_S));
             pin_self();
+            start_watchdog();
             struct sched_param sp;
             memset(&sp, 0, sizeof sp);
             sp.sched_priority = prio;
@@ -383,6 +419,7 @@ int main(int argc, char **argv)
     }
 
     pin_self();
+    start_watchdog();
     struct sched_param sp;
     memset(&sp, 0, sizeof sp);
     sp.sched_priority = prio;
