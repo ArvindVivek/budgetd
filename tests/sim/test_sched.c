@@ -1,5 +1,5 @@
 /* test_sched.c - the simulated scheduler: priorities, FIFO order, runmasks,
- * tick-quantized sleeps, sporadic budgets and the loop's records. */
+ * tick-quantized sleeps and the loop's records. */
 #define _POSIX_C_SOURCE 200809L
 #include "tt.h"
 #include "sim.h"
@@ -128,21 +128,6 @@ static void test_sleep_wakes_on_tick(void)
     sim_free(s);
 }
 
-static void test_sporadic_budget(void)
-{
-    sim_t *s = sim_new(1, 1, SIM_MS(1));
-    plain(s, 20, 1, spin_forever, NULL);
-    sim_thread_t *sp = plain(s, 30, 1, spin_forever, NULL);
-    int idx = sp->idx;
-    sim_set_sporadic(s, sp, 30, 5, SIM_MS(2), SIM_MS(10));
-    sim_run_until(s, SIM_MS(100));
-    /* 2 ms per 10 ms at hi, checked on ticks so at most a tick more per
-     * period; at lo (5) it never beats the priority-20 spinner */
-    CHECK(s->th[idx].cpu_ns >= SIM_MS(20));
-    CHECK(s->th[idx].cpu_ns <= SIM_MS(30));
-    sim_free(s);
-}
-
 static void test_loop_alone_never_misses(void)
 {
     sim_t *s = sim_new(2, 1, SIM_MS(1));
@@ -206,7 +191,6 @@ const tt_case_t sched_cases[] = {
     { "sched/fifo_within_priority", test_fifo_within_priority },
     { "sched/runmask", test_runmask },
     { "sched/sleep_wakes_on_tick", test_sleep_wakes_on_tick },
-    { "sched/sporadic_budget", test_sporadic_budget },
     { "sched/loop_alone_never_misses", test_loop_alone_never_misses },
     { "sched/loop_starved_misses", test_loop_starved_misses },
     { "sched/proc_lifecycle", test_proc_lifecycle },

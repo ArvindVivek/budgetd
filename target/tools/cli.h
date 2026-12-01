@@ -5,7 +5,7 @@
  *
  * Frozen 2026-11-29.
  *
- *   budget create NAME -w DUR -b DUR [-c DUR -p INT] [--bg INT] [--sporadic]
+ *   budget create NAME -w DUR -b DUR [-c DUR -p INT] [--bg INT]
  *                      [--demote-senders] [--bankrupt log|cancel|kill]
  *   budget modify NAME [any create option]          (at least one)
  *   budget delete NAME

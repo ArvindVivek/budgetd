@@ -13,13 +13,12 @@
  *     state and blocked_pid directly through fake_thread().
  *   - set_prio sets both prio and real_prio, then adds the configured cost to
  *     the clock (to test reaction time and the breach event).
- *   - set_sporadic sets real_prio = prio = hi and policy FAKE_SCHED_SPORADIC.
  *   - One CPU timer per process clock: a second cpu_timer_create on the same
  *     pid gets EAGAIN, as on QNX. fake_timer_eagain() forces EAGAIN too.
  *     An armed timer fires once the process's CPU since arming reaches delta.
  *   - The journal is target/core/journal.c over a static buffer.
- *   - Every event line and every set_prio / set_sporadic / journal_put /
- *     journal_del / kill_proc call is logged in order.
+ *   - Every event line and every set_prio / journal_put / journal_del /
+ *     kill_proc call is logged in order.
  *
  * Thread defaults from fake_add_thread: policy FAKE_SCHED_FIFO, state
  * PLAT_TS_READY, cpu_ns 0, prio = real_prio = the given priority.
@@ -41,14 +40,12 @@
 #define FAKE_SCHED_FIFO     1
 #define FAKE_SCHED_RR       2
 #define FAKE_SCHED_OTHER    3
-#define FAKE_SCHED_SPORADIC 4
 
 /* The clock value right after fake_init(). */
 #define FAKE_T0 1000000000LL
 
 typedef enum {
     FAKE_CALL_PRIO = 1,   /* set_prio:     pid, tid, a = prio */
-    FAKE_CALL_SPORADIC,   /* set_sporadic: pid, tid, a = hi, b = lo, ns1 = budget, ns2 = period */
     FAKE_CALL_JPUT,       /* journal_put:  pid, tid, a = saved_prio, b = bg_prio, err = result */
     FAKE_CALL_JDEL,       /* journal_del:  pid, tid */
     FAKE_CALL_KILL        /* kill_proc:    pid */

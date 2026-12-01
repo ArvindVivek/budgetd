@@ -114,7 +114,7 @@ static void test_names(void)
     CHECK(strcmp(fmt_state_name(BUDGET_ST_POLL), "poll") == 0);
     CHECK(strcmp(fmt_state_name(99), "?") == 0);
     CHECK(strcmp(fmt_mode_name(BUDGET_MODE_DEMOTE), "demote") == 0);
-    CHECK(strcmp(fmt_mode_name(BUDGET_MODE_SPORADIC), "sporadic") == 0);
+    CHECK(strcmp(fmt_mode_name(1), "?") == 0);
     CHECK(strcmp(fmt_mode_name(9), "?") == 0);
     CHECK(strcmp(fmt_bankrupt_name(BUDGET_BANKRUPT_LOG), "log") == 0);
     CHECK(strcmp(fmt_bankrupt_name(BUDGET_BANKRUPT_CANCEL), "cancel") == 0);

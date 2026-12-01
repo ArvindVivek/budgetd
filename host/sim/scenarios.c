@@ -320,7 +320,6 @@ static int rec_group(sim_cfg_t *c, char *v, const char **why)
         else if (!strcmp(k, "after")) rc = parse_dur(x, 0, &g->after_ns);
         else if (!strcmp(k, "mode")) {
             if (!strcmp(x, "demote")) g->cfg.mode = BUDGET_MODE_DEMOTE;
-            else if (!strcmp(x, "sporadic")) g->cfg.mode = BUDGET_MODE_SPORADIC;
             else rc = EINVAL;
         } else if (!strcmp(k, "bankrupt")) {
             if (!strcmp(x, "log")) g->cfg.bankrupt = BUDGET_BANKRUPT_LOG;

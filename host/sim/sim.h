@@ -6,9 +6,9 @@
  *   - Time is integer ns from 0. One seed drives sim_rand(). Nothing in a
  *     pass/fail decision uses floating point.
  *   - Timed items (sleeps, wake_at, kills, restarts) sit in a priority queue
- *     ordered by (time, sequence). They, CPU-time timers and sporadic
- *     budgets are looked at only on tick boundaries (multiples of tick_ns),
- *     which reproduces leak L1. A spin finishes at its exact instant.
+ *     ordered by (time, sequence). They and CPU-time timers are
+ *     looked at only on tick boundaries (multiples of tick_ns), which
+ *     reproduces leak L1. A spin finishes at its exact instant.
  *   - Per CPU, the READY thread with the highest effective priority whose
  *     runmask allows that CPU runs. FIFO within a priority: a preempted thread
  *     keeps its place at the head, a thread that becomes READY or whose
@@ -29,10 +29,6 @@
  *     those change (inherit_follow = 1). With inherit_follow = 0 it is fixed
  *     at receive time and only raised by new senders. fixed_priority channels
  *     never change it. set_prio changes real_prio only.
- *   - SCHED_SPORADIC (simplified): a thread runs at hi until it has used
- *     budget at hi in the current period, then at lo; the budget refills at
- *     each period boundary counted from set_sporadic. Both checks are made on
- *     ticks. set_prio on a sporadic thread changes hi.
  *   - Processes: fork and exit queue BUDGET_PULSE_PROC (pid) to budgetd.
  *     Children inherit the parent's runmask and run at the forking thread's
  *     real priority; spawn inherit means the creator's real priority. Pids
@@ -45,8 +41,8 @@
  *     pulse. Cost: pulse_cost_ns (20 us) per pulse, charged at the first
  *     platform call other than now_ns that the handler makes (so the core's
  *     reaction time, measured from its first now_ns, includes the receive
- *     and thread walk), plus call_cost_ns (3 us) before every set_prio and
- *     set_sporadic, which takes effect at that instant. now_ns() moves while
+ *     and thread walk), plus call_cost_ns (3 us) before every set_prio,
+ *     which takes effect at that instant. now_ns() moves while
  *     the handler runs because the simulation really advances (other CPUs
  *     keep running). Its CPU time is accounted like any thread's. Commands
  *     the scenario runner issues (core_create, core_join) run at the current
@@ -96,7 +92,7 @@
  *   setup = auto|s2|s11c          this built-in setup
  * Records (the value is a name followed by field=value words):
  *   group = NAME window=10ms budget=2ms critical=0 critical_prio=0 bg=5
- *           mode=demote|sporadic demote_senders=0|1 after=0
+ *           mode=demote demote_senders=0|1 after=0
  *           after=3ms creates the group 3 ms after the one before it, so
  *           their windows are out of phase (as on the VM, where each
  *           `budget create` is its own command)
@@ -162,9 +158,8 @@
 #define SIM_PID_BASE     100
 #define SIM_PRIO_MAX     63
 
-/* QNX policy numbers (plat.h passes them through). */
+/* QNX policy number (plat.h passes it through). */
 #define SIM_SCHED_FIFO     1
-#define SIM_SCHED_SPORADIC 4
 
 /* CPU charged for a hog statement that neither spins nor blocks (see the
  * model): small next to a tick, large enough that a tight setprio loop
@@ -208,9 +203,6 @@ struct sim_thread {
     uint64_t send_seq;
     int      send_err;          /* sender: the server went away before replying */
     int32_t  newp;              /* scratch for the priority pass */
-    /* sporadic: hi is real_prio; sp_low is set on a tick once the budget is used */
-    int32_t  sp_low, sp_lo;
-    int64_t  sp_budget, sp_period, sp_used, sp_next;
     /* hog interpreter */
     sim_frame_t frames[HOG_MAX_DEPTH + 2];
     int      nframes, is_main;
@@ -356,15 +348,13 @@ void          sim_thread_exit(sim_t *s, sim_thread_t *t);
 /* Exit p if its threads are gone, or its waiting main thread is the last
  * one and no child is alive. */
 void          sim_proc_check(sim_t *s, sim_proc_t *p);
-int32_t       sim_base_prio(const sim_thread_t *t);      /* own priority, after sporadic drop */
+int32_t       sim_base_prio(const sim_thread_t *t);      /* own priority, before inheritance */
 
 void sim_spin(sim_t *s, sim_thread_t *t, int64_t ns);
 void sim_sleep_until(sim_t *s, sim_thread_t *t, int64_t abs_ns);  /* wakes on the tick at or after */
 void sim_block(sim_t *s, sim_thread_t *t, int state);
 void sim_make_ready(sim_t *s, sim_thread_t *t);
 void sim_set_prio(sim_t *s, sim_thread_t *t, int32_t prio, int by_bd);
-void sim_set_sporadic(sim_t *s, sim_thread_t *t, int32_t hi, int32_t lo,
-                      int64_t budget_ns, int64_t period_ns);
 /* Advance until t used ns more CPU. It may carry the clock past the end of
  * the enclosing sim_run_until, so a handler's cost is never cut short. */
 void sim_burn(sim_t *s, sim_thread_t *t, int64_t ns);

@@ -54,14 +54,14 @@ static void test_create_examples(void)
     CHECK_I64(r.cfg.mode, BUDGET_MODE_DEMOTE);
     CHECK_I64(r.set, CONF_SET_WINDOW | CONF_SET_BUDGET);
 
-    CHECK_I64(parse(&r, "create hungry -w 10ms -b 2ms -c 1ms -p 40 --bg 5 --sporadic --demote-senders"), 0);
+    CHECK_I64(parse(&r, "create hungry -w 10ms -b 2ms -c 1ms -p 40 --bg 5 --demote-senders"), 0);
     CHECK_I64(r.cfg.critical_ns, MS(1));
     CHECK_I64(r.cfg.critical_prio, 40);
     CHECK_I64(r.cfg.bg_prio, 5);
-    CHECK_I64(r.cfg.mode, BUDGET_MODE_SPORADIC);
+    CHECK_I64(r.cfg.mode, BUDGET_MODE_DEMOTE);
     CHECK_I64(r.cfg.demote_senders, 1);
     CHECK_I64(r.set, CONF_SET_WINDOW | CONF_SET_BUDGET | CONF_SET_CRITICAL | CONF_SET_CRITICAL_PRIO |
-                     CONF_SET_BG | CONF_SET_MODE | CONF_SET_DEMOTE_SENDERS);
+                     CONF_SET_BG | CONF_SET_DEMOTE_SENDERS);
 
     /* No -w: the default window; --bankrupt; options before the name; -b in us and s. */
     CHECK_I64(parse(&r, "create -b 500us g2 --bankrupt kill"), 0);
@@ -97,8 +97,8 @@ static void test_modify_delete(void)
     CHECK_I64(r.cfg.window_ns, 0);                   /* modify fills no defaults */
     CHECK_I64(r.cfg.bg_prio, 0);
 
-    CHECK_I64(parse(&r, "modify hungry --sporadic -p 0 --demote-senders"), 0);
-    CHECK_I64(r.set, CONF_SET_MODE | CONF_SET_CRITICAL_PRIO | CONF_SET_DEMOTE_SENDERS);
+    CHECK_I64(parse(&r, "modify hungry -p 0 --demote-senders"), 0);
+    CHECK_I64(r.set, CONF_SET_CRITICAL_PRIO | CONF_SET_DEMOTE_SENDERS);
     CHECK_I64(r.cfg.critical_prio, 0);
     CHECK_I64(parse(&r, "modify hungry --bg -1"), 0);
     CHECK_I64(r.cfg.bg_prio, -1);                    /* range is the core's job */
@@ -251,7 +251,7 @@ static void test_help(void)
     CHECK(u != NULL && strlen(u) > 200);
     CHECK(u[strlen(u) - 1] == '\n');
     static const char *const words[] = { "create", "modify", "delete", "join", "leave", "run", "show",
-                                         "suggest", "bound", "lock", "help", "--sporadic",
+                                         "suggest", "bound", "lock", "help",
                                          "--demote-senders", "--bankrupt", "--seconds", "--loop" };
     for (size_t i = 0; i < sizeof words / sizeof words[0]; i++)
         CHECK_STR_HAS(u, words[i]);
@@ -278,8 +278,9 @@ static void test_errors(void)
     bad("create g -b 1ms -p 99999999999", "bad value");
     bad("create g -b 1ms --bg", "--bg needs a value");
     bad("create g -b 1ms --bankrupt reboot", "use log, cancel or kill");
-    bad("create g -b 1ms --sporadic=yes", "does not take a value");
-    bad("create g -b 1ms --sporadic --sporadic", "given twice");
+    bad("create g -b 1ms --demote-senders=yes", "does not take a value");
+    bad("create g -b 1ms --demote-senders --demote-senders", "given twice");
+    bad("create g -b 1ms --sporadic", "unknown option '--sporadic'");   /* removed 2026-11-30 */
     bad("create g -b 1ms --nonsense", "unknown option '--nonsense'");
     bad("create g -b 1ms -z", "unknown option '-z'");
     bad("create g h -b 1ms", "unexpected 'h'");

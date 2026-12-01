@@ -21,7 +21,7 @@ typedef struct {
     int32_t  tid;
     int32_t  prio;        /* current effective priority (includes inheritance) */
     int32_t  real_prio;   /* the thread's own priority (what SchedSet changed) */
-    int32_t  policy;      /* SCHED_FIFO / SCHED_RR / SCHED_OTHER / SCHED_SPORADIC */
+    int32_t  policy;      /* the platform's own number: SCHED_FIFO, SCHED_RR, ... */
     int32_t  state;       /* PLAT_TS_* below */
     int32_t  blocked_pid; /* when state is SEND or REPLY: the server's pid, else 0 */
     uint64_t start_ns;    /* thread start time (identity against tid reuse) */
@@ -70,10 +70,6 @@ typedef struct plat_ops {
 
     /* Set one thread's own priority, keeping its policy (QNX: SchedSet SCHED_SETPRIO). */
     int (*set_prio)(void *ctx, int32_t pid, int32_t tid, int32_t prio);
-
-    /* Put one thread under SCHED_SPORADIC (mode=sporadic). */
-    int (*set_sporadic)(void *ctx, int32_t pid, int32_t tid, int32_t hi_prio,
-                        int32_t lo_prio, int64_t budget_ns, int64_t period_ns);
 
     /* One-shot timer on a process CPU-time clock that fires after delta_ns more
      * CPU time and delivers BUDGET_PULSE_EXHAUSTED with value=cookie.

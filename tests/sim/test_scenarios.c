@@ -1,5 +1,5 @@
 /* test_scenarios.c - the .scn parser and the S0..S11 scenarios (S10, the
- * attack corpus, is in test_attacks.c). Each run must pass its own rules;
+ * attack corpus, is in test_attacks.c; S3 is retired, design section 14). Each run must pass its own rules;
  * the numbers the design asks to see are printed, not asserted. */
 #define _POSIX_C_SOURCE 200809L
 #include <string.h>
@@ -159,15 +159,6 @@ static void test_s2(void)
     CHECK(r.demotions > 0);
 }
 
-static void test_s3(void)
-{
-    sim_result_t r;
-    run_one("tests/sim/S3.scn", &r);
-    /* the design's expectation for 8 hog threads is 8 * C / W */
-    printf("    S3 sporadic share = %.1f%% of a CPU (8*C/W = 160%%), misses %lld/%lld\n",
-           (double)r.share_ppm / 1e4, (long long)r.misses, (long long)r.releases);
-}
-
 static void test_s4(void)
 {
     sim_result_t r;
@@ -280,7 +271,6 @@ const tt_case_t scenarios_cases[] = {
     { "scenarios/S0", test_s0 },
     { "scenarios/S1", test_s1 },
     { "scenarios/S2", test_s2 },
-    { "scenarios/S3", test_s3 },
     { "scenarios/S4", test_s4 },
     { "scenarios/S5", test_s5 },
     { "scenarios/S6", test_s6 },

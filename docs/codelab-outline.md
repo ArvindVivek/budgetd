@@ -9,7 +9,9 @@ Title: "Cap a process you didn't write: CPU-time timers and SchedSet on QNX 8.0"
 Length: about 45 minutes. Needs QNX SDP 8.0 and a QNX 8.0 VM.
 
 1. **Why** (3 min). APS is gone in 8.0. `SCHED_SPORADIC` is per thread and
-   opt-in. Goal: cap a hog that you cannot change.
+   opt-in, and setting it from outside does not cap a multi-threaded process
+   (probe D6: 8 threads at 250 us per 10 ms each took 73% of a CPU). Goal:
+   cap a hog that you cannot change.
 2. **Read another process's CPU clock** (5 min). `clock_getcpuclockid`,
    `clock_gettime`. Exercise: print a spinning child's CPU time every 100 ms.
 3. **A timer on that clock** (8 min). `timer_create` with `SIGEV_PULSE`,

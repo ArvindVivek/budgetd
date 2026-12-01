@@ -28,9 +28,11 @@
 #define BUDGET_WINDOW_MAX_NS  (1000LL * 1000 * 1000)
 #define BUDGET_WINDOW_DEF_NS  (100LL * 1000 * 1000)   /* same default as APS */
 
+/* The only mode. Value 1 was a kernel SCHED_SPORADIC mode until 2026-11-30;
+ * it could not cap a multi-threaded process (docs/design.md section 11,
+ * probe D6) and is now rejected with EINVAL like any other non-zero value. */
 typedef enum {
-    BUDGET_MODE_DEMOTE   = 0,  /* group fence: process CPU clocks + SchedSet demotion */
-    BUDGET_MODE_SPORADIC = 1   /* kernel SCHED_SPORADIC on each known thread */
+    BUDGET_MODE_DEMOTE = 0     /* group fence: process CPU clocks + SchedSet demotion */
 } budget_mode_t;
 
 typedef enum {
@@ -66,7 +68,7 @@ typedef struct {
     int64_t  critical_ns;      /* extra ns per window for threads at or above critical_prio */
     int32_t  critical_prio;    /* 0 = no critical budget */
     int32_t  bg_prio;          /* priority while demoted; must be below every protected loop */
-    uint32_t mode;             /* budget_mode_t */
+    uint32_t mode;             /* budget_mode_t: reserved, always 0 (demote) */
     uint32_t bankrupt;         /* budget_bankrupt_t */
     uint32_t demote_senders;   /* 1 = while exhausted, also demote all other groups' members (possible senders) */
     uint32_t reserved;

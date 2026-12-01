@@ -98,7 +98,7 @@ static void test_cfg_checks(void)
     g = ok; g.bg_prio = 62;                         CHECK_I64(core_check_cfg(&g, NULL), 0);
     g = ok; g.bg_prio = 63;                         CHECK_I64(core_check_cfg(&g, NULL), EINVAL);
     g = ok; g.mode = 2;                             CHECK_I64(core_check_cfg(&g, NULL), EINVAL);
-    g = ok; g.mode = BUDGET_MODE_SPORADIC;          CHECK_I64(core_check_cfg(&g, NULL), 0);
+    g = ok; g.mode = 1;                             CHECK_I64(core_check_cfg(&g, NULL), EINVAL); /* was sporadic */
     g = ok; g.bankrupt = 3;                         CHECK_I64(core_check_cfg(&g, NULL), EINVAL);
     g = ok; g.bankrupt = BUDGET_BANKRUPT_KILL;      CHECK_I64(core_check_cfg(&g, NULL), 0);
     g = ok; g.demote_senders = 2;                   CHECK_I64(core_check_cfg(&g, NULL), EINVAL);
@@ -584,40 +584,6 @@ static void test_poll_wakes_on_the_next_tick(void)
     core_free(c);
 }
 
-static void test_sporadic_mode(void)
-{
-    budget_core_t *c = new_core();
-    budget_group_cfg_t g = fake_cfg("spor", MS(10), MS(2), 5);
-    g.mode = BUDGET_MODE_SPORADIC;
-    CHECK_I64(core_create(c, &g), 0);
-    fake_add_proc(100, 1, 5000);
-    fake_add_thread(100, 1, 30);
-    fake_add_thread(100, 2, 3);                /* already below bg: left alone */
-    budget_join_t j = fake_join("spor", 100, BUDGET_MEMBER_PROCESS);
-    CHECK_I64(core_join(c, &j), 0);
-    CHECK_I64(fake_timer_count(), 0);
-    CHECK_I64(fake_call_count(FAKE_CALL_SPORADIC), 1);
-    const fake_call_t *k = fake_call(fake_call_index(FAKE_CALL_SPORADIC, 100, 1, 0));
-    CHECK(k != NULL);
-    if (k) {
-        CHECK_I64(k->a, 30);
-        CHECK_I64(k->b, 5);
-        CHECK_I64(k->ns1, MS(2));
-        CHECK_I64(k->ns2, MS(10));
-    }
-    fake_add_thread(100, 3, 20);
-    fake_burn(100, 1, MS(3));
-    fake_run(c, 0, 0, MS(10), MS(10));
-    CHECK_I64(fake_call_count(FAKE_CALL_SPORADIC), 2);   /* only the new thread */
-    CHECK(fake_call_index(FAKE_CALL_SPORADIC, 100, 3, 0) >= 0);
-    budget_info_t i = info_of(c, "spor");
-    CHECK_I64(i.state, BUDGET_ST_ARMED);
-    CHECK_I64(i.last_window_ns, MS(3));
-    CHECK_I64(i.exhausted, 0);
-    CHECK_I64(fake_call_count(FAKE_CALL_PRIO), 0);
-    core_free(c);
-}
-
 static void test_child_auto_join(void)
 {
     budget_core_t *c = setup();
@@ -878,7 +844,7 @@ static void test_modify_applies_at_window(void)
     bad = fake_cfg("hungry", MS(10), MS(10), 5);
     CHECK_I64(core_modify(c, &bad), EINVAL);
     bad = fake_cfg("hungry", MS(10), MS(2), 5);
-    bad.mode = BUDGET_MODE_SPORADIC;
+    bad.mode = 1;   /* no mode but demote (0) exists */
     CHECK_I64(core_modify(c, &bad), EINVAL);
     CHECK_I64(core_modify(c, NULL), EINVAL);
     core_free(c);
@@ -905,7 +871,6 @@ const tt_case_t group_cases[] = {
     { "group/poll_mode", test_poll_mode },
     { "group/poll_every_tick_is_the_default", test_poll_every_tick_is_the_default },
     { "group/poll_wakes_on_the_next_tick", test_poll_wakes_on_the_next_tick },
-    { "group/sporadic_mode", test_sporadic_mode },
     { "group/child_auto_join", test_child_auto_join },
     { "group/child_of_demoted_group_lowered_at_once", test_child_of_demoted_group_lowered_at_once },
     { "group/death_and_reuse", test_death_and_reuse },

@@ -14,7 +14,7 @@
 #include "budget.h"
 
 const char *fmt_state_name(uint32_t state);       /* armed critical demoted poll, "?" otherwise */
-const char *fmt_mode_name(uint32_t mode);         /* demote sporadic */
+const char *fmt_mode_name(uint32_t mode);         /* demote */
 const char *fmt_bankrupt_name(uint32_t bankrupt); /* log cancel kill */
 
 /* The key=value block of design 7.4, one key per line, every line ending in

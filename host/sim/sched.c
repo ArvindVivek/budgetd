@@ -287,8 +287,6 @@ void sim_thread_exit(sim_t *s, sim_thread_t *t)
 
 int32_t sim_base_prio(const sim_thread_t *t)
 {
-    if (t->policy == SIM_SCHED_SPORADIC && t->sp_low)
-        return t->sp_lo;
     return t->real_prio;
 }
 
@@ -344,23 +342,6 @@ void sim_set_prio(sim_t *s, sim_thread_t *t, int32_t prio, int by_bd)
     s->dirty = s->prio_dirty = 1;
     if (s->hooks.prio_set)
         s->hooks.prio_set(s, t, old, prio, by_bd, s->hooks.arg);
-}
-
-void sim_set_sporadic(sim_t *s, sim_thread_t *t, int32_t hi, int32_t lo,
-                      int64_t budget_ns, int64_t period_ns)
-{
-    int32_t old = t->real_prio;
-    t->policy = SIM_SCHED_SPORADIC;
-    t->real_prio = hi;
-    t->sp_lo = lo;
-    t->sp_budget = budget_ns;
-    t->sp_period = period_ns > 0 ? period_ns : s->tick_ns;
-    t->sp_used = 0;
-    t->sp_low = 0;
-    t->sp_next = s->now + t->sp_period;
-    if (hi != old)
-        t->real_since_ns = s->now;
-    s->dirty = s->prio_dirty = 1;
 }
 
 /* ---- scheduling ---- */
@@ -442,26 +423,10 @@ static void account(sim_t *s, sim_thread_t *t, int64_t dt)
         if (s->hi_prio > 0 && t->prio >= s->hi_prio && t->cpu >= 0 && (s->hi_mask & (1U << t->cpu)))
             p->hi_cpu_ns += dt;
     }
-    if (t->policy == SIM_SCHED_SPORADIC && !t->sp_low)
-        t->sp_used += dt;
 }
 
 static void tick(sim_t *s)
 {
-    for (int32_t i = 0; i < s->nlive; i++) {
-        sim_thread_t *t = &s->th[s->live[i]];
-        if (t->policy != SIM_SCHED_SPORADIC)
-            continue;
-        int low = t->sp_low;
-        if (s->now >= t->sp_next) {
-            t->sp_used = 0;
-            while (t->sp_next <= s->now)
-                t->sp_next += t->sp_period;
-        }
-        t->sp_low = t->sp_used >= t->sp_budget;
-        if (t->sp_low != low)
-            s->prio_dirty = 1;
-    }
     sim_bd_tick(s);
     while (s->nitems > 0 && s->items[0].time <= s->now) {
         sim_item_t it = pop_item(s);

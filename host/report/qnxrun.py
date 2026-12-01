@@ -256,6 +256,11 @@ def main(argv=None):
             r["run"], r["releases"], r["misses"], ms(r["max_delay_ns"]), ms(r["p99_delay_ns"]),
             ms(r["rule_ns"]), r["verdict"], ms(r["canary_max_late_ns"]),
             r["late_with_canary"], r["late_without_canary"]))
+    # Runs judged by something other than a loop (S8: the journal).
+    for v in sorted(root.rglob("verdict.txt")):
+        if not (v.parent / "loop.csv").exists():
+            lines.append("")
+            lines.append(v.read_text(encoding="utf-8", errors="replace").strip())
     (root / "summary.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     j0 = root / "S0" / "j0_ns"
     run = {"source": "vm", "scenarios": scen}

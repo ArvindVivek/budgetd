@@ -73,13 +73,13 @@ static void test_create_defaults_and_all_keys(void)
     CHECK_I64(c.set, CONF_SET_BUDGET);   /* defaults are not "given" */
 
     CHECK_I64(parse("create all window=20ms budget=4ms critical=1ms critical_prio=40 bg=3 "
-                    "mode=sporadic bankrupt=kill demote_senders=1", &c), 0);
+                    "mode=demote bankrupt=kill demote_senders=1", &c), 0);
     CHECK_I64(c.cfg.window_ns, MS(20));
     CHECK_I64(c.cfg.budget_ns, MS(4));
     CHECK_I64(c.cfg.critical_ns, MS(1));
     CHECK_I64(c.cfg.critical_prio, 40);
     CHECK_I64(c.cfg.bg_prio, 3);
-    CHECK_I64(c.cfg.mode, BUDGET_MODE_SPORADIC);
+    CHECK_I64(c.cfg.mode, BUDGET_MODE_DEMOTE);
     CHECK_I64(c.cfg.bankrupt, BUDGET_BANKRUPT_KILL);
     CHECK_I64(c.cfg.demote_senders, 1);
     CHECK_I64(c.set, 0xFFu);
@@ -173,7 +173,8 @@ static void test_bad_inputs(void)
     bad("create g budget=1ms bg=5x", 25, "whole number");
     bad("create g budget=1ms bg=99999999999", 24, "too large");
     bad("create g budget=1ms critical_prio=", 35, "missing value for 'critical_prio'");
-    bad("create g budget=1ms mode=fast", 26, "mode must be demote or sporadic");
+    bad("create g budget=1ms mode=fast", 26, "mode must be demote, not 'fast'");
+    bad("create g budget=1ms mode=sporadic", 26, "mode must be demote, not 'sporadic'");   /* removed 2026-11-30 */
     bad("create g budget=1ms bankrupt=reboot", 30, "bankrupt must be log, cancel or kill");
     bad("create g budget=1ms demote_senders=2", 36, "must be 0 or 1");
     bad("create g budget=1ms fast", 21, "expected KEY=VALUE");
@@ -353,10 +354,10 @@ static void test_apply_set(void)
     dst.bankrupt = BUDGET_BANKRUPT_KILL;
     dst.demote_senders = 1;
 
-    CHECK_I64(parse("modify keep budget=3ms mode=sporadic", &c), 0);
+    CHECK_I64(parse("modify keep budget=3ms mode=demote", &c), 0);
     conf_apply_set(&dst, &c);
     CHECK_I64(dst.budget_ns, MS(3));
-    CHECK_I64(dst.mode, BUDGET_MODE_SPORADIC);
+    CHECK_I64(dst.mode, BUDGET_MODE_DEMOTE);
     CHECK_I64(dst.window_ns, MS(100));     /* untouched */
     CHECK_I64(dst.critical_ns, MS(1));
     CHECK_I64(dst.critical_prio, 40);

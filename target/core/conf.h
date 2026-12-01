@@ -14,7 +14,7 @@
  *   leave  NAME PID [PID ...]
  *   lock
  * Keys: window=DUR budget=DUR critical=DUR critical_prio=INT bg=INT
- *       mode=demote|sporadic bankrupt=log|cancel|kill demote_senders=0|1
+ *       mode=demote bankrupt=log|cancel|kill demote_senders=0|1
  * DUR is a positive integer followed by us, ms or s (no spaces, no
  * fractions). INT is a decimal integer. A key may appear once per line.
  * `create` needs budget=; the other keys default to CONF_DEFAULT_*.

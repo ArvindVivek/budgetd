@@ -184,7 +184,6 @@ static int cfg_option(int argc, char **argv, int *i, cli_req_t *out, int *handle
         { "-c", "--critical",       "1ms",  CONF_SET_CRITICAL,       0 },
         { "-p", "--critical-prio",  "40",   CONF_SET_CRITICAL_PRIO,  1 },
         { NULL, "--bg",             "5",    CONF_SET_BG,             1 },
-        { NULL, "--sporadic",       "",     CONF_SET_MODE,           2 },
         { NULL, "--demote-senders", "",     CONF_SET_DEMOTE_SENDERS, 2 },
         { NULL, "--bankrupt",       "kill", CONF_SET_BANKRUPT,       3 },
     };
@@ -206,10 +205,7 @@ static int cfg_option(int argc, char **argv, int *i, cli_req_t *out, int *handle
             if (strcmp(a, o[k].longn) != 0)
                 return fail(err, cap, "%s does not take a value", o[k].longn);
             out->set |= o[k].bit;
-            if (o[k].bit == CONF_SET_MODE)
-                out->cfg.mode = BUDGET_MODE_SPORADIC;
-            else
-                out->cfg.demote_senders = 1;
+            out->cfg.demote_senders = 1;
             return 0;
         }
         if ((rc = opt_value(argc, argv, i, a, shown, o[k].example, &val, err, cap)))
@@ -626,7 +622,7 @@ const char *cli_usage(void)
     return
         "usage: budget COMMAND [OPTIONS]\n"
         "\n"
-        "  create NAME -w DUR -b DUR [-c DUR -p INT] [--bg INT] [--sporadic]\n"
+        "  create NAME -w DUR -b DUR [-c DUR -p INT] [--bg INT]\n"
         "              [--demote-senders] [--bankrupt log|cancel|kill]\n"
         "                          make a group (-w window, -b CPU per window,\n"
         "                          -c extra critical CPU for threads at priority -p or above,\n"

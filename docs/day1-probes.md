@@ -1,9 +1,10 @@
 # Day-1 probes
 
-Five small C programs settle the questions the design cannot answer from
+Six small C programs settle the questions the design cannot answer from
 the documentation alone. D1 to D3 were written before any QNX machine
 existed; D4 and D5 were added on 2026-11-30 to pin down two things the first
-run showed. Run them first on the QNX 8.0 guest (QEMU/KVM inside WSL2),
+run showed, and D6 was added the same day after scenario S3 failed on the
+guest. Run them first on the QNX 8.0 guest (QEMU/KVM inside WSL2),
 before running Budgetd itself. The results of the first run are at the end
 of this file. Each one answers a design decision, and each failure has a
 planned fallback, so a bad result changes the plan without stopping it.
@@ -19,7 +20,7 @@ Output format, one line per check, easy to grep:
 Save the full output of each probe as `evidence/day1/<probe>.txt`, plus the
 CSV lines from D1 as `evidence/day1/p1_overshoot.csv`.
 
-On any host, `make check-qnx` parses all five files against
+On any host, `make check-qnx` parses all six files against
 `tests/qnx_shim/` (our own transcription of the documented prototypes), so
 argument counts and names are checked before a QNX machine exists. That check proves
 nothing about behavior. That is what these probes are for.
@@ -151,6 +152,43 @@ Added 2026-11-30. Seven shapes of victim, each sent one signal; INFO lines
 only. It is not part of `run_probes.sh`. Every spinner is below priority 10
 or pinned to CPU 1, so the guest stays reachable.
 
+## D6: `p6_sporadic` (SCHED_SPORADIC across processes)
+
+Added 2026-11-30 after scenario S3 (`budget create --sporadic`, an 8-thread
+hog, 2 ms per 10 ms) missed 11 907 of 12 000 loop deadlines on the guest.
+The question: what does kernel `SCHED_SPORADIC`, set from another process
+with `SchedSet(pid, tid, ...)`, do to a group of spinning threads?
+
+Each case forks a child with N threads spinning at FIFO 30 on one CPU. The
+parent puts each of them under `SCHED_SPORADIC` with high priority 30, low
+priority 5, the given budget and a 10 ms replenishment period. A witness
+thread at FIFO 20 on the same CPU then spins for 2 s; its own CPU time is
+what the child left over. With a working cap of 2 ms in 10 ms the witness
+would get about 80% of the CPU. INFO lines only; there is no pass rule.
+
+Result (2026-11-30). These are development numbers from a shared, loaded
+host (QEMU/KVM guest inside WSL2). Evidence file:
+`evidence/day1/p6_sporadic.txt`.
+
+    one_thread_2ms            threads=1 budget_us=2000 witness_cpu_ms=1446 of_wall_ms=2001
+    eight_threads_2ms_each    threads=8 budget_us=2000 witness_cpu_ms=0    of_wall_ms=3700
+    eight_threads_250us_each  threads=8 budget_us=250  witness_cpu_ms=546  of_wall_ms=2001
+    control_no_sporadic       threads=1                witness_cpu_ms=0
+
+`SchedSet` succeeded in every case and the policy read back as 4. One thread
+with a 2 ms budget took 28% of the CPU, not 20%. Eight threads with 2 ms each
+starved the witness. Eight threads with 250 us each, which is the 2 ms group
+budget split over the threads, took 73%, not 20%. The budget is per thread,
+and each thread gets at least about one 1 ms clock tick per period however
+small its budget is, so a group of N threads takes at least about N ticks per
+period.
+
+What was done about it: Budgetd's sporadic mode (`--sporadic`,
+`mode=sporadic`) was removed on 2026-11-30 and scenario S3 was retired
+(design sections 4 and 14). Kernel sporadic scheduling cannot cap a
+multi-threaded process from outside on QNX 8.0, and an option that silently
+does not cap is worse than no option. Demote mode is unaffected.
+
 ## Results of the first run (2026-11-30, development numbers)
 
 Guest: QNX 8.0.0, 2 virtual CPUs, QEMU 10.2 with KVM inside WSL2 on Windows
@@ -162,6 +200,7 @@ Guest: QNX 8.0.0, 2 virtual CPUs, QEMU 10.2 with KVM inside WSL2 on Windows
 | D2 | All pass, as root and after the ability lockdown. Walk plus demotion of 10 to 13 threads: about 3 us, against R_cap = 500 us. `fork()` fails with EPERM after the lockdown. Threads born while demoted come up at the demoted priority |
 | D3 | All pass. The flood starves the loop completely (199 of 199 releases missed) while the flooder's own clock shows 1.3 ms of CPU against the server's 2.0 s. Demoting the server alone does nothing. Demoting the sender gives 0 misses. One prediction was wrong: `real_priority` is raised by a receive too |
 | D4 | The tick timer fires on every tick. Process timer: worst 2.58 ms, FAIL for 3 of 4 budgets. Thread timer: worst 1.28 ms. Tick poll: worst 1.03 ms |
+| D6 | See the D6 section above: per-thread sporadic budgets do not cap a group of threads (8 threads at 250 us each took 73% of a CPU against a 20% target) |
 | D5 | A victim whose main thread waits always died within 10 ms. A victim whose main thread spins next to equal-priority FIFO siblings was still alive after 3 s in one of two runs when pinned, and in both runs when unpinned with more spinners than CPUs |
 
 What was done about it:

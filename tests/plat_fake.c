@@ -157,21 +157,6 @@ static int op_set_prio(void *ctx, int32_t pid, int32_t tid, int32_t prio)
     return err;
 }
 
-static int op_set_sporadic(void *ctx, int32_t pid, int32_t tid, int32_t hi, int32_t lo,
-                           int64_t budget, int64_t period)
-{
-    (void)ctx;
-    plat_thread_t *t = fake_thread(pid, tid);
-    int err = t ? 0 : ESRCH;
-    if (t) {
-        t->policy = FAKE_SCHED_SPORADIC;
-        t->prio = hi;
-        t->real_prio = hi;
-    }
-    log_call(FAKE_CALL_SPORADIC, pid, tid, hi, lo, budget, period, err);
-    return err;
-}
-
 static int op_timer_create(void *ctx, int32_t pid, int32_t cookie, plat_timer_t **out)
 {
     (void)ctx;
@@ -299,7 +284,6 @@ static const plat_ops_t fake_ops = {
     .threads = op_threads,
     .procs = op_procs,
     .set_prio = op_set_prio,
-    .set_sporadic = op_set_sporadic,
     .cpu_timer_create = op_timer_create,
     .cpu_timer_arm = op_timer_arm,
     .cpu_timer_destroy = op_timer_destroy,

@@ -11,11 +11,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* plat.h passes thread policies through as the platform's own numbers. The
- * core needs only this one, to tell which threads sporadic mode already set,
- * and every platform (QNX, the simulator, the fake) uses the QNX value. */
-#define CORE_SCHED_SPORADIC 4
-
 /* Threads read from one process per walk. Demotion acts on a copy, never
  * inside the platform's enumeration callback, so the platform is free to
  * hold procfs state open during the walk. 1024 is far above the 8 to 16
@@ -32,7 +27,7 @@ typedef struct {
     uint32_t      kind;      /* budget_member_kind_t */
     uint64_t      start_ns;  /* identity against pid reuse */
     int32_t       cookie;
-    plat_timer_t *timer;     /* NULL when polled or in sporadic mode */
+    plat_timer_t *timer;     /* NULL when polled */
     int           polled;
     int           dead;      /* threads() said ESRCH; removed after the walk */
     int64_t       baseline;  /* clock at window start (or at join) */
@@ -363,7 +358,7 @@ static int demote_member(budget_core_t *c, group_t *g, member_t *m, int32_t belo
 /* 1 if g lowers the members of every other group while it is exhausted. */
 static int holds_senders(const group_t *g)
 {
-    return g->cfg.mode == BUDGET_MODE_DEMOTE && g->cfg.demote_senders && has_server(g);
+    return g->cfg.demote_senders && has_server(g);
 }
 
 /* Design 6, arm (c): any thread of any other group's member can lend one of
@@ -405,7 +400,7 @@ static group_t *held_by(budget_core_t *c, const group_t *g, const dem_t *d)
         return NULL;
     for (int k = 0; k < c->ngroups; k++) {
         group_t *h = &c->g[c->order[k]];
-        if (h == g || h->cfg.mode != BUDGET_MODE_DEMOTE)
+        if (h == g)
             continue;
         if (h->state == BUDGET_ST_DEMOTED && (h == own || holds_senders(h)))
             return h;
@@ -448,23 +443,6 @@ static int release_one(budget_core_t *c, group_t *g, int i)
     int ok = restore_one(c, d);
     dem_drop(c, i);
     return ok ? 1 : -1;
-}
-
-static void sporadic_member(budget_core_t *c, group_t *g, member_t *m)
-{
-    int err = collect(c, m->pid);
-    if (err == ESRCH)
-        m->dead = 1;
-    if (err)
-        return;
-    for (int i = 0; i < c->nth; i++) {
-        const plat_thread_t *t = &c->th[i];
-        /* SCHED_SPORADIC needs its low priority below the high one. */
-        if (t->policy == CORE_SCHED_SPORADIC || t->real_prio <= g->cfg.bg_prio)
-            continue;
-        c->p->set_sporadic(c->p->ctx, m->pid, t->tid, t->real_prio, g->cfg.bg_prio,
-                           g->cfg.budget_ns, g->cfg.window_ns);
-    }
 }
 
 /* ---- members ---- */
@@ -608,7 +586,7 @@ static void go_demoted(budget_core_t *c, group_t *g, int64_t used, int64_t t0, i
  * thresholds are passed; otherwise re-split what is left over the timers. */
 static void evaluate(budget_core_t *c, group_t *g, int64_t t0)
 {
-    if (g->cfg.mode != BUDGET_MODE_DEMOTE || g->state == BUDGET_ST_DEMOTED)
+    if (g->state == BUDGET_ST_DEMOTED)
         return;
     int64_t used = read_used(c, g);
     int64_t C = g->cfg.budget_ns;
@@ -649,9 +627,9 @@ static int add_member(budget_core_t *c, group_t *g, const plat_proc_t *pi, uint3
     if (c->p->proc_cpu_ns(c->p->ctx, m.pid, &cpu) != 0)
         return ESRCH;
     int fallback = 0;
-    if (g->cfg.mode == BUDGET_MODE_DEMOTE && !c->o.kernel_timer) {
+    if (!c->o.kernel_timer) {
         m.polled = 1;
-    } else if (g->cfg.mode == BUDGET_MODE_DEMOTE) {
+    } else {
         int err = c->p->cpu_timer_create(c->p->ctx, m.pid, m.cookie, &m.timer);
         if (err == EAGAIN) {
             m.timer = NULL;
@@ -674,9 +652,7 @@ static int add_member(budget_core_t *c, group_t *g, const plat_proc_t *pi, uint3
         if (g->npoll == 1 && g->state != BUDGET_ST_DEMOTED)
             c->p->wake_at(c->p->ctx, BUDGET_PULSE_POLL, token(c, g), next_tick(c, now(c)));
     }
-    if (g->cfg.mode == BUDGET_MODE_SPORADIC)
-        sporadic_member(c, g, mp);
-    else if (g->state == BUDGET_ST_DEMOTED)
+    if (g->state == BUDGET_ST_DEMOTED)
         demote_member(c, g, mp, 0, 0);
     else if (g->state == BUDGET_ST_CRITICAL)
         demote_member(c, g, mp, g->cfg.critical_prio, 0);
@@ -686,7 +662,7 @@ static int add_member(budget_core_t *c, group_t *g, const plat_proc_t *pi, uint3
         if (h != g && h->state == BUDGET_ST_DEMOTED && holds_senders(h))
             demote_member(c, h, mp, 0, 0);
     }
-    if (g->cfg.mode == BUDGET_MODE_DEMOTE && g->state != BUDGET_ST_DEMOTED)
+    if (g->state != BUDGET_ST_DEMOTED)
         evaluate(c, g, now(c));   /* re-split the timers over one more member */
     reap_dead(c);
     return 0;
@@ -733,14 +709,9 @@ static void on_window(budget_core_t *c, group_t *g)
     for (int i = 0; i < g->nm; i++)
         g->m[i].baseline = g->m[i].last_cpu;
     c->p->wake_cancel(c->p->ctx, BUDGET_PULSE_RESCAN, tok);
-    if (g->cfg.mode == BUDGET_MODE_DEMOTE) {
-        arm_timers(c, g, g->cfg.budget_ns);
-        if (g->npoll)
-            c->p->wake_at(c->p->ctx, BUDGET_PULSE_POLL, tok, next_tick(c, t));
-    } else {
-        for (int i = 0; i < g->nm; i++)
-            sporadic_member(c, g, &g->m[i]);
-    }
+    arm_timers(c, g, g->cfg.budget_ns);
+    if (g->npoll)
+        c->p->wake_at(c->p->ctx, BUDGET_PULSE_POLL, tok, next_tick(c, t));
     int64_t W = g->cfg.window_ns;
     g->planned += W;
     if (g->planned <= t)   /* skip the whole windows a stall swallowed */
@@ -768,7 +739,7 @@ static void on_rescan(budget_core_t *c, group_t *g)
 
 static void on_poll(budget_core_t *c, group_t *g)
 {
-    if (!g->npoll || g->cfg.mode != BUDGET_MODE_DEMOTE || g->state == BUDGET_ST_DEMOTED)
+    if (!g->npoll || g->state == BUDGET_ST_DEMOTED)
         return;
     evaluate(c, g, now(c));
     if (g->npoll && g->state != BUDGET_ST_DEMOTED)
@@ -936,7 +907,7 @@ int core_check_cfg(const budget_group_cfg_t *cfg, const core_opts_t *opts)
         return EINVAL;
     if (cfg->critical_prio != 0 && (cfg->critical_prio <= cfg->bg_prio || cfg->critical_prio > 62))
         return EINVAL;
-    if (cfg->mode > BUDGET_MODE_SPORADIC || cfg->bankrupt > BUDGET_BANKRUPT_KILL ||
+    if (cfg->mode != BUDGET_MODE_DEMOTE || cfg->bankrupt > BUDGET_BANKRUPT_KILL ||
         cfg->demote_senders > 1 || cfg->reserved != 0)
         return EINVAL;
     if (opts && opts->protect_prio && cfg->bg_prio >= opts->protect_prio)
@@ -1039,10 +1010,6 @@ int core_modify(budget_core_t *c, const budget_group_cfg_t *cfg)
     group_t *g = by_name(c, cfg->name);
     if (!g)
         return ENOENT;
-    /* Switching between timers and SCHED_SPORADIC mid-run would leave
-     * threads in the other regime; delete and create instead. */
-    if (cfg->mode != g->cfg.mode)
-        return EINVAL;
     if ((err = admit(c, cfg, slot_of(c, g))))
         return err;
     g->next = *cfg;

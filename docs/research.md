@@ -18,6 +18,10 @@ fact.
 - What 8.0 offers instead is per thread. `SCHED_SPORADIC` must be set on each
   thread
   ([sporadic scheduling](https://www.qnx.com/developers/docs/8.0/com.qnx.doc.neutrino.sys_arch/topic/kernel_Sporadic_scheduling.html)).
+  Probe D6 (2026-11-30, `docs/day1-probes.md`) measured that setting it from
+  another process on 8 spinning threads, with a 2 ms group budget per 10 ms
+  split as 250 us per thread, let the group take 73% of a CPU, so Budgetd
+  does not use it and has no sporadic mode.
   `RLIMIT_CPU` through `prlimit` is a total CPU-time limit, not a share per
   window ([prlimit](https://www.qnx.com/developers/docs/8.0/com.qnx.doc.neutrino.lib_ref/topic/p/prlimit.html)).
 - The building blocks for a user-space cap are documented:

@@ -54,6 +54,8 @@ lists it as discontinued.
 What 8.0 offers instead works per thread. `SCHED_SPORADIC` limits one thread
 that opts in, and `RLIMIT_CPU` (`prlimit`) is a total limit, not a share.
 Neither caps a whole third-party process that keeps creating threads.
+Probe D6 measured this for `SCHED_SPORADIC` set from another process (section
+4, "Sporadic mode, removed").
 
 Other entries in this hackathon use `SCHED_SPORADIC` on threads they start
 themselves (`docs/research.md` section 4). Budgetd is a different thing. It is
@@ -210,12 +212,45 @@ deleted.
 process's parent. If the parent is a member, the child joins the same group.
 On `PROCMGR_EVENT_PROCESS_DEATH` the member is removed and its timer is freed.
 
-**Sporadic mode** (`BUDGET_MODE_SPORADIC`). The core puts each member thread
-into `SCHED_SPORADIC` with a high priority equal to its current one, a low
-priority of `bg_prio`, an initial budget of C, and a replenishment period of
-W. The kernel then enforces it per thread, so a group of n threads gets about
-n·C/W. Scenario S3 shows this on purpose; it is why the group fence is the
-default.
+**Sporadic mode, removed on 2026-11-30.** Until that date a group could be
+created with `--sporadic` (`mode=sporadic`, `BUDGET_MODE_SPORADIC = 1`). The
+core then put each member thread into `SCHED_SPORADIC` with a high priority
+equal to its current one, a low priority of `bg_prio`, an initial budget of C
+and a replenishment period of W, and left the enforcement to the kernel.
+
+It was removed because it does not cap a multi-threaded process. Scenario S3
+(`budget create --sporadic`, an 8-thread hog, 2 ms per 10 ms) on the QNX 8.0
+guest missed 11 907 of 12 000 loop deadlines. Probe D6
+(`probes/p6_sporadic.c`, `docs/day1-probes.md`) then measured the kernel
+policy on its own. Spinning FIFO-30 threads on one CPU were put under
+`SCHED_SPORADIC` from another process (budget per 10 ms period, low priority
+5), and a FIFO-20 witness thread on the same CPU measured the CPU that was
+left over 2 s:
+
+| Case | Threads | Budget per thread | Witness CPU | Wall time | Reading |
+|------|---------|-------------------|-------------|-----------|---------|
+| `one_thread_2ms` | 1 | 2000 us | 1446 ms | 2001 ms | the thread took 28%, not 20% |
+| `eight_threads_2ms_each` | 8 | 2000 us | 0 ms | 3700 ms | the witness starved |
+| `eight_threads_250us_each` | 8 | 250 us | 546 ms | 2001 ms | the group took 73%, not 20% |
+| `control_no_sporadic` | 1 | none | 0 ms | | no cap, as expected |
+
+`SchedSet` succeeded in every case, and the policy read back as 4. The budget
+is per thread, and each thread gets at least about one 1 ms clock tick per
+period however small its budget is. A group of N threads therefore takes at
+least about N ticks per period, and splitting the group budget over the
+threads does not help. Kernel sporadic scheduling cannot cap a multi-threaded
+process from outside on QNX 8.0, and Budgetd exists to cap whole processes
+whose thread count it does not control. The mode was removed rather than left
+as an option that silently does not cap. These are development numbers from a
+shared, loaded host (QEMU/KVM guest inside WSL2).
+
+Demote mode is now the only mode and its behaviour did not change. The `mode`
+field stays in `budget_group_cfg_t` so that the struct layout and size are
+the same; it is reserved and must be 0 (demote). Any other value is rejected
+with `EINVAL`. The group text still prints `mode=demote`, and the text
+parser still accepts `mode=demote`. `--sporadic` and `mode=sporadic` now get
+the ordinary unknown-option and bad-value errors. Scenario S3 is retired
+(section 14).
 
 **Bankrupt** (`budget_bankrupt_t`). This is what to do if critical threads
 overrun Bc in a window. `LOG` records it. `CANCEL` demotes the critical
@@ -571,7 +606,7 @@ Event line (`/dev/budget/events`):
 
 | Verb | Example | Does |
 |------|---------|------|
-| `create` | `budget create hungry -w 10ms -b 2ms [-c 1ms -p 40] [--bg 5] [--sporadic] [--demote-senders]` | create a group, checking admission |
+| `create` | `budget create hungry -w 10ms -b 2ms [-c 1ms -p 40] [--bg 5] [--demote-senders]` | create a group, checking admission |
 | `modify` | `budget modify hungry -b 3ms` | change any field |
 | `delete` | `budget delete hungry` | restore members, then remove the group |
 | `join` | `budget join hungry 4021 [4022...]`, `budget join shared -s 3990` | add processes; `-s` marks a server |
@@ -675,7 +710,7 @@ silent bug. The from-memory rows are the Windows-day risk list.
 | `MsgSendPulse(coid, prio, code, value)` | `<sys/neutrino.h>` | internal wakeups | `m/msgsendpulse.html` | yes |
 | `SchedSet(pid_t, int tid, int policy, const struct sched_param *)` | `<sys/neutrino.h>` | demote and restore with `SCHED_SETPRIO`; EPERM needs `PROCMGR_AID_SCHEDULE` | `s/schedset.html` | yes |
 | `SchedGet(pid_t, int tid, struct sched_param *)` | `<sys/neutrino.h>` | read back | `s/schedget.html` | day 1 |
-| `struct sched_param` (`sched_priority`, `sched_curpriority`, `sched_ss_*`) | `<sched.h>` | demotion and sporadic mode | `s/sched_param.html` | yes |
+| `struct sched_param` (`sched_priority`, `sched_curpriority`, `sched_ss_*`) | `<sched.h>` | demotion; probe D6 sets the `sched_ss_*` fields | `s/sched_param.html` | yes |
 | `SchedCtl` | `<sys/neutrino.h>` | **not used**. It shows the APS commands are gone (evidence for section 1) | `s/schedctl.html` | yes |
 | `pthread_setschedparam`, `pthread_getcpuclockid` | `<pthread.h>` | tools and probes | `p/pthread_setschedparam.html`, `p/pthread_getcpuclockid.html` | yes |
 | `pthread_create` with `PTHREAD_EXPLICIT_SCHED` / `PTHREAD_INHERIT_SCHED` | `<pthread.h>` | `hog`'s `spawn N prio P` and `spawn N inherit` | `p/pthread_create.html` | yes |
@@ -830,10 +865,12 @@ change what we claim:
 
 - The escape allowance needed a tick (section 5.2): S4 measured an escape of
   6.1 ms against S + R_cap = 5.5 ms.
-- `--sporadic` (S3) gives each thread its own C per W, because
+- `--sporadic` (S3) gave each thread its own C per W, because
   SCHED_SPORADIC budgets are per thread. With 8 threads that is 160% of a CPU,
-  so the loop starves. Sporadic mode is only a cap for single-threaded
-  members; the README says so and S3 reports it.
+  so the loop starved. On 2026-11-30 the QNX guest confirmed it (S3: 11 907 of
+  12 000 loop deadlines missed) and probe D6 showed that splitting the budget
+  over the threads does not help either. Sporadic mode and the simulator's
+  model of `SCHED_SPORADIC` were removed that day (section 4).
 - At 16 groups (S9) admission passes but B is 96 ms, far above T, and the loop
   misses. Admission (`Σ L/W + e/T ≤ 1`) is necessary, not sufficient;
   `budget bound` is the check that the loop meets its deadline.
@@ -986,7 +1023,7 @@ also runs on the Mac.
 | S0 | Loop alone, 10 min | baseline only; measures J0 |
 | S1 | Loop plus an 8-thread hog, no Budgetd, 30 s | expected about 100% misses (shows the problem) |
 | S2 | S1 with Budgetd, 10 min of repeated attacks | **0 misses, max delay ≤ B**; R ≤ R_cap on every demotion |
-| S3 | S2 with `--sporadic` only | report share against 8·C/W; no pass rule (per-thread budgets, section 11) |
+| S3 | retired 2026-11-30: see probe D6 (was S2 with `--sporadic` only) | none; the number is kept and not reused |
 | S4 | 50-thread spawn burst at explicit priority 40 | escape time ≤ S + P + R_cap; max delay ≤ B + S + P + R_cap |
 | S5 | `fork 10` | every child joined within one window; max delay ≤ B + S + P + R_cap |
 | S6 | Window-edge bursts | max delay ≤ B |
@@ -996,8 +1033,8 @@ also runs on the Mac.
 | S10 | AI red team, 50 attacks | 0 unexplained breaches in the final run |
 | S11 | IPC flood, arms (a), (b), (c); groups of 0.5 ms each (section 5.3) | (a) and (b) fail as predicted; (c) 0 misses, max delay ≤ J0 + 8 ms |
 
-Every scenario runs in the simulator on every `make test` with simulator
-parameters. Every scenario runs on the QNX 8.0 guest (QEMU/KVM inside WSL2)
+Every scenario except the retired S3 runs in the simulator on every
+`make test` with simulator parameters. Every such scenario runs on the QNX 8.0 guest (QEMU/KVM inside WSL2)
 with `scripts/qnx/run_scenario.sh` (`docs/windows-runbook.md`), with `canary`
 running next to it.
 

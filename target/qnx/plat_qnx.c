@@ -229,26 +229,6 @@ static int q_set_prio(void *ctx, int32_t pid, int32_t tid, int32_t prio)
     return 0;
 }
 
-/* Replenishments the kernel may hold per thread. Eight covers a thread that
- * blocks a few times per period without the kernel merging its budget. */
-#define SPORADIC_MAX_REPL 8
-
-static int q_set_sporadic(void *ctx, int32_t pid, int32_t tid, int32_t hi_prio,
-                          int32_t lo_prio, int64_t budget_ns, int64_t period_ns)
-{
-    (void)ctx;
-    struct sched_param p;
-    memset(&p, 0, sizeof p);
-    p.sched_priority = hi_prio;
-    p.sched_ss_low_priority = lo_prio;
-    p.sched_ss_max_repl = SPORADIC_MAX_REPL;
-    p.sched_ss_repl_period = ns_ts(period_ns);
-    p.sched_ss_init_budget = ns_ts(budget_ns);
-    if (SchedSet(pid, tid, SCHED_SPORADIC, &p) == -1)
-        return errno;
-    return 0;
-}
-
 /* A timer on another process's CPU-time clock. The event does not need
  * MsgRegisterEvent (timer_create.html). EAGAIN means that clock already has
  * a timer; the core then falls back to poll mode. */
@@ -544,7 +524,6 @@ int plat_qnx_init(plat_ops_t *ops, int coid, int pulse_prio,
     ops->threads = q_threads;
     ops->procs = q_procs;
     ops->set_prio = q_set_prio;
-    ops->set_sporadic = q_set_sporadic;
     ops->cpu_timer_create = q_cpu_timer_create;
     ops->cpu_timer_arm = q_cpu_timer_arm;
     ops->cpu_timer_destroy = q_cpu_timer_destroy;

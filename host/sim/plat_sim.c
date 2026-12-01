@@ -149,23 +149,6 @@ static int op_set_prio(void *ctx, int32_t pid, int32_t tid, int32_t prio)
     return 0;
 }
 
-static int op_set_sporadic(void *ctx, int32_t pid, int32_t tid, int32_t hi, int32_t lo,
-                           int64_t budget_ns, int64_t period_ns)
-{
-    sim_t *s = ctx;
-    if (s->bd.crashed)
-        return 0;
-    charge(s);
-    call_cost(s);
-    sim_thread_t *t = sim_thread_find(s, pid, tid);
-    if (!t)
-        return ESRCH;
-    if (lo < 0 || lo > hi || budget_ns <= 0 || period_ns < budget_ns)
-        return EINVAL;
-    sim_set_sporadic(s, t, hi, lo, budget_ns, period_ns);
-    return 0;
-}
-
 static int op_timer_create(void *ctx, int32_t pid, int32_t cookie, plat_timer_t **out)
 {
     sim_t *s = ctx;
@@ -480,7 +463,6 @@ int sim_bd_start(sim_t *s, int32_t prio, uint32_t runmask, const core_opts_t *op
         .threads = op_threads,
         .procs = op_procs,
         .set_prio = op_set_prio,
-        .set_sporadic = op_set_sporadic,
         .cpu_timer_create = op_timer_create,
         .cpu_timer_arm = op_timer_arm,
         .cpu_timer_destroy = op_timer_destroy,

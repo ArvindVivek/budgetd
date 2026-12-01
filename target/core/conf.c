@@ -218,8 +218,7 @@ static const struct {
 static int set_enum(uint32_t bit, const char *v, size_t vlen, uint32_t *out, const char **want)
 {
     static const struct { uint32_t bit; const char *name; uint32_t val; const char *want; } t[] = {
-        { CONF_SET_MODE,     "demote",   BUDGET_MODE_DEMOTE,      "demote or sporadic" },
-        { CONF_SET_MODE,     "sporadic", BUDGET_MODE_SPORADIC,    "demote or sporadic" },
+        { CONF_SET_MODE,     "demote",   BUDGET_MODE_DEMOTE,      "demote" },
         { CONF_SET_BANKRUPT, "log",      BUDGET_BANKRUPT_LOG,     "log, cancel or kill" },
         { CONF_SET_BANKRUPT, "cancel",   BUDGET_BANKRUPT_CANCEL,  "log, cancel or kill" },
         { CONF_SET_BANKRUPT, "kill",     BUDGET_BANKRUPT_KILL,    "log, cancel or kill" },

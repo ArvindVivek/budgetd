@@ -18,9 +18,8 @@ const char *fmt_state_name(uint32_t state)
 const char *fmt_mode_name(uint32_t mode)
 {
     switch (mode) {
-    case BUDGET_MODE_DEMOTE:   return "demote";
-    case BUDGET_MODE_SPORADIC: return "sporadic";
-    default:                   return "?";
+    case BUDGET_MODE_DEMOTE: return "demote";
+    default:                 return "?";
     }
 }
 

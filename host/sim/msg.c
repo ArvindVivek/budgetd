@@ -107,7 +107,7 @@ void sim_msg_reply(sim_t *s, sim_thread_t *srv)
     s->prio_dirty = 1;
 }
 
-/* Effective priorities: each thread's own (sporadic-adjusted) priority,
+/* Effective priorities: each thread's own priority,
  * then servers on normal channels take their client's and queued senders'
  * (sim.h). Chains (a server that is a client of another) settle in a few
  * passes; the bound stops a cycle from looping. */
