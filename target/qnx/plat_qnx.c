@@ -474,13 +474,31 @@ void plat_qnx_on_wake(void)
     platq_t *q = &g_pq;
     int64_t now = q_now_ns(q);
     /* Take the due entries out before calling the core: core_pulse re-arms
-     * through wake_at, which edits this list. */
+     * through wake_at, which edits this list.
+     *
+     * POLL and RESCAN are asked for "at the next tick", and a pulse is a
+     * tick. On some boots the kernel's tick edge sits within a few tens of
+     * microseconds of a multiple of the tick period in CLOCK_MONOTONIC (probe
+     * D8): then the pulse of the tick can be read as a hair before the time
+     * asked for, and honoring only entries that are strictly due would answer
+     * every other tick, so a group would be polled every 2 ms instead of every
+     * 1 ms (probe D9 and design 5.3.2). An entry of these two kinds is
+     * therefore due when it falls within half a tick of the pulse. WINDOW and
+     * the rest keep the strict rule: the core ignores a window edge that comes
+     * early. */
+    int64_t slack = q->tick_ns / 2;
     wake_t due[WAKE_MAX];
     int ndue = 0;
-    while (q->nwake > 0 && q->wake[0].abs_ns <= now) {
-        due[ndue++] = q->wake[0];
-        memmove(&q->wake[0], &q->wake[1], (size_t)(q->nwake - 1) * sizeof q->wake[0]);
-        q->nwake--;
+    for (int i = 0; i < q->nwake;) {
+        const wake_t *w = &q->wake[i];
+        int tick_kind = w->code == BUDGET_PULSE_POLL || w->code == BUDGET_PULSE_RESCAN;
+        if (w->abs_ns <= now || (tick_kind && w->abs_ns <= now + slack)) {
+            due[ndue++] = *w;
+            memmove(&q->wake[i], &q->wake[i + 1], (size_t)(q->nwake - i - 1) * sizeof q->wake[0]);
+            q->nwake--;
+        } else {
+            i++;
+        }
     }
     /* A one-shot has expired whatever it was armed for; a periodic timer
      * keeps running. wake_at re-arms as the core adds wakeups, and the

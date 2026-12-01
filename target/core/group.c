@@ -604,9 +604,12 @@ static void evaluate(budget_core_t *c, group_t *g, int64_t t0)
     arm_timers(c, g, limit(g) - used);
 }
 
-/* The first clock tick after t. A poll asked for at "t + one tick" would
- * come two ticks later on QNX: a timer expires on the first tick at or after
- * its time, and t is always a little past a tick. */
+/* The first multiple of the tick after t. A poll asked for at "t + one tick"
+ * would come two ticks later on QNX: a timer expires on the first tick at or
+ * after its time, and t is always a little past a tick. Where the kernel's
+ * ticks fall against multiples of the period is not fixed (probe D8), so the
+ * QNX layer serves a poll or rescan entry at the tick pulse nearest to it,
+ * not only at one strictly after it (design 5.3.2). */
 static int64_t next_tick(const budget_core_t *c, int64_t t)
 {
     return (t / c->o.tick_ns + 1) * c->o.tick_ns;

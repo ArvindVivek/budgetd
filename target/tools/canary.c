@@ -4,8 +4,8 @@
  *   canary [-p PRIO] [-c CPU] [-s SECONDS] [-b BUCKET] [-o CSV]
  *
  * One SCHED_FIFO thread at priority 63 (above the loop, every hog and
- * budgetd) on the loop's CPU. It sleeps to every clock tick, does no work,
- * and records how late it woke. Nothing in a capped group can delay it and
+ * budgetd) on the loop's CPU. It wakes on every clock tick, does no work,
+ * and records how much longer than one tick each wake came after the last. Nothing in a capped group can delay it and
  * budgetd never touches it, so its lateness is what the guest itself adds:
  * the kernel's wake-up path, interrupts, and above all the host taking the
  * virtual CPU away (design 5.4, leak L11). A late loop release in a bucket
@@ -136,19 +136,31 @@ int main(int argc, char **argv)
 
     int64_t t0 = (now_ns() / bucket + 2) * bucket; /* first bucket starts here */
     int64_t end = t0 + (int64_t)seconds * NS_PER_S;
-    int64_t next = t0;
     int64_t total = 0, max_late = 0, over_half = 0, over_tick = 0, skipped = 0;
-    while (next < end) {
+    /* The canary sleeps to a point half a tick after its last wake, which
+     * the next clock tick serves, whatever the tick's phase is. (Sleeping to
+     * multiples of the tick, as an earlier version did, is served at the tick
+     * or one tick later depending on where the kernel's ticks fall, which is
+     * boot-dependent: probe D8, design 5.3.2.) Lateness is how much longer
+     * than one tick this wake came after the one before. */
+    int64_t prev = 0;
+    int64_t next = t0;
+    for (;;) {
         struct timespec ts;
         ts.tv_sec = (time_t)(next / NS_PER_S);
         ts.tv_nsec = (long)(next % NS_PER_S);
         while (clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &ts, NULL) == EINTR) {
         }
         int64_t now = now_ns();
-        int64_t late = now - next;
-        row_t *r = &rows[(next - t0) / bucket];
+        if (now >= end)
+            break;
+        next = now + tick / 2;
+        int64_t gap = prev ? now - prev : tick;
+        prev = now;
+        int64_t late = gap > tick ? gap - tick : 0;
+        row_t *r = &rows[(now - t0) / bucket];
         if (r->wakes == 0)
-            r->start = t0 + (next - t0) / bucket * bucket;
+            r->start = t0 + (now - t0) / bucket * bucket;
         r->wakes++;
         if (late > r->max_late)
             r->max_late = late;
@@ -159,13 +171,12 @@ int main(int argc, char **argv)
             over_half++;
         if (late > tick)
             over_tick++;
-        /* Woke more than a tick late: the ticks in between are gone. */
+        /* More than a tick late: the ticks in between are gone. */
         int64_t miss = late / tick;
         if (miss > 0) {
             r->skipped += (int32_t)miss;
             skipped += miss;
         }
-        next += (miss + 1) * tick;
     }
 
     if (csv) {

@@ -10,7 +10,8 @@
 #   2. boots a fresh budgetd guest (~/bin/qnx-guest.sh, QEMU/KVM, 2 vCPUs);
 #   3. pins the two vCPU threads to two host CPUs with taskset
 #      (QUIET_CPUS, default "20 22": two different cores, away from CPU 0);
-#   4. copies the build to the guest and starts scripts/qnx/full_run.sh:
+#   4. copies the build to the guest, checks with 5 s of the canary that the
+#      guest runs steadily (it stops if not), and starts scripts/qnx/full_run.sh:
 #      S0 first (it measures J0, the guest's own idle jitter, and the canary
 #      runs next to it), then every scenario, then the attack programs;
 #   5. copies /tmp/evidence back to OUT_DIR (default evidence/final), writes
@@ -47,6 +48,21 @@ make qnx > /dev/null
 # shellcheck disable=SC2086
 scripts/host/guest.sh pin $cpus
 scripts/host/guest.sh deploy > /dev/null
+# 5 s of the canary before the long run: on a machine that is really quiet it
+# wakes 5000 times and is never more than a few hundred microseconds late.
+# A short count or big lateness means the host is taking the virtual CPUs
+# away, and the whole run would only measure that.
+set -- $(scripts/host/guest.sh calibrate)
+echo "quiet_run: calibration, 5 s: $1 canary wakes (5000 is perfect), worst lateness $2 ns, $3 ticks slept through"
+if [ "${1:-0}" -lt 4950 ] || [ "${3:-1}" -gt 5 ] || [ "${2:-0}" -gt 3000000 ]; then
+    if [ "${ALLOW_BUSY:-0}" = 1 ]; then
+        echo "quiet_run: the calibration is not clean; going on because ALLOW_BUSY=1" >&2
+    else
+        echo "quiet_run: the guest is not running steadily (see docs/windows-runbook.md section 4); stopping" >&2
+        "$guest" stop budgetd > /dev/null 2>&1 || true
+        exit 1
+    fi
+fi
 scripts/host/guest.sh run
 echo "quiet_run: the run is going; about 75 minutes. Progress: scripts/host/guest.sh ssh cat /tmp/full.log"
 scripts/host/guest.sh wait

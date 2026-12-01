@@ -3,6 +3,7 @@
 #
 #   scripts/host/guest.sh deploy          copy build/qnx, scripts and attack programs to the guest
 #   scripts/host/guest.sh pin [A B]       pin the guest's two vCPU threads to host CPUs A and B
+#   scripts/host/guest.sh calibrate      5 s of the canary: does the guest's clock tick run at 1000 Hz?
 #   scripts/host/guest.sh run             start scripts/qnx/full_run.sh on the guest, detached
 #   scripts/host/guest.sh wait            block until the run prints FULL_DONE
 #   scripts/host/guest.sh fetch DIR       copy /tmp/evidence from the guest to DIR and summarize it
@@ -62,6 +63,13 @@ fetch)
         done
     } > "$dir/host.txt" 2>&1
     python3 -m host.report.qnxrun "$dir" --media "${BUDGETD_MEDIA:-$dir/media}"
+    ;;
+calibrate)
+    # The canary wakes once per tick. A guest whose virtual CPU is shared on
+    # the host (two threads on one host CPU, pinned or not) ticks late and
+    # skips ticks; the wake count in 5 s says how much of the time the
+    # vCPU ran. 5000 is a perfect score.
+    g 'mkdir -p /tmp/cal; /tmp/budgetd/bin/canary -s 5 -o /tmp/cal/canary.csv > /dev/null 2>&1; awk -F, "NR>1{n+=\$2; s+=\$4; if(\$3>d)d=\$3} END{print n, d, s}" /tmp/cal/canary.csv'
     ;;
 ssh)
     shift
