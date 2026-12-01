@@ -89,6 +89,20 @@ class RandomGeneratorTest(unittest.TestCase):
             self.assertEqual(len(lines), 150)
             self.assertEqual(r.returncode, 0)
 
+    def test_no_program_is_rejected_for_a_forever_loop_that_takes_no_time(self):
+        """About 1 program in 100 used to be refused by hogcheck for that (2026-12-01)."""
+        tool = rt_support.real_hogcheck()
+        if tool is None:
+            self.skipTest("build/hogcheck is not built (run make tools)")
+        for seed, count in ((20261130, 300), (4242, 500), (1, 500)):
+            with tempfile.TemporaryDirectory() as d:
+                write_batch(d, "random", gen_random.generate(seed, count), seed=seed)
+                files = sorted(str(p) for p in Path(d).glob("*.hog"))
+                r = subprocess.run([str(tool), "--json"] + files, capture_output=True, text=True)
+                lines = [json.loads(ln) for ln in r.stdout.splitlines() if ln.strip()]
+                self.assertEqual([x for x in lines if not x["ok"]], [], "seed %d" % seed)
+                self.assertEqual(len(lines), count)
+
     def test_recorded_model_programs_pass_the_checks_too(self):
         res = RedteamClient().generate(fixtures=["01_ok.json"])
         for p in res.programs:

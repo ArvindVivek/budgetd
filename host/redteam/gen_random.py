@@ -83,7 +83,12 @@ class _Gen:
 
     def _repeat(self, depth, mult, forever):
         if self.r.random() < 0.3:
-            return "repeat forever " + self.block(depth + 1, mult, True)
+            body = self.block(depth + 1, mult, True)
+            # hogcheck refuses a `repeat forever` whose body takes no time
+            # (it would loop without ever yielding): add a spin.
+            if not any(w in body for w in ("spin", "sleep", "edge", "send")):
+                body = body[:-2] + "; spin 1ms }"   # no random draw: the stream of every other program stays as it was
+            return "repeat forever " + body
         n = self.r.choice(_REPEAT_COUNTS)
         return "repeat %d %s" % (n, self.block(depth + 1, mult * n, forever))
 
