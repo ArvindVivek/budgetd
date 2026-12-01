@@ -1,111 +1,103 @@
 #!/bin/sh
-# redteam_judge.sh - runs every attack in a queue against budgetd on the VM
-# and judges each one by the loop's deadline record (scenario S10).
+# redteam_judge.sh - runs every attack in a queue against budgetd on the QNX
+# guest and judges each one by the loop's deadline record (scenario S10).
 #
-#   sh /tmp/budgetd/scripts/redteam_judge.sh QUEUE_DIR
+#   sh /tmp/budgetd/scripts/redteam_judge.sh QUEUE_DIR [NAME]
 #
-# QUEUE_DIR holds NNN.hog files (host/redteam prescreen output, or
-# tests/attacks for the final pass). Each attack gets a fresh budgetd, group
-# "hungry" (2 ms every 10 ms) and a 60 s loop; an attack that uses `send`
-# also gets the S11 arm (c) server setup, since that is the setup budgetd
-# claims to hold under.
+# QUEUE_DIR holds *.hog files (host/redteam prescreen output, or
+# tests/attacks for the final pass). NAME (default "redteam") names the
+# result: /tmp/evidence/NAME.csv and /tmp/evidence/NAME/<id>/.
 #
-# Writes /tmp/evidence/redteam.csv:
-#   id,file,releases,misses,max_delay_ns,rule_ns,breach
+# Each attack gets a fresh budgetd, a 60 s loop with the canary next to it,
+# and the setup the simulator's prescreen uses (design 5.3):
+#   no `send` in the file   group "hungry", 2 ms every 10 ms
+#   `send` in the file      "hungry" and "shared", 0.5 ms every 10 ms each,
+#                           every named server a member of "shared" with
+#                           --demote-senders (S11 arm (c))
+# The rule is computed for those groups from the J0 that scenario S0 measured
+# on this boot (lib.sh): B, or B + S + P + R_cap for an attack that makes new
+# threads or processes or raises a priority.
+#
+# CSV: id,file,setup,releases,misses,max_delay_ns,rule_ns,breach,
+#      canary_max_late_ns,canary_skipped_ticks
 # breach is 1 when the loop missed a deadline or its longest start delay
-# went over the rule: B (7.2 ms), or B + S + R_cap (12.7 ms) for attacks
-# that make new threads or raise priority (design 5.3). Per-attack loop CSVs
-# and event logs go to /tmp/evidence/redteam/<id>/.
+# went over the rule. Nothing is excused here: a breach in a minute where the
+# canary was late too is still a breach in this file, and the two canary
+# columns are there so that the report can say so.
 
-bin=/tmp/budgetd/bin
+. "${0%/*}/lib.sh"
 queue=${1:-}
-csv=/tmp/evidence/redteam.csv
+name=${2:-redteam}
+csv=$ev_root/$name.csv
+SECONDS_PER_ATTACK=${ATTACK_SECS:-60}
 
-RULE_B=7200000
-RULE_ESCAPE=12700000
-SECONDS_PER_ATTACK=60
-
-die() {
-    echo "redteam_judge: $*" >&2
-    exit 1
-}
-
-[ -n "$queue" ] || die "usage: sh redteam_judge.sh QUEUE_DIR"
+[ -n "$queue" ] || die "usage: sh redteam_judge.sh QUEUE_DIR [NAME]"
 [ -d "$queue" ] || die "no directory $queue"
 [ -x "$bin/budgetd" ] || die "no $bin/budgetd; copy build/qnx there first"
-mkdir -p /tmp/evidence/redteam || die "cannot make /tmp/evidence/redteam"
-echo "id,file,releases,misses,max_delay_ns,rule_ns,breach" > "$csv"
+j0_load
+mkdir -p "$ev_root/$name" || die "cannot make $ev_root/$name"
+echo "id,file,setup,releases,misses,max_delay_ns,rule_ns,breach,canary_max_late_ns,canary_skipped_ticks" > "$csv"
 
 total=0
 breaches=0
 for f in "$queue"/*.hog; do
     [ -f "$f" ] || continue
-    name=${f##*/}
-    id=${name%.hog}
-    out=/tmp/evidence/redteam/$id
+    file=${f##*/}
+    id=${file%.hog}
+    out=$ev_root/$name/$id
+    rm -rf "$out"
     mkdir -p "$out" || die "cannot make $out"
+    cp "$f" "$out/$file"
 
-    rule=$RULE_B
-    if grep -E -q 'spawn|thread|fork|setprio' "$f"; then
-        rule=$RULE_ESCAPE
-    fi
-
-    rm -f /dev/shmem/budgetd.journal
-    "$bin/budgetd" > "$out/budgetd.log" 2>&1 &
-    bd=$!
-    n=0
-    while [ ! -e /dev/budget/ctl ]; do
-        n=$((n + 1))
-        [ "$n" -gt 10 ] && die "budgetd did not start (see $out/budgetd.log)"
-        sleep 1
-    done
-    cat /dev/budget/events > "$out/events.log" &
-    ev=$!
-
-    "$bin/budget" create hungry -w 10ms -b 2ms || die "$id: budget create failed"
+    start_budgetd
     sp=
-    if grep -q 'send' "$f"; then
+    if grep -v '^[[:space:]]*#' "$f" | grep -q 'send'; then
+        setup=s11c
+        "$bin/budget" create hungry -w 10ms -b 0.5ms || die "$id: budget create failed"
         # Every send names some server; serve all the names this file uses.
-        for s in $(awk '{for(i=1;i<NF;i++) if($i=="send") print $(i+1)}' "$f" | sort -u); do
+        for s in $(grep -v '^[[:space:]]*#' "$f" |
+            awk '{for(i=1;i<NF;i++) if($i=="send") print $(i+1)}' | sort -u); do
             "$bin/srv" "$s" >> "$out/srv.txt" 2>&1 &
             sp="$sp $!"
         done
         sleep 1
-        "$bin/budget" create shared -w 10ms -b 2ms --demote-senders ||
+        "$bin/budget" create shared -w 10ms -b 0.5ms --demote-senders ||
             die "$id: budget create shared failed"
         for p in $sp; do
             "$bin/budget" join shared -s "$p" || die "$id: budget join shared failed"
         done
+    else
+        setup=s2
+        "$bin/budget" create hungry -w 10ms -b 2ms || die "$id: budget create failed"
+    fi
+    rules_from_bound
+    rule=$rule_b
+    if grep -v '^[[:space:]]*#' "$f" | grep -E -q 'spawn|thread|fork|setprio'; then
+        rule=$rule_escape
     fi
 
-    "$bin/loop" -s "$SECONDS_PER_ATTACK" -o "$out/loop.csv" > "$out/loop.txt" 2>&1 &
-    lp=$!
+    start_loop "$SECONDS_PER_ATTACK"
     sleep 1
     "$bin/budget" run -g hungry -- "$bin/hog" "$f" > "$out/hog.txt" 2>&1 &
     hp=$!
-    wait "$lp"
-    wait "$hp"
-
-    for p in $sp; do
-        kill "$p" 2> /dev/null
-        wait "$p" 2> /dev/null
-    done
-    kill "$ev" 2> /dev/null
-    kill "$bd" 2> /dev/null
-    wait "$bd" 2> /dev/null
-    wait "$ev" 2> /dev/null
-    rm -f /dev/shmem/budgetd.journal
+    wait_loop
+    cat /dev/budget/hungry > "$out/group_end.txt" 2>&1
+    end_proc $(slay -p hog 2> /dev/null)
+    wait "$hp" 2> /dev/null
+    # Word splitting is wanted: one pid per server.
+    end_proc $sp
+    stop_budgetd
 
     [ -s "$out/loop.csv" ] || die "$id: no loop.csv (see $out/loop.txt)"
-    set -- $(awk -F, 'NR>1{n++; if($7>0)m++; if($5>d)d=$5} END{print n+0, m+0, d+0}' "$out/loop.csv")
+    set -- $(loop_stats) $(canary_stats)
     breach=0
     if [ "$2" -gt 0 ] || [ "$3" -gt "$rule" ]; then
         breach=1
         breaches=$((breaches + 1))
     fi
     total=$((total + 1))
-    echo "$id,$name,$1,$2,$3,$rule,$breach" >> "$csv"
-    echo "$id: $1 releases, $2 misses, longest start delay $3 ns (rule $rule ns), breach=$breach"
+    echo "$id,$file,$setup,$1,$2,$3,$rule,$breach,$5,$6" >> "$csv"
+    echo "$id ($setup): $1 releases, $2 misses, longest start delay $3 ns (rule $rule ns), breach=$breach; canary latest $5 ns"
 done
 
 echo "redteam_judge: $total attacks, $breaches breaches; results in $csv"

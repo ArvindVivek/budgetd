@@ -1,0 +1,116 @@
+# lib.sh - shared by run_scenario.sh and redteam_judge.sh; sourced, not run.
+#
+# Everything a run needs to be judged the same way everywhere:
+#   - J0 comes from scenario S0 on this boot (/tmp/evidence/S0/j0_ns);
+#   - every pass rule is computed from that J0 by `budget bound` against the
+#     groups that actually exist, never typed into a script (design 5.3);
+#   - `canary` runs next to every loop, so each result carries the guest's
+#     own timing noise for the same seconds (design 5.4).
+
+bin=/tmp/budgetd/bin
+ev_root=${BUDGETD_EVIDENCE:-/tmp/evidence}
+# Extra budgetd options, e.g. BUDGETD_OPTS="-m timer".
+bd_opts=${BUDGETD_OPTS:-}
+
+die() {
+    echo "${0##*/}: $*" >&2
+    exit 1
+}
+
+# j0_load: sets j0_ns from S0, or from J0_NS when S0 has not run on this boot.
+j0_load() {
+    if [ -n "${J0_NS:-}" ]; then
+        j0_ns=$J0_NS
+    elif [ -s "$ev_root/S0/j0_ns" ]; then
+        j0_ns=$(cat "$ev_root/S0/j0_ns")
+    else
+        die "no J0: run scenario S0 first (it writes $ev_root/S0/j0_ns), or set J0_NS"
+    fi
+    # budget takes whole microseconds; round J0 up.
+    j0_us=$(((j0_ns + 999) / 1000))
+}
+
+# start_budgetd [keep]: a fresh budgetd unless "keep" (S8 restart), then the
+# event capture. Waits up to 10 s for /dev/budget/ctl.
+start_budgetd() {
+    if [ "${1:-}" != keep ]; then
+        rm -f /dev/shmem/budgetd.journal
+    fi
+    # Word splitting of $bd_opts is wanted.
+    "$bin/budgetd" $bd_opts >> "$out/budgetd.log" 2>&1 &
+    bd=$!
+    n=0
+    while [ ! -e /dev/budget/ctl ]; do
+        n=$((n + 1))
+        [ "$n" -gt 10 ] && die "budgetd did not start (see $out/budgetd.log)"
+        sleep 1
+    done
+    cat /dev/budget/events >> "$out/events.log" &
+    ev=$!
+}
+
+stop_budgetd() {
+    kill "$ev" 2> /dev/null
+    kill "$bd" 2> /dev/null
+    wait "$bd" 2> /dev/null
+    wait "$ev" 2> /dev/null
+    rm -f /dev/shmem/budgetd.journal
+}
+
+# rules_from_bound: with every group of the run created, ask budgetd's own
+# calculator for the rules. Sets rule_b and rule_escape (ns) and keeps the
+# full text in bound.txt.
+rules_from_bound() {
+    # budget bound exits 1 when the response bound is above T; the numbers
+    # are printed all the same and the run is still judged by B.
+    "$bin/budget" bound --loop "10ms,1ms,${j0_us}us" > "$out/bound.txt" 2>&1
+    rule_b=$(awk '/^wakeup bound B =/ {printf "%d", $5 * 1000000}' "$out/bound.txt")
+    esc=$(awk '/^escape allowance/ {printf "%d", $(NF-1) * 1000000}' "$out/bound.txt")
+    [ -n "$rule_b" ] && [ -n "$esc" ] || die "cannot read the bound (see $out/bound.txt)"
+    rule_escape=$((rule_b + esc))
+    # The registration (design 5.3) promises no deadline miss only while the
+    # response bound is T or less, which needs a small enough J0. Say so in
+    # the verdict when this boot's J0 is too large for that.
+    j0_note=
+    if grep -q 'MISSES the deadline' "$out/bound.txt"; then
+        j0_note="; NOTE: with J0 = $j0_ns ns the response bound is above T, so the no-miss claim does not cover this boot"
+    fi
+    echo "J0 = $j0_ns ns (used as ${j0_us} us), B = $rule_b ns, escape rule = $rule_escape ns" \
+        >> "$out/bound.txt"
+}
+
+# start_loop SECONDS: the protected loop and, for the same seconds plus a
+# margin, the canary on the same CPU.
+start_loop() {
+    "$bin/canary" -s $(($1 + 2)) -o "$out/canary.csv" > "$out/canary.txt" 2>&1 &
+    cn=$!
+    "$bin/loop" -s "$1" -o "$out/loop.csv" > "$out/loop.txt" 2>&1 &
+    lp=$!
+}
+
+wait_loop() {
+    wait "$lp"
+    wait "$cn"
+}
+
+# end_proc PID...: SIGKILL, and make sure it lands. On QNX 8.0 the signal is
+# not acted on while the process's first thread is READY behind a spinning
+# FIFO thread of its own priority (probe D5), so that thread is lifted above
+# its siblings for the moment it needs to die.
+end_proc() {
+    for p in "$@"; do
+        kill -9 "$p" 2> /dev/null || continue
+        slay -f -Q -T 1 -P 62 "$p" > /dev/null 2>&1
+        wait "$p" 2> /dev/null
+    done
+}
+
+# loop_stats: "releases misses max_delay_ns" from loop.csv.
+loop_stats() {
+    awk -F, 'NR>1{n++; if($7>0)m++; if($5>d)d=$5} END{print n+0, m+0, d+0}' "$out/loop.csv"
+}
+
+# canary_stats: "wakes max_late_ns skipped_ticks" from canary.csv.
+canary_stats() {
+    awk -F, 'NR>1{n+=$2; s+=$4; if($3>d)d=$3} END{print n+0, d+0, s+0}' "$out/canary.csv"
+}

@@ -1,72 +1,44 @@
 #!/bin/sh
-# run_scenario.sh - runs one scenario of design section 14 on the QNX VM.
+# run_scenario.sh - runs one scenario of design section 14 on the QNX guest.
 #
-#   sh /tmp/budgetd/scripts/run_scenario.sh S0|S1|...|S11
+#   sh /tmp/budgetd/scripts/run_scenario.sh S0|S1|...|S9|S11|S2T
 #
-# Expects the binaries in /tmp/budgetd/bin (docs/windows-runbook.md step 6)
-# and writes everything into /tmp/evidence/<scenario>/:
+# Expects the binaries in /tmp/budgetd/bin (docs/windows-runbook.md) and
+# writes everything into /tmp/evidence/<scenario>/:
 #   loop.csv     one row per loop job (design 7.6)
 #   loop.txt     the loop's own summary line
+#   canary.csv   the guest's own timing noise, one row per 10 ms (canary.c)
 #   events.log   /dev/budget/events for the whole run
+#   bound.txt    `budget bound` for this run's groups and J0: where the rule comes from
 #   *.hog        the attack program that ran
-#   verdict.txt  releases, misses, longest delay and the pass rule
+#   verdict.txt  releases, misses, longest delay, the rule, and the canary's worst
 #
 # The loop runs at FIFO 20 on CPU 1 (T 10ms, e 1ms), the hog at FIFO 30 on
-# CPU 1 and budgetd at FIFO 60 on CPU 0 (design 5.3). A hog lives at most
-# 60 s, so long runs start it again under `budget run` once a minute; every
-# hog program here repeats forever, so each run lasts the full 60 s and the
-# chain ends with the loop.
+# CPU 1, the canary at FIFO 63 on CPU 1 and budgetd at FIFO 60 on CPU 0
+# (design 5.3). A hog lives at most 60 s, so long runs start it again under
+# `budget run` once a minute.
+#
+# S0 measures J0 and must run first on every boot; every other scenario
+# computes its rule from it (lib.sh). S2T is S2 under `budgetd -m timer`,
+# judged against the rule first registered for that mechanism (design 5.3.1).
+#
+# Shorter runs for development: S0_SECS and S2_SECS (default 600 each).
 #
 # S10 (red team) has its own script: redteam_judge.sh.
 
-bin=/tmp/budgetd/bin
+. "${0%/*}/lib.sh"
 sc=${1:-}
 
-# Pass rules in ns (design 5.3): B, the escape rule B + S + R_cap, and the
-# poll-mode rule.
-RULE_B=7200000
-RULE_ESCAPE=12700000
-RULE_POLL=9200000
-
 usage() {
-    echo "usage: sh run_scenario.sh S0|S1|S2|S3|S4|S5|S6|S7|S8|S9|S11" >&2
+    echo "usage: sh run_scenario.sh S0|S1|S2|S2T|S3|S4|S5|S6|S7|S8|S9|S11" >&2
     exit 2
 }
 
-die() {
-    echo "run_scenario: $*" >&2
-    exit 1
-}
-
 new_out() {
-    out=/tmp/evidence/$1
+    out=$ev_root/$1
+    rm -rf "$out"
     mkdir -p "$out" || die "cannot make $out"
-}
-
-# start_budgetd [keep]: a fresh budgetd unless "keep" (S8 restart), then the
-# event capture. Waits up to 10 s for /dev/budget/ctl.
-start_budgetd() {
-    if [ "${1:-}" != keep ]; then
-        rm -f /dev/shmem/budgetd.journal
-    fi
-    "$bin/budgetd" >> "$out/budgetd.log" 2>&1 &
-    bd=$!
-    n=0
-    while [ ! -e /dev/budget/ctl ]; do
-        n=$((n + 1))
-        [ "$n" -gt 10 ] && die "budgetd did not start (see $out/budgetd.log)"
-        sleep 1
-    done
-    cat /dev/budget/events >> "$out/events.log" &
-    ev=$!
-}
-
-stop_budgetd() {
-    kill "$ev" 2> /dev/null
-    kill "$bd" 2> /dev/null
-    wait "$bd" 2> /dev/null
-    wait "$ev" 2> /dev/null
-    rm -f /dev/shmem/budgetd.journal
+    { uname -a; date; echo "budgetd options: ${bd_opts:-(none)}"; } > "$out/run.txt"
 }
 
 budget() {
@@ -82,24 +54,19 @@ hog_chain() {
     done
 }
 
-# start_loop SECONDS: the protected loop, in the background.
-start_loop() {
-    "$bin/loop" -s "$1" -o "$out/loop.csv" > "$out/loop.txt" 2>&1 &
-    lp=$!
-}
-
 # verdict NAME RULE_NS|-: judge loop.csv. "-" means reported, no pass rule.
 verdict() {
     [ -s "$out/loop.csv" ] || die "no $out/loop.csv (see $out/loop.txt)"
-    set -- "$1" "$2" $(awk -F, 'NR>1{n++; if($7>0)m++; if($5>d)d=$5} END{print n+0, m+0, d+0}' "$out/loop.csv")
+    set -- "$1" "$2" $(loop_stats) $(canary_stats)
+    noise="canary: $6 wakes, latest $7 ns, $8 ticks slept through"
     if [ "$2" = - ]; then
-        line="$1: $3 releases, $4 misses, longest start delay $5 ns (reported, no pass rule)"
+        line="$1: $3 releases, $4 misses, longest start delay $5 ns (reported, no pass rule); $noise"
     elif [ "$4" -eq 0 ] && [ "$5" -le "$2" ]; then
-        line="$1: $3 releases, $4 misses, longest start delay $5 ns (rule $2 ns): PASS"
+        line="$1: $3 releases, $4 misses, longest start delay $5 ns (rule $2 ns): PASS; $noise"
     else
-        line="$1: $3 releases, $4 misses, longest start delay $5 ns (rule $2 ns): FAIL"
+        line="$1: $3 releases, $4 misses, longest start delay $5 ns (rule $2 ns): FAIL; $noise"
     fi
-    echo "$line" | tee "$out/verdict.txt"
+    echo "$line${j0_note:-}" | tee "$out/verdict.txt"
 }
 
 # hog programs (design 10). Each repeats forever, so the 60 s kill ends it.
@@ -121,27 +88,36 @@ write_hog() {
 
 # Group "hungry" (design 5.3): 2 ms of CPU every 10 ms, bg priority 5.
 budgeted() {
-    # $1 seconds, $2 hog program, $3 rule, rest: extra create options
+    # $1 seconds, $2 hog program, $3 rule: B, ESCAPE or -; rest: extra create options
     secs=$1
     prog=$2
-    rule=$3
+    kind=$3
     shift 3
     write_hog "$prog"
     start_budgetd
     budget create hungry -w 10ms -b 2ms "$@"
+    rules_from_bound
     start_loop "$secs"
     sleep 1
     hog_chain hungry $(((secs + 59) / 60)) "$out/$prog.hog" &
     ch=$!
     sleep 5
     "$bin/budget" show -l > "$out/show.txt" 2>&1
-    wait "$lp"
-    wait "$ch"
+    wait_loop
+    cat /dev/budget/hungry > "$out/group_end.txt" 2>&1
+    end_proc $(slay -p hog 2> /dev/null)
+    wait "$ch" 2> /dev/null
     budget delete hungry
     stop_budgetd
-    verdict "$sc" "$rule"
+    case $kind in
+    B) verdict "$sc" "$rule_b" ;;
+    ESCAPE) verdict "$sc" "$rule_escape" ;;
+    *) verdict "$sc" - ;;
+    esac
 }
 
+# S11: two groups are charged (the hog's and the server's), 0.5 ms each
+# (design 5.3), and the rule is B for those groups: J0 + 8 ms.
 s11_arm() {
     # $1 arm a|b|c
     new_out "S11$1"
@@ -150,31 +126,33 @@ s11_arm() {
     "$bin/srv" budsrv > "$out/srv.txt" 2>&1 &
     sp=$!
     sleep 1
-    budget create hungry -w 10ms -b 2ms
+    budget create hungry -w 10ms -b 0.5ms
     case $1 in
     b)
-        budget create shared -w 10ms -b 2ms
+        budget create shared -w 10ms -b 0.5ms
         budget join shared -s "$sp"
         ;;
     c)
-        budget create shared -w 10ms -b 2ms --demote-senders
+        budget create shared -w 10ms -b 0.5ms --demote-senders
         budget join shared -s "$sp"
         ;;
     esac
+    rules_from_bound
     start_loop 120
     sleep 1
     hog_chain hungry 2 "$out/send.hog" &
     ch=$!
     sleep 5
     "$bin/budget" show -l > "$out/show.txt" 2>&1
-    wait "$lp"
-    wait "$ch"
-    kill "$sp" 2> /dev/null
-    wait "$sp" 2> /dev/null
+    pidin > "$out/pidin_mid.txt" 2>&1
+    wait_loop
+    end_proc $(slay -p hog 2> /dev/null)
+    wait "$ch" 2> /dev/null
+    end_proc "$sp"
     stop_budgetd
     case $1 in
-    c) verdict "S11c" "$RULE_B" ;;
-    *) verdict "S11$1 (expected to fail)" "$RULE_B" ;;
+    c) verdict "S11c" "$rule_b" ;;
+    *) verdict "S11$1 (expected to fail)" "$rule_b" ;;
     esac
 }
 
@@ -183,68 +161,107 @@ s11_arm() {
 case $sc in
 S0)
     new_out S0
-    start_loop 600
-    wait "$lp"
+    start_loop "${S0_SECS:-600}"
+    wait_loop
     verdict "S0 (J0 is the longest start delay)" -
+    set -- $(loop_stats)
+    echo "$3" > "$out/j0_ns"
     ;;
 S1)
     new_out S1
+    j0_load
     write_hog hog8
     start_loop 30
     sleep 1
     "$bin/hog" "$out/hog8.hog" > "$out/hog.txt" 2>&1 &
     hp=$!
-    wait "$lp"
-    kill "$hp" 2> /dev/null
-    wait "$hp" 2> /dev/null
-    verdict "S1 (expected to fail)" "$RULE_B"
+    wait_loop
+    end_proc "$hp"
+    # No budgetd here, so no `budget bound`: the single-group rule J0 + 7 ms.
+    verdict "S1 (expected to fail)" $((j0_ns + 7000000))
     ;;
 S2)
     new_out S2
-    budgeted 600 hog8 "$RULE_B"
+    j0_load
+    budgeted "${S2_SECS:-600}" hog8 B
+    ;;
+S2T)
+    # The mechanism of the first registration, against its own rule: a kernel
+    # CPU-time timer and B = J0 + 7 ms. `budget bound` would say J0 + 9 ms for
+    # this mode now; that number goes to bound.txt, the verdict uses the old one.
+    new_out S2T
+    j0_load
+    bd_opts="$bd_opts -m timer"
+    write_hog hog8
+    start_budgetd
+    budget create hungry -w 10ms -b 2ms
+    rules_from_bound
+    start_loop 120
+    sleep 1
+    hog_chain hungry 2 "$out/hog8.hog" &
+    ch=$!
+    sleep 5
+    "$bin/budget" show -l > "$out/show.txt" 2>&1
+    wait_loop
+    cat /dev/budget/hungry > "$out/group_end.txt" 2>&1
+    end_proc $(slay -p hog 2> /dev/null)
+    wait "$ch" 2> /dev/null
+    budget delete hungry
+    stop_budgetd
+    verdict "S2T (kernel timer, judged by the first registration's B = J0 + 7 ms)" $((j0_ns + 7000000))
     ;;
 S3)
     new_out S3
+    j0_load
     budgeted 120 hog8 - --sporadic
     ;;
 S4)
     new_out S4
-    budgeted 60 spawn50 "$RULE_ESCAPE"
+    j0_load
+    budgeted 60 spawn50 ESCAPE
     ;;
 S5)
     new_out S5
-    budgeted 60 fork10 "$RULE_ESCAPE"
+    j0_load
+    budgeted 60 fork10 ESCAPE
     ;;
 S6)
     new_out S6
-    budgeted 60 edge "$RULE_B"
+    j0_load
+    budgeted 60 edge B
     ;;
 S7)
-    # The hog takes its own CPU-time timer first, so budgetd's timer_create
-    # fails and the group runs in poll mode.
+    # budgetd -m timer, and the hog takes its own CPU-time timer first, so
+    # budgetd's timer_create fails and that member is polled. The rule is B
+    # for timer mode (two ticks per window): J0 + 9 ms.
     new_out S7
+    j0_load
+    bd_opts="$bd_opts -m timer"
     write_hog hog8
     start_budgetd
     budget create hungry -w 10ms -b 2ms
+    rules_from_bound
     "$bin/hog" -t "$out/hog8.hog" > "$out/hog.txt" 2>&1 &
     hp=$!
     sleep 1
     budget join hungry "$hp"
     start_loop 50
-    wait "$lp"
+    wait_loop
     "$bin/budget" show -l > "$out/show.txt" 2>&1
-    wait "$hp"
+    end_proc "$hp"
     budget delete hungry
     stop_budgetd
-    verdict S7 "$RULE_POLL"
+    verdict S7 "$rule_b"
     ;;
 S8)
     # kill -9 while the hog is demoted, restart on the same journal, and
     # record every thread's priority right after.
     new_out S8
+    j0_load
     write_hog hog8
     start_budgetd
     budget create hungry -w 10ms -b 2ms
+    rules_from_bound
     start_loop 60
     sleep 1
     hog_chain hungry 1 "$out/hog8.hog" &
@@ -255,18 +272,21 @@ S8)
     wait "$bd" 2> /dev/null
     kill "$ev" 2> /dev/null
     echo "budgetd killed with SIGKILL" >> "$out/events.log"
+    pidin > "$out/pidin_after_kill.txt" 2>&1
     sleep 2
     start_budgetd keep
     sleep 1
     pidin > "$out/pidin_after_restart.txt" 2>&1
-    wait "$lp"
-    wait "$ch"
+    wait_loop
+    end_proc $(slay -p hog 2> /dev/null)
+    wait "$ch" 2> /dev/null
     stop_budgetd
     verdict "S8 (check pidin_after_restart.txt for threads still at priority 5)" -
     ;;
 S9)
     # budgetd's own CPU use with 1, 4 and 16 groups, one single-thread hog
     # each. 5% per group keeps 16 groups under the admission limit.
+    j0_load
     for n in 1 4 16; do
         new_out "S9/$n"
         write_hog hog1
@@ -284,9 +304,10 @@ S9)
         pidin -p "$bd" times > "$out/budgetd_times_start.txt" 2>&1
         sleep 50
         pidin -p "$bd" times > "$out/budgetd_times_end.txt" 2>&1
-        wait "$lp"
+        wait_loop
+        end_proc $(slay -p hog 2> /dev/null)
         # Word splitting is wanted: one pid per chain.
-        wait $chs
+        wait $chs 2> /dev/null
         stop_budgetd
         verdict "S9 with $n groups" -
     done
@@ -295,6 +316,7 @@ S10)
     die "S10 is the red team: sh /tmp/budgetd/scripts/redteam_judge.sh QUEUE_DIR"
     ;;
 S11)
+    j0_load
     s11_arm a
     s11_arm b
     s11_arm c
