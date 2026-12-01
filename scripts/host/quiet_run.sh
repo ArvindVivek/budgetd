@@ -76,5 +76,9 @@ BUDGETD_MEDIA=$media scripts/host/guest.sh fetch "$out"
 if [ -s "$out/run.json" ]; then
     python3 -m host.report "$out" > "$out/report.md" || echo "quiet_run: host.report failed; summary.md is still valid" >&2
 fi
+# qnx6 commits at a sync, and qnx-guest.sh stop kills QEMU 2 s after asking for
+# a shutdown: a guest stopped in the middle of a commit does not mount again
+# (seen on 2026-12-01; the image had to be rebuilt with qnx-guest.sh build).
+scripts/host/guest.sh ssh 'sync; sleep 3; sync' > /dev/null 2>&1 || true
 "$guest" stop budgetd
 echo "quiet_run: done. Results in $out (start with summary.md), charts in $media."

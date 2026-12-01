@@ -197,7 +197,7 @@ Guest: QNX 8.0.0, 2 virtual CPUs, QEMU 10.2 with KVM inside WSL2 on Windows
 | Probe | Result |
 |---|---|
 | D1 | Every check passes except `overshoot` (pinned): 1.5 to 2.4 ms past the budget, limit 1.5 ms. Unregistered pulse events are accepted. A second timer on the same clock gets EAGAIN. `ClockId(pid, tid)` works across processes |
-| D2 | All pass, as root and after the ability lockdown. Walk plus demotion of 10 to 13 threads: about 3 us, against R_cap = 500 us. `fork()` fails with EPERM after the lockdown. Threads born while demoted come up at the demoted priority |
+| D2 | All pass, as root and after the ability lockdown. The `SchedSet` calls for 10 to 13 threads took about 3 us in total (the probe times that loop only, not the thread walk, the journal write or the pulse), against R_cap = 500 us. The whole reaction of Budgetd, measured later from its `exhausted` events, is about 30 us plus 3 us per thread: 36 us for 2 threads, 804 us for 252 (design 11). `fork()` fails with EPERM after the lockdown. Threads born while demoted come up at the demoted priority |
 | D3 | All pass. The flood starves the loop completely (199 of 199 releases missed) while the flooder's own clock shows 1.3 ms of CPU against the server's 2.0 s. Demoting the server alone does nothing. Demoting the sender gives 0 misses. One prediction was wrong: `real_priority` is raised by a receive too |
 | D4 | The tick timer fires on every tick. Process timer: worst 2.58 ms, FAIL for 3 of 4 budgets. Thread timer: worst 1.28 ms. Tick poll: worst 1.03 ms |
 | D6 | See the D6 section above: per-thread sporadic budgets do not cap a group of threads (8 threads at 250 us each took 73% of a CPU against a 20% target) |
