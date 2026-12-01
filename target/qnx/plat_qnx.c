@@ -247,6 +247,24 @@ static int q_threads(void *ctx, int32_t pid,
     return 0;
 }
 
+/* One thread by tid with SchedGet: a kernel call, with no procfs request to
+ * wait for (probe D11, design 5.3.4). Only the fields the core reads. */
+static int q_thread_info(void *ctx, int32_t pid, int32_t tid, plat_thread_t *out)
+{
+    (void)ctx;
+    struct sched_param p;
+    memset(&p, 0, sizeof p);
+    int policy = SchedGet(pid, tid, &p);
+    if (policy == -1)
+        return errno;
+    memset(out, 0, sizeof *out);
+    out->tid = tid;
+    out->prio = p.sched_curpriority;
+    out->real_prio = p.sched_priority;
+    out->policy = policy;
+    return 0;
+}
+
 static int q_procs(void *ctx, int (*cb)(void *arg, const plat_proc_t *p), void *arg)
 {
     DIR *d = opendir("/proc");
@@ -621,6 +639,7 @@ int plat_qnx_init(plat_ops_t *ops, int coid, int pulse_prio,
     ops->proc_info = q_proc_info;
     ops->proc_cpu_ns = q_proc_cpu_ns;
     ops->threads = q_threads;
+    ops->thread_info = q_thread_info;
     ops->procs = q_procs;
     ops->set_prio = q_set_prio;
     ops->cpu_timer_create = q_cpu_timer_create;

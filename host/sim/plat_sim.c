@@ -77,6 +77,24 @@ static void fill_thread(const sim_thread_t *t, plat_thread_t *o)
     o->cpu_ns = (uint64_t)t->cpu_ns;
 }
 
+/* One thread, a kernel call on QNX (SchedGet): charged like the other reads. */
+static int op_thread_info(void *ctx, int32_t pid, int32_t tid, plat_thread_t *out)
+{
+    sim_t *s = ctx;
+    charge(s);
+    const sim_proc_t *p = sim_proc(s, pid);
+    if (!p || !p->alive)
+        return ESRCH;
+    for (int32_t i = 0; i < s->nlive; i++) {
+        const sim_thread_t *t = &s->th[s->live[i]];
+        if (t->pid == pid && t->tid == tid) {
+            fill_thread(t, out);
+            return 0;
+        }
+    }
+    return ESRCH;
+}
+
 /* Callbacks may set priorities, which burns budgetd's CPU and lets threads
  * come and go, so both walks work on a snapshot (procfs reads give a
  * snapshot too). */
@@ -461,6 +479,7 @@ int sim_bd_start(sim_t *s, int32_t prio, uint32_t runmask, const core_opts_t *op
         .proc_info = op_proc_info,
         .proc_cpu_ns = op_proc_cpu,
         .threads = op_threads,
+        .thread_info = op_thread_info,
         .procs = op_procs,
         .set_prio = op_set_prio,
         .cpu_timer_create = op_timer_create,

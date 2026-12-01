@@ -258,6 +258,8 @@ static int cache_cb(void *arg, const plat_thread_t *t)
 
 static int thread_of(budget_core_t *c, int32_t pid, int32_t tid, plat_thread_t *out)
 {
+    if (c->p->thread_info)
+        return c->p->thread_info(c->p->ctx, pid, tid, out);
     if (c->tc_pid != pid) {
         c->tc_pid = 0;
         c->ntc = 0;
@@ -322,8 +324,16 @@ static int restore_one(budget_core_t *c, const dem_t *d)
 {
     plat_proc_t pi;
     plat_thread_t t;
-    if (proc_of(c, d->pid, &pi) != 0 || pi.start_ns != d->proc_start_ns)
+    int idx;
+    group_t *own = member_of(c, d->pid, &idx);
+    if (own) {
+        /* Still the member that was lowered: procmgr death and pid-reuse
+         * events keep the member list true, so /proc is not read here. */
+        if (own->m[idx].start_ns != d->proc_start_ns)
+            return 0;
+    } else if (proc_of(c, d->pid, &pi) != 0 || pi.start_ns != d->proc_start_ns) {
         return 0;
+    }
     if (thread_of(c, d->pid, d->tid, &t) != 0 || t.real_prio != d->bg_prio)
         return 0;
     return set_prio(c, d->pid, d->tid, d->saved_prio) == 0;
@@ -608,10 +618,17 @@ static void go_demoted(budget_core_t *c, group_t *g, int64_t used, int64_t t0, i
 {
     int32_t tok = token(c, g);
     g->state = BUDGET_ST_DEMOTED;
+    /* Senders first, then the group's own threads. A server that is serving a
+     * message at its client's priority (30) and is lowered itself (to 5)
+     * keeps running at 30 until it replies, even after every client has been
+     * lowered: SchedGet right after the SchedSet said priority 5, current
+     * priority 30, and still said so after all four clients were at 5 (guest,
+     * attack x1, design 5.3.4). Lowering the clients first lets the server's
+     * priority follow them down. */
+    int senders = demote_senders(c, g, 0);
     int threads = 0;
     for (int i = 0; i < g->nm; i++)
         threads += demote_member(c, g, &g->m[i], 0, 0);
-    int senders = demote_senders(c, g, 0);
     int64_t r = reaction(c, g, t0);
     int64_t over = used - g->cfg.budget_ns - crit(g);
     if (over > g->max_overshoot_ns)
@@ -777,10 +794,9 @@ static void on_rescan(budget_core_t *c, group_t *g)
     if (g->state != BUDGET_ST_DEMOTED)
         return;
     int64_t t0 = now(c);
-    int n = 0;
+    int n = demote_senders(c, g, 1);   /* senders first: see go_demoted */
     for (int i = 0; i < g->nm; i++)
         n += demote_member(c, g, &g->m[i], 0, 1);
-    n += demote_senders(c, g, 1);
     if (n)
         reaction(c, g, t0);
     c->p->wake_at(c->p->ctx, BUDGET_PULSE_RESCAN, token(c, g), next_tick(c, now(c)));

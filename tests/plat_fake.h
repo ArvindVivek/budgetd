@@ -113,6 +113,7 @@ int  fake_event_index(const char *substr);    /* first line containing substr, -
 void fake_events_clear(void);
 void fake_print_events(void);                 /* to stderr, for debugging a failing case */
 int  fake_ncalls(void);
+int  fake_proc_info_reads(void);               /* how often the core asked for a process's identity */
 int  fake_threads_reads(void);                /* how often the core read a process's thread list */
 const fake_call_t *fake_call(int i);
 int  fake_call_index(fake_call_kind_t kind, int32_t pid, int32_t tid, int from);  /* next match at or after from, -1 */

@@ -1,0 +1,18 @@
+Does a message server follow its client's current priority? (design 6.1, simulator option inherit_follow)
+QNX 8.0.0 guest, 2026-12-01, done by hand with `srv`, `hog` and `slay -T 1 -P <prio> hog` (SchedSet on the client's
+thread 1) while the client is blocked in a 1500 ms message; the lines are `pidin` rows of the two threads.
+
+1. Client raised at start to 50, then lowered to 5 while blocked in the message:
+   during the message, client at 50:      srv 50f RUNNING     hog 50f REPLY
+   after lowering the client to 5:        srv  5f RUNNING     hog  5f REPLY
+
+2. Client at 5, raised to 40 while blocked, then lowered to 5 again:
+   client at 5 sends:                     srv  5f RUNNING     hog  5f REPLY
+   client raised to 40 while blocked:     srv 40f RUNNING     hog 40f REPLY
+   client lowered again to 5:             srv  5f RUNNING     hog  5f REPLY
+   after the reply:                       srv  5f RECEIVE
+
+Result: the server's priority follows the client's current priority in both directions for as long as the message
+lasts. The simulator's default (`inherit_follow = 1`) is what QNX 8.0 does. (A first attempt at the same question with a
+compiled probe, `p10_inherit`, was dropped: its sampling printed priority 0 on later builds for a reason not found,
+and these `pidin` rows answer the question directly.)

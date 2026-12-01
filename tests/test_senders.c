@@ -332,6 +332,21 @@ static void test_delete_restores_senders(void)
     core_free(c);
 }
 
+/* The server's own threads are lowered after the senders, never before. On
+ * QNX 8.0 a server lowered while it serves a message at its client's priority
+ * keeps that priority until it replies, even after every client is lowered
+ * (SchedGet: priority 5, current priority 30; design 5.3.4). */
+static void test_senders_are_lowered_before_the_server(void)
+{
+    budget_core_t *c = flood(1);
+    serve(c);
+    int srv = fake_call_index(FAKE_CALL_PRIO, SRV, 1, 0);
+    int snd = fake_call_index(FAKE_CALL_PRIO, HOG, 1, 0);
+    CHECK(srv >= 0 && snd >= 0);
+    CHECK(snd < srv);
+    core_free(c);
+}
+
 const tt_case_t senders_cases[] = {
     { "senders/arm_b_senders_untouched", test_arm_b_senders_untouched },
     { "senders/arm_c_senders_lowered_and_restored", test_arm_c_senders_lowered_and_restored },
@@ -343,5 +358,6 @@ const tt_case_t senders_cases[] = {
     { "senders/sender_lowered_by_own_group_is_left_to_it", test_sender_lowered_by_own_group_is_left_to_it },
     { "senders/no_server_member_no_senders", test_no_server_member_no_senders },
     { "senders/delete_restores_senders", test_delete_restores_senders },
+    { "senders/senders_are_lowered_before_the_server", test_senders_are_lowered_before_the_server },
     { NULL, NULL },
 };

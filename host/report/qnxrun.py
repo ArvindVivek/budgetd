@@ -163,9 +163,16 @@ def budgetd_cpu(run_dir):
 
 
 def rule_of(run_dir):
-    """(rule_ns or None, verdict word) from verdict.txt."""
+    """(rule_ns or None, verdict word) from verdict.txt, or, for a red-team
+    program, from its row of <queue>.csv (redteam_judge.sh) one folder up."""
     v = run_dir / "verdict.txt"
     if not v.exists():
+        sheet = run_dir.parent.with_name(run_dir.parent.name + ".csv")
+        if sheet.exists():
+            with open(sheet, newline="", encoding="utf-8") as f:
+                for row in csv.DictReader(f):
+                    if row.get("id") == run_dir.name:
+                        return int(row["rule_ns"]), ("FAIL" if row["breach"] == "1" else "PASS")
         return None, ""
     text = v.read_text(encoding="utf-8", errors="replace")
     m = re.search(r"\(rule (\d+) ns\): (PASS|FAIL)", text)

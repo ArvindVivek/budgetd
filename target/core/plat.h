@@ -65,6 +65,15 @@ typedef struct plat_ops {
     int (*threads)(void *ctx, int32_t pid,
                    int (*cb)(void *arg, const plat_thread_t *t), void *arg);
 
+    /* One thread by tid: 0, or ESRCH when the process or the thread is gone.
+     * Only `tid`, `prio`, `real_prio` and `policy` have to be filled. NULL
+     * means the platform has none and the core walks the list instead. On QNX
+     * this is SchedGet, a kernel call: a procfs request about a process
+     * waits for a procnto thread to be woken on another CPU, and on the guest
+     * 4% of them took 1 to 30 ms (probe D11, design 5.3.4); SchedGet and
+     * SchedSet never did. */
+    int (*thread_info)(void *ctx, int32_t pid, int32_t tid, plat_thread_t *out);
+
     /* Enumerate every process (used for parent-ID rescans and sender discovery). */
     int (*procs)(void *ctx, int (*cb)(void *arg, const plat_proc_t *p), void *arg);
 

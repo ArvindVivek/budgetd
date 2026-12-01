@@ -469,11 +469,15 @@ static void test_window_restore_reads_the_threads_once(void)
     for (int32_t t = 1; t <= 14; t++)
         CHECK_I64(prio(100, t), 5);
     int before = fake_threads_reads();
+    int before_info = fake_proc_info_reads();
     fake_advance(MS(10));
     fake_deliver_due(c);
     for (int32_t t = 1; t <= 14; t++)
         CHECK_I64(prio(100, t), 30);
     CHECK(fake_threads_reads() - before <= 3);
+    /* The restore reads no /proc at all: SchedGet for the thread, the member
+     * list for the identity (design 5.3.4). */
+    CHECK_I64(fake_proc_info_reads() - before_info, 0);
     CHECK_I64(fake_event_has("restored=14"), 1);
     core_free(c);
 }

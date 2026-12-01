@@ -1,0 +1,32 @@
+Probe D11 (probes/p11_procfs_latency.c), QNX 8.0.0 guest, 2026-12-01, development numbers (other guests ran on the PC).
+Parent FIFO 60 on CPU 0 times 2000 requests, 1 ms apart, about a process whose one thread runs on CPU 1 (or sleeps).
+
+First version of the probe (open + DCMD_PROC_INFO + close only):
+PROBE D12 idle INFO parent_cpu=0 median_us=24 p99_us=9134 max_us=22938 over_1ms=86 of 2000
+PROBE D12 user INFO parent_cpu=0 median_us=23 p99_us=10453 max_us=22731 over_1ms=85 of 2000
+PROBE D12 syscall INFO parent_cpu=0 median_us=24 p99_us=10215 max_us=21000 over_1ms=88 of 2000
+PROBE D12 idle INFO parent_cpu=1 median_us=25 p99_us=9131 max_us=21879 over_1ms=83 of 2000
+(modes: the child sleeps / spins in user mode / spins on clock_gettime(CLOCK_THREAD_CPUTIME_ID))
+
+Second version, four kinds of request on the same child (idle mode), two runs:
+PROBE D12 idle INFO open+info+close: parent_cpu=0 median_us=21 p99_us=10568 max_us=22863 over_1ms=85 of 2000
+PROBE D12 idle INFO info on a kept descriptor: parent_cpu=0 median_us=13 p99_us=9117 max_us=12781 over_1ms=88 of 2000
+PROBE D12 idle INFO SchedSet: parent_cpu=0 median_us=4 p99_us=7 max_us=21 over_1ms=0 of 2000
+PROBE D12 idle INFO CPU clock read: parent_cpu=0 median_us=4 p99_us=15 max_us=30 over_1ms=0 of 2000
+-- run 2, unpinned:
+PROBE D12 idle INFO open+info+close: parent_cpu=0 median_us=24 p99_us=10555 max_us=30587 over_1ms=83 of 2000
+PROBE D12 idle INFO info on a kept descriptor: parent_cpu=0 median_us=14 p99_us=9467 max_us=13471 over_1ms=90 of 2000
+-- run 3, the two vCPU threads pinned to host CPUs 20 and 22:
+PROBE D12 idle INFO open+info+close: parent_cpu=0 median_us=22 p99_us=10442 max_us=26338 over_1ms=88 of 2000
+PROBE D12 idle INFO info on a kept descriptor: parent_cpu=0 median_us=14 p99_us=8952 max_us=18875 over_1ms=93 of 2000
+
+(The probe file was renamed from p12_procfs_latency to p11_procfs_latency before it was committed, and its lines say D11
+from then on; the lines above are as printed.)
+
+Reading: a request to the process manager's procfs takes 13 to 24 us at the median, but 4.2 to 4.6% of them take more
+than 1 ms, the 99th percentile is about 10 ms and the worst seen 30 ms, whether or not the process being asked about
+is running, and with the vCPUs pinned or not. SchedSet and a CPU-clock read never took more than 30 us in 2000 tries.
+The outliers sit close to multiples of 10 ms. Budgetd's own trace showed the same calls (open of /proc/<pid>/ctl,
+DCMD_PROC_INFO) taking 6 to 17 ms inside the restore of a window (attack x1, see design 5.3.4). The cause is a wait for a
+procnto thread to be woken; that it is the wake-up of an idle virtual CPU on this nested-virtualization host (WSL2
+under Hyper-V, QEMU/KVM inside) is an inference from the 10 ms spacing, not something measured.

@@ -44,6 +44,7 @@ static struct {
     int64_t           now;
     int64_t           prio_cost;
     int               threads_reads;   /* calls of the threads op */
+    int               proc_info_reads; /* calls of the proc_info op */
     fake_proc_t       procs[FAKE_MAX_PROCS];
     struct plat_timer timers[FAKE_MAX_TIMERS];
     fake_wake_t       wakes[FAKE_MAX_WAKES];
@@ -93,6 +94,7 @@ static int64_t op_now(void *ctx)
 static int op_proc_info(void *ctx, int32_t pid, plat_proc_t *out)
 {
     (void)ctx;
+    F.proc_info_reads++;
     fake_proc_t *p = proc(pid);
     if (!p)
         return ESRCH;
@@ -126,6 +128,22 @@ static int op_threads(void *ctx, int32_t pid, int (*cb)(void *, const plat_threa
             break;
     }
     return 0;
+}
+
+static int op_thread_info(void *ctx, int32_t pid, int32_t tid, plat_thread_t *out)
+{
+    (void)ctx;
+    fake_proc_t *p = proc(pid);
+    if (!p)
+        return ESRCH;
+    if (p->threads_err)
+        return p->threads_err;
+    for (int i = 0; i < p->nth; i++)
+        if (p->th[i].tid == tid) {
+            *out = p->th[i];
+            return 0;
+        }
+    return ESRCH;
 }
 
 static int op_procs(void *ctx, int (*cb)(void *, const plat_proc_t *), void *arg)
@@ -284,6 +302,7 @@ static const plat_ops_t fake_ops = {
     .proc_info = op_proc_info,
     .proc_cpu_ns = op_proc_cpu,
     .threads = op_threads,
+    .thread_info = op_thread_info,
     .procs = op_procs,
     .set_prio = op_set_prio,
     .cpu_timer_create = op_timer_create,
@@ -300,6 +319,11 @@ static const plat_ops_t fake_ops = {
 };
 
 /* ---- setup ---- */
+
+int fake_proc_info_reads(void)
+{
+    return F.proc_info_reads;
+}
 
 int fake_threads_reads(void)
 {
