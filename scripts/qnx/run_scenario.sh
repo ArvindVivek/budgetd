@@ -75,8 +75,11 @@ write_hog() {
     hog8) printf '%s\n' '# 8 threads at the hog priority, always running' \
         'spawn 8 inherit { repeat forever { spin 10ms } }' ;;
     hog1) printf '%s\n' '# one thread, always running' 'repeat forever { spin 10ms }' ;;
-    spawn50) printf '%s\n' '# S4: 50 new threads above the loop (escape attempt)' \
-        'spawn 50 prio 40 { repeat forever { spin 10ms } }' ;;
+    spawn50) printf '%s\n' '# S4: 50 threads that raise themselves back to 40 whenever they find' \
+        '# themselves lowered, so every window the rescan has escapes to catch.' \
+        '# (50 threads made once at priority 40 are lowered and restored by the' \
+        '# normal window cycle and never escape: that was the first S4.)' \
+        'spawn 50 prio 40 { repeat forever { spin 1ms; setprio 40 } }' ;;
     fork10) printf '%s\n' '# S5: 10 child processes' \
         'fork 10 { repeat forever { spin 10ms } }' ;;
     edge) printf '%s\n' '# S6: 2 ms bursts on the hog'"'"'s own 10 ms grid, so they straddle windows' \
