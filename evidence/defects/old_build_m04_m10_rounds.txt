@@ -1,0 +1,20 @@
+== round 1 (old2, /tmp/budgetd/bin/budgetd_old)
+m04-many-threads-slow-demotion (s2): 6000 releases, 5814 misses, longest start delay 54861558901 ns (rule 10500000 ns), breach=1; canary latest 1753358 ns
+m10-microburst-churn (s2): 6000 releases, 3846 misses, longest start delay 60247855 ns (rule 10500000 ns), breach=1; canary latest 1915678 ns
+redteam_judge: 2 attacks, 2 breaches; results in /tmp/evidence/old2_1.csv
+io-sock: 163853 1 system/bin/io-sock 21r SIGWAITINFO
+== round 2 (old2, /tmp/budgetd/bin/budgetd_old)
+m04-many-threads-slow-demotion (s2): 6000 releases, 5818 misses, longest start delay 54869388115 ns (rule 10500000 ns), breach=1; canary latest 2916402 ns
+m10-microburst-churn (s2): 6000 releases, 3850 misses, longest start delay 64049449 ns (rule 10500000 ns), breach=1; canary latest 3214803 ns
+redteam_judge: 2 attacks, 2 breaches; results in /tmp/evidence/old2_2.csv
+io-sock: 163853 1 system/bin/io-sock 21r SIGWAITINFO
+== round 3 (old2, /tmp/budgetd/bin/budgetd_old)
+m04-many-threads-slow-demotion (s2): 6000 releases, 5816 misses, longest start delay 54922350610 ns (rule 10500000 ns), breach=1; canary latest 990360 ns
+m10-microburst-churn (s2): 6000 releases, 3821 misses, longest start delay 49320695 ns (rule 10500000 ns), breach=1; canary latest 1976217 ns
+redteam_judge: 2 attacks, 2 breaches; results in /tmp/evidence/old2_3.csv
+io-sock: 163853 1 system/bin/io-sock 21r SIGWAITINFO
+== round 4 (old2, /tmp/budgetd/bin/budgetd_old)
+m04-many-threads-slow-demotion (s2): 6000 releases, 5818 misses, longest start delay 54904316214 ns (rule 10500000 ns), breach=1; canary latest 988618 ns
+m10-microburst-churn (s2): 6000 releases, 3856 misses, longest start delay 59720727 ns (rule 10500000 ns), breach=1; canary latest 2310716 ns
+redteam_judge: 2 attacks, 2 breaches; results in /tmp/evidence/old2_4.csv
+io-sock: 163853 1 system/bin/io-sock 21r SIGWAITINFO

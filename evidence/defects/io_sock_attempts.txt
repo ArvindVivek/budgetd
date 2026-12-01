@@ -1,0 +1,27 @@
+Defect 3: the two io-sock crashes of the first heavy attack runs (core file, ssh unreachable, one vCPU at 100%).
+Attempt to reproduce, 2026-12-01, one boot of the guest (booted 14:25:45 UTC), dumper running (pidin: system/bin/dumper),
+/data/var/dumper empty before and after every batch, io-sock pid 163853 printed after every batch and never different.
+
+batch                                                               runs   io-sock crashes   core files
+------------------------------------------------------------------  -----  ----------------  ----------
+h1: 3 + 10 + 10 saved programs, per_cpu_timers=1 (default)           23     0                 0       heavy_default_h1_*.csv
+h2: the same 23, net.inet.tcp.per_cpu_timers=0                       23     0                 0       heavy_sysctl0_h2_*.csv
+old build 60ae001 (before 0823e7e: restore walked the thread list     10     0                 0       m04 and m10, 5 rounds; they
+  once per thread; budgetd held CPU 0 for 55 s), m04 and m10, 60 s                                    starved the loop: 5814 to 5818 of 6000
+                                                                                                      releases missed, longest delay 54.9 s
+                                                                                                      (m04), 3821 to 3949 missed (m10)
+r03, m04, m10, r07 with three ssh streams of zeros through io-sock     8     0                 0       per_cpu_timers=1, 2 rounds of 4
+  for the whole minute, per_cpu_timers=1
+the same, per_cpu_timers=0                                             8     0                 0
+------------------------------------------------------------------  -----  ----------------  ----------
+total on this boot                                                    72     0                 0
+
+Not reproduced. What was tried to make it happen: every heavy program of the saved batches (250-thread processes, 100 forked
+children, escapes, 24 ms message floods), the build that starved CPU 0 for 55 s at a time, and network load next to them; both
+settings of the sysctl that another entry found to deadlock io-sock on 2 vCPUs. The evidence run records the setting, io-sock's
+pid at its start and its end, and the dumper directory (iosock.txt in the run's directory, and host.txt).
+
+One unrelated hang was seen and is recorded as seen (pipe_hang_net0_round1.txt): at the start of a round a shell pipeline
+(grep | grep | awk inside $( )) of redteam_judge.sh stayed blocked on QNX's `pipe` server for 11 minutes, awk REPLY-blocked on
+a pipe whose writer had exited, all pipe threads in RECEIVE, io-sock alive. The same round, rerun after the stuck processes
+were killed, ran through; nothing of budgetd or of the attack programs was running at the time.

@@ -1,0 +1,18 @@
+Tue Dec  1 17:08:19 UTC 2026
+net.inet.tcp.per_cpu_timers: 0
+     pid tid name                         prio STATE          Blocked                     
+61218853   1 system/bin/awk                10r REPLY          143370                      
+     pid tid name                         prio STATE          Blocked                     
+  143370   1 system/bin/pipe               10r SIGWAITINFO                                
+  143370   2 system/bin/pipe               10r RECEIVE        1                           
+  143370   3 system/bin/pipe               10r RECEIVE        1                           
+  143370   4 system/bin/pipe               10r RECEIVE        1                           
+  143370   7 system/bin/pipe               10r RECEIVE        1                           
+     pid tid name                         prio STATE          Blocked                     
+61173792   1 bin/sh                        10r SIGSUSPEND                                 
+61194271   1 proc/boot/sh                  10r REPLY          143370                      
+61841429   1 bin/sh                        10r SIGSUSPEND                                 
+     pid tid name                         prio STATE          Blocked                     
+     pid tid name                         prio STATE          Blocked                     
+     pid tid name                         prio STATE          Blocked                     
+   57351   1 proc/boot/ksh                 10r REPLY          49157                       
