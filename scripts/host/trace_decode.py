@@ -63,6 +63,8 @@ def main():
                     help="text of the user event that ends the window (default LATE: the loop's)")
     ap.add_argument("--min-run", type=float, default=100.0,
                     help="hide runs shorter than this many us unless a focus thread ran")
+    ap.add_argument("--budgetd-min", type=float, default=30.0,
+                    help="hide runs of budgetd shorter than this many us (default 30; 0 shows every poll)")
     a = ap.parse_args()
     ev, names, cyc = parse(a.trace)
     for kv in filter(None, a.names.split(",")):
@@ -118,7 +120,7 @@ def main():
             else:
                 merged.append([key, max(t, t_from), end])
         for (pid, tid, pr), x, y in merged:
-            if (pid in focus and (nm(pid) != "budgetd" or (y - x) / cyc >= 30)) or (y - x) / cyc >= a.min_run:
+            if (pid in focus and (nm(pid) != "budgetd" or (y - x) / cyc >= a.budgetd_min)) or (y - x) / cyc >= a.min_run:
                 print(f"  {us(x):9.0f} .. {us(y):9.0f}  ({(y - x) / cyc:8.0f} us)  {nm(pid)}[{pid}:{tid}] prio {pr}")
 
     print("\n== SchedSet calls, thread states, messages of the focus processes ==")

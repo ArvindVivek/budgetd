@@ -1,0 +1,37 @@
+Defect 2, second cause (2026-12-01): the wake timer's pulses came every second tick on some boots.
+
+S2 on one boot (second boot of the day), 120 s each, 12 000 windows, overshoot at exhaustion in us (registered limit 1500):
+  periodic wake timer, interval = one tick (the build until now):   median 1863, p99 1958, max 3112; over 1500: 11783 (98.18%)
+  periodic wake timer, interval = 0.9 tick:                         median 1876, p99 1974, max 2841; over 1500: 11524 (96.03%)
+  one-shot re-armed every tick, half a tick early (the fix):        median  916, p99  996, max 2131; over 1500:     7 ( 0.06%)
+  the quiet run of the same day, other boot, periodic timer:        median  897, p99 1896, max 3213; over 1500:  3611 ( 6.02%)  (final_s2_before_fix.txt)
+  300 s run on the first boot of the day, periodic timer:           median  919, p99 1000, max 3064; over 1500:    41 ( 0.14%)  (overshoot_s2_300s.txt)
+
+Kernel trace of one window on the second boot, periodic timer, interval = 0.9 tick (times in us before the stop mark; CPU 0 events):
+the clock interrupt arrives every tick; the timer expiry (TIMER, SND_PULSE_EXE) is delivered at every second one.
+  -8995.7 CPU0 INT_DELIVER   intr_id:0x80010000(2147549184)
+  -8977.7 CPU0 TIMER         pid:3252246 tid:0 timer_id:0 flags:0x00000013 ACTIVE ABSOLUT
+  -8976.8 CPU0 SND_PULSE_EXE scoid:0x00010001 pid:3252246
+  -7938.4 CPU0 INT_DELIVER   intr_id:0x80010000(2147549184)
+  -7919.6 CPU0 TIMER         pid:3252246 tid:0 timer_id:0 flags:0x00000013 ACTIVE ABSOLUT
+  -7918.7 CPU0 SND_PULSE_EXE scoid:0x00010001 pid:3252246
+  -5936.4 CPU0 INT_DELIVER   intr_id:0x80010000(2147549184)
+  -5917.7 CPU0 TIMER         pid:3252246 tid:0 timer_id:0 flags:0x00000013 ACTIVE ABSOLUT
+  -5916.9 CPU0 SND_PULSE_EXE scoid:0x00010001 pid:3252246
+  -4934.6 CPU0 INT_DELIVER   intr_id:0x80010000(2147549184)
+  -3936.7 CPU0 INT_DELIVER   intr_id:0x80010000(2147549184)
+  -3917.4 CPU0 TIMER         pid:3252246 tid:0 timer_id:0 flags:0x00000013 ACTIVE ABSOLUT
+  -3916.6 CPU0 SND_PULSE_EXE scoid:0x00010001 pid:3252246
+  -2003.7 CPU1 INT_DELIVER   intr_id:0x80010000(2147549184)
+  -1984.7 CPU1 TIMER         pid:163853 tid:0 timer_id:1 flags:0x00000011 ACTIVE TARGET_P
+  -1984.1 CPU1 SND_PULSE_EXE scoid:0x00000000 pid:163853
+  -1906.8 CPU0 INT_DELIVER   intr_id:0x80010000(2147549184)
+  -1866.2 CPU0 TIMER         pid:3252246 tid:0 timer_id:0 flags:0x00000013 ACTIVE ABSOLUT
+  -1865.3 CPU0 SND_PULSE_EXE scoid:0x00010001 pid:3252246
+  -1216.9 CPU0 SND_PULSE_EXE scoid:0x00010001 pid:3252246
+  -1011.1 CPU1 INT_DELIVER   intr_id:0x80010000(2147549184)
+   -994.7 CPU0 INT_DELIVER   intr_id:0x80010000(2147549184)
+    -12.6 CPU1 INT_DELIVER   intr_id:0x80010000(2147549184)
+     27.1 CPU0 INT_DELIVER   intr_id:0x80010000(2147549184)
+     41.6 CPU0 TIMER         pid:3252246 tid:0 timer_id:0 flags:0x00000013 ACTIVE ABSOLUT
+     42.0 CPU0 SND_PULSE_EXE scoid:0x00010001 pid:3252246

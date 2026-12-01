@@ -66,7 +66,6 @@ typedef struct {
     timer_t wake_timer;
     int64_t wake_armed_ns; /* abs time the one-shot is armed for, 0 if disarmed */
     int64_t tick_ns;       /* the kernel clock period */
-    int     periodic;      /* the timer runs once per tick (see wake_rearm) */
 
     /* /proc/<pid>/ctl descriptors kept open for the rescan (see q_threads). */
     struct {
@@ -396,40 +395,43 @@ static int journal_open(platq_t *q)
 
 /* Point the one wake timer at the earliest pending wakeup.
  *
- * A group that is polled or lowered asks for a wakeup on every tick, and
- * arming a one-shot timer each time is a system call (probe D7: 12.1 us of
- * CPU per tick cycle, against 4.4 us for a periodic timer armed once). So
- * when the next wakeup is the next tick, the timer is made periodic with one
- * tick as its interval and is left alone while wakeups stay within three
- * ticks. A pulse that finds nothing due costs one clock read. A wakeup
- * further out puts the timer back to a one-shot, and none disarms it. */
+ * A timer expires at the first clock tick at or after its time. A POLL or
+ * RESCAN entry is asked for "at the next tick", a multiple of the tick period,
+ * and the kernel's tick edge sits within tens of microseconds of that multiple,
+ * before it on some boots and after it on others (probe D8). Armed at the
+ * multiple itself the timer is served at the next edge or the one after,
+ * depending on the boot: a tick late half the time. So a tick-kind entry arms
+ * the timer half a tick earlier, in the middle of the interval, which the next
+ * tick edge serves whichever side of the multiple it falls.
+ *
+ * A periodic timer with the tick as its interval, which this code used until
+ * 2026-12-01, saves a system call per tick (probe D7: 12.1 us of CPU per tick
+ * cycle for a one-shot, 4.4 us for a periodic timer armed once) but it is not
+ * served at every tick: it expires at a tick edge, is due again one period
+ * after, and on a boot whose ticks are a little shorter than the period that
+ * is just after the next edge, so the pulses came every second tick, a poll
+ * found the exhaustion a tick late in 98% of the windows of that boot, and
+ * S2's overshoot was 1.9 ms instead of 0.9 ms (kernel trace of 2026-12-01,
+ * design 5.3.2). A one-shot per tick costs about 0.8% of a CPU more. */
 static int wake_rearm(platq_t *q)
 {
     int64_t want = q->nwake ? q->wake[0].abs_ns : 0;
-    int64_t now = want > 0 ? q_now_ns(q) : 0;
-    if (q->periodic) {
-        if (want > 0 && want - now <= 3 * q->tick_ns)
-            return 0;
-        q->periodic = 0;
-        q->wake_armed_ns = -1;
-    } else if (want == q->wake_armed_ns) {
+    if (want == q->wake_armed_ns)
         return 0;
-    }
     struct itimerspec its;
     memset(&its, 0, sizeof its);
-    int periodic = 0;
     if (want > 0) {
-        if (q->tick_ns > 0 && want - now <= q->tick_ns) {
-            periodic = 1;
-            its.it_value = ns_ts(want > now ? want : now + 1);
-            its.it_interval = ns_ts(q->tick_ns);
-        } else {
-            its.it_value = ns_ts(want);
-        }
+        int64_t now = q_now_ns(q);
+        int64_t arm = want;
+        int code = q->wake[0].code;
+        if ((code == BUDGET_PULSE_POLL || code == BUDGET_PULSE_RESCAN) && q->tick_ns > 0)
+            arm = want - q->tick_ns / 2;
+        if (arm <= now)
+            arm = now + 1;
+        its.it_value = ns_ts(arm);
     }
     if (timer_settime(q->wake_timer, TIMER_ABSTIME, &its, NULL) == -1)
         return errno;
-    q->periodic = periodic;
     q->wake_armed_ns = want;
     return 0;
 }
@@ -518,11 +520,10 @@ void plat_qnx_on_wake(void)
             i++;
         }
     }
-    /* A one-shot has expired whatever it was armed for; a periodic timer
-     * keeps running. wake_at re-arms as the core adds wakeups, and the
-     * last call settles the case where it added none. */
-    if (!q->periodic)
-        q->wake_armed_ns = -1;
+    /* The one-shot has expired whatever it was armed for. wake_at re-arms as
+     * the core adds wakeups, and the last call settles the case where it
+     * added none. */
+    q->wake_armed_ns = -1;
     for (int i = 0; i < ndue; i++)
         if (q->core)
             core_pulse(q->core, due[i].code, due[i].value);
