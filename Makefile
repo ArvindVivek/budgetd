@@ -92,6 +92,7 @@ test-py: tools
 
 check-sh:
 	@for f in $(wildcard scripts/qnx/*.sh); do sh -n $$f || exit 1; done
+	@for f in $(wildcard scripts/host/*.sh); do bash -n $$f || exit 1; done
 	@echo "check-sh: $(words $(wildcard scripts/qnx/*.sh)) scripts parsed by sh -n"
 
 test: test-c test-asan test-py check-sh
@@ -106,7 +107,7 @@ check-qnx:
 $(QNX_OUT):
 	mkdir -p $(QNX_OUT)
 
-PROBES := p1_cputimer p2_schedset p3_ipcflood p4_timergrid p5_kill
+PROBES := p1_cputimer p2_schedset p3_ipcflood p4_timergrid p5_kill p6_sporadic
 QINC   := -Itarget/include -Itarget/core -Itarget/tools
 
 qnx: | $(QNX_OUT)

@@ -17,6 +17,21 @@ die() {
     exit 1
 }
 
+# Whatever way a script ends, nothing it started may outlive it: a budgetd
+# left behind would keep /dev/budget and serve the next scenario with old
+# state (this happened on 2026-11-30).
+cleanup() {
+    [ -n "${ev:-}" ] && kill "$ev" 2> /dev/null
+    hogs=$(slay -p hog 2> /dev/null)
+    # Word splitting is wanted: one pid per word.
+    [ -n "$hogs" ] && end_proc $hogs
+    [ -n "${sp:-}" ] && end_proc $sp
+    [ -n "${lp:-}" ] && kill "$lp" 2> /dev/null
+    [ -n "${cn:-}" ] && kill "$cn" 2> /dev/null
+    [ -n "${bd:-}" ] && kill -9 "$bd" 2> /dev/null
+}
+trap cleanup EXIT
+
 # j0_load: sets j0_ns from S0, or from J0_NS when S0 has not run on this boot.
 j0_load() {
     if [ -n "${J0_NS:-}" ]; then
@@ -36,6 +51,12 @@ start_budgetd() {
     if [ "${1:-}" != keep ]; then
         rm -f /dev/shmem/budgetd.journal
     fi
+    # No other budgetd may be serving /dev/budget.
+    if [ -e /dev/budget/ctl ]; then
+        slay -f -s KILL budgetd > /dev/null 2>&1
+        sleep 1
+        [ -e /dev/budget/ctl ] && die "another budgetd holds /dev/budget and will not die"
+    fi
     # Word splitting of $bd_opts is wanted.
     "$bin/budgetd" $bd_opts >> "$out/budgetd.log" 2>&1 &
     bd=$!
@@ -43,6 +64,7 @@ start_budgetd() {
     while [ ! -e /dev/budget/ctl ]; do
         n=$((n + 1))
         [ "$n" -gt 10 ] && die "budgetd did not start (see $out/budgetd.log)"
+        kill -0 "$bd" 2> /dev/null || die "budgetd exited at once (see $out/budgetd.log)"
         sleep 1
     done
     cat /dev/budget/events >> "$out/events.log" &
@@ -54,6 +76,8 @@ stop_budgetd() {
     kill "$bd" 2> /dev/null
     wait "$bd" 2> /dev/null
     wait "$ev" 2> /dev/null
+    bd=
+    ev=
     rm -f /dev/shmem/budgetd.journal
 }
 

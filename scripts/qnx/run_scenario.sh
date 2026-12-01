@@ -1,7 +1,7 @@
 #!/bin/sh
 # run_scenario.sh - runs one scenario of design section 14 on the QNX guest.
 #
-#   sh /tmp/budgetd/scripts/run_scenario.sh S0|S1|...|S9|S11|S2T
+#   sh /tmp/budgetd/scripts/run_scenario.sh S0|S1|S2|S2T|S4|...|S9|S11
 #
 # Expects the binaries in /tmp/budgetd/bin (docs/windows-runbook.md) and
 # writes everything into /tmp/evidence/<scenario>/:
@@ -30,7 +30,7 @@
 sc=${1:-}
 
 usage() {
-    echo "usage: sh run_scenario.sh S0|S1|S2|S2T|S3|S4|S5|S6|S7|S8|S9|S11" >&2
+    echo "usage: sh run_scenario.sh S0|S1|S2|S2T|S4|S5|S6|S7|S8|S9|S11" >&2
     exit 2
 }
 
@@ -211,9 +211,7 @@ S2T)
     verdict "S2T (kernel timer, judged by the first registration's B = J0 + 7 ms)" $((j0_ns + 7000000))
     ;;
 S3)
-    new_out S3
-    j0_load
-    budgeted 120 hog8 - --sporadic
+    die "S3 (kernel sporadic scheduling) was retired on 2026-11-30: see probe D6 in docs/day1-probes.md"
     ;;
 S4)
     new_out S4
@@ -254,34 +252,53 @@ S7)
     verdict S7 "$rule_b"
     ;;
 S8)
-    # kill -9 while the hog is demoted, restart on the same journal, and
-    # record every thread's priority right after.
+    # kill -9 budgetd while the hog is lowered, restart it on the same
+    # journal, and look at every hog thread's priority after each step.
+    # The window here is 1 s with a 100 ms budget, not the demo's 10 ms, so
+    # that the group stays lowered for 0.9 s at a time and the kill can be
+    # sent only after the group file says state=demoted. No loop runs: this
+    # scenario is about the journal, and its pass rule is
+    #   threads at priority 5 after the kill      > 0  (they were left low)
+    #   `replay restored=` in the event log       > 0  (the journal put them back)
+    #   threads at priority 5 after the restart   = 0
     new_out S8
-    j0_load
     write_hog hog8
     start_budgetd
-    budget create hungry -w 10ms -b 2ms
-    rules_from_bound
-    start_loop 60
-    sleep 1
+    budget create hungry -w 1s -b 100ms
     hog_chain hungry 1 "$out/hog8.hog" &
     ch=$!
-    sleep 20
-    pidin > "$out/pidin_before_kill.txt" 2>&1
+    sleep 3
+    n=0
+    until grep -q '^state=demoted' /dev/budget/hungry 2> /dev/null; do
+        n=$((n + 1))
+        [ "$n" -gt 5000 ] && die "S8: the group never reported state=demoted"
+    done
     kill -9 "$bd"
+    pidin > "$out/pidin_after_kill.txt" 2>&1
     wait "$bd" 2> /dev/null
     kill "$ev" 2> /dev/null
+    wait "$ev" 2> /dev/null
     echo "budgetd killed with SIGKILL" >> "$out/events.log"
-    pidin > "$out/pidin_after_kill.txt" 2>&1
+    low_kill=$(awk '$3 ~ /bin\/hog$/ && $4 == "5f"' "$out/pidin_after_kill.txt" | wc -l)
     sleep 2
     start_budgetd keep
     sleep 1
     pidin > "$out/pidin_after_restart.txt" 2>&1
-    wait_loop
+    low_restart=$(awk '$3 ~ /bin\/hog$/ && $4 == "5f"' "$out/pidin_after_restart.txt" | wc -l)
+    restored=$(grep "event=replay" "$out/events.log" | tail -1 | sed "s/.*restored=//; s/ .*//")
     end_proc $(slay -p hog 2> /dev/null)
     wait "$ch" 2> /dev/null
     stop_budgetd
-    verdict "S8 (check pidin_after_restart.txt for threads still at priority 5)" -
+    low_kill=$(echo $low_kill)
+    low_restart=$(echo $low_restart)
+    restored=${restored:-0}
+    if [ "$low_kill" -gt 0 ] && [ "$restored" -gt 0 ] && [ "$low_restart" -eq 0 ]; then
+        word=PASS
+    else
+        word=FAIL
+    fi
+    echo "S8: hog threads at priority 5 after the kill $low_kill, journal replay restored $restored, at priority 5 after the restart $low_restart: $word" |
+        tee "$out/verdict.txt"
     ;;
 S9)
     # budgetd's own CPU use with 1, 4 and 16 groups, one single-thread hog
