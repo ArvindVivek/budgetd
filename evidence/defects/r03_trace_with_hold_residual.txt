@@ -1,5 +1,7 @@
+user event: STR:"LATE rel 526 delay_us 23494", d0:0x4554414c d1:0x6c657220 d2:0x36323520 d3:0x6c656420 d4:0x755f7961 d5:0x33322073 d
 stop event 23494 us after the release (delay 23494 us); times are us after the release
 focus: budgetd=17276950, srv=17317912, p12_traceloop=17375257, budget=17387547, hog=17391644, hog=17391645, hog=17391646, hog=17391647, hog=17391648, hog=17391649, hog=17391650, hog=17391651, hog=17391652, hog=17391653, hog=17391654, hog=17391655, hog=17391656, hog=17391657, hog=17391658, hog=17391659, hog=17391660, hog=17391661, hog=17391662, hog=17391663, hog=17391664, hog=17391665, hog=17391666, hog=17391667, hog=17391668, hog=17391669, hog=17391670, hog=17391671, hog=17391672
+CPUs each focus process ran on in the window below (the runmasks): budget on CPU -, budgetd on CPU 0, hog on CPU 0+1, p12_traceloop on CPU 1, srv on CPU 1
 
 == who ran, per CPU (same thread merged; short non-focus runs hidden) ==
 CPU 0:
@@ -15,12 +17,14 @@ CPU 0:
        -570 ..      -459  (     112 us)  budgetd[17276950:1] prio 60
        -439 ..      -435  (       4 us)  hog[17391667:3] prio 5
        -435 ..       377  (     812 us)  procnto-smp-instr[1:1] prio 0
+        500 ..       572  (      72 us)  budgetd[17276950:1] prio 60
         952 ..      1371  (     419 us)  procnto-smp-instr[1:1] prio 0
        1826 ..      2367  (     541 us)  procnto-smp-instr[1:1] prio 0
        2806 ..      3430  (     624 us)  procnto-smp-instr[1:1] prio 0
        3883 ..      4394  (     511 us)  procnto-smp-instr[1:1] prio 0
        4840 ..      5442  (     602 us)  procnto-smp-instr[1:1] prio 0
        5905 ..      6432  (     527 us)  procnto-smp-instr[1:1] prio 0
+       6443 ..      6473  (      30 us)  budgetd[17276950:1] prio 60
        6915 ..      7454  (     539 us)  procnto-smp-instr[1:1] prio 0
        7903 ..      8431  (     528 us)  procnto-smp-instr[1:1] prio 0
        8880 ..      9440  (     561 us)  procnto-smp-instr[1:1] prio 0
@@ -42,15 +46,7 @@ CPU 0:
       21382 ..     22367  (     984 us)  procnto-smp-instr[1:1] prio 0
       22807 ..     23364  (     557 us)  procnto-smp-instr[1:1] prio 0
 CPU 1:
-     -60000 ..    -59630  (     370 us)  srv[17317912:1] prio 5
-     -59611 ..    -58597  (    1015 us)  p12_traceloop[17375257:1] prio 20
-     -58597 ..    -53946  (    4651 us)  srv[17317912:1] prio 5
-     -53946 ..    -53943  (       3 us)  hog[17391645:5] prio 5
-     -53943 ..    -49635  (    4308 us)  srv[17317912:1] prio 5
-     -49626 ..    -48616  (    1011 us)  p12_traceloop[17375257:1] prio 20
-     -48616 ..    -39644  (    8972 us)  srv[17317912:1] prio 5
-     -39636 ..    -38627  (    1009 us)  p12_traceloop[17375257:1] prio 20
-     -38627 ..    -29641  (    8987 us)  srv[17317912:1] prio 5
+     -30000 ..    -29641  (     359 us)  srv[17317912:1] prio 5
      -29633 ..    -28603  (    1030 us)  p12_traceloop[17375257:1] prio 20
      -28603 ..    -26841  (    1762 us)  srv[17317912:1] prio 5
      -26841 ..    -26838  (       2 us)  hog[17391647:3] prio 5
@@ -80,21 +76,6 @@ CPU 1:
       23490 ..     23494  (       4 us)  p12_traceloop[17375257:1] prio 20
 
 == SchedSet calls, thread states, messages of the focus processes ==
-   -59645 CPU1 THREADY    srv[17317912:1] prio 5
-   -59617 CPU1 THREADY    p12_traceloop[17375257:1] prio 20
-   -58597 CPU1 THNANOSLEEP p12_traceloop[17375257:1] prio 20
-   -53947 CPU1 REPLY_MESSAGE by srv[17317912:1] peer hog[17391646]
-   -53947 CPU1 THREADY    hog[17391646:3] prio 5
-   -53946 CPU1 THRECEIVE  srv[17317912:1] prio 5
-   -53943 CPU1 SND_MESSAGE   by hog[17391645:5] peer srv[17317912]
-   -53943 CPU1 THREPLY    hog[17391645:5] prio 5
-   -53942 CPU1 REC_MESSAGE   by srv[17317912:1] peer srv[17317912]
-   -49644 CPU1 THREADY    srv[17317912:1] prio 5
-   -49630 CPU1 THREADY    p12_traceloop[17375257:1] prio 20
-   -48616 CPU1 THNANOSLEEP p12_traceloop[17375257:1] prio 20
-   -39652 CPU1 THREADY    srv[17317912:1] prio 5
-   -39640 CPU1 THREADY    p12_traceloop[17375257:1] prio 20
-   -38627 CPU1 THNANOSLEEP p12_traceloop[17375257:1] prio 20
    -29649 CPU1 THREADY    srv[17317912:1] prio 5
    -29636 CPU1 THREADY    p12_traceloop[17375257:1] prio 20
    -28603 CPU1 THNANOSLEEP p12_traceloop[17375257:1] prio 20

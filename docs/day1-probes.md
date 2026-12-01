@@ -189,6 +189,19 @@ What was done about it: Budgetd's sporadic mode (`--sporadic`,
 multi-threaded process from outside on QNX 8.0, and an option that silently
 does not cap is worse than no option. Demote mode is unaffected.
 
+## Probes added on 2026-12-01 (D7 to D14)
+
+| ID | Program | Question | Where the answer is |
+|---|---|---|---|
+| D7 | `p7_tickcost` | What does one tick of a lowered group cost? | design 5.3.3 |
+| D8 | `p8_tickphase` | Where do the kernel's ticks fall against `CLOCK_MONOTONIC`? | design 5.3.2, `evidence/day1/p8_tickphase.txt` |
+| D9 | `p9_clockstep` | Is another process's CPU-time clock fresh when read, or does it move once per tick? | design 5.3.2, `evidence/day1/p9_clockstep.txt` |
+| D10 | `p10_watch` | A diagnostic: priority and state of a server's and a hog's threads every 250 us. Its own procfs requests delay the loop, so it shows states, not miss counts | `scripts/qnx/diag_send.sh` |
+| D11 | `p11_procfs_latency` | How long does a request to the process manager's procfs take, against `SchedSet` and a clock read? | design 5.3.4 item 3, `evidence/day1/p11_procfs_latency.txt` |
+| D12 | `p12_traceloop` | The protected loop, which stops the kernel event trace at its first release that starts late, so that a `tracelogger` in ring mode holds the interval | design 5.3.4 item 4, `scripts/qnx/trace_send.sh` |
+| D13 | `p13_inheritset` | A sender queues behind a busy server at a high priority and is lowered again: what brings the server's priority down? Nothing: 15 ways were tried | design 5.3.4 item 4, `evidence/defects/p13_inheritset.txt` |
+| D14 | `p14_tracectl` | Controls for the kernel trace from shell scripts: remove the `CLOCK_TIME` events, insert a marker, stop | `scripts/qnx/trace_overshoot.sh` |
+
 ## Results of the first run (2026-11-30, development numbers)
 
 Guest: QNX 8.0.0, 2 virtual CPUs, QEMU 10.2 with KVM inside WSL2 on Windows

@@ -83,11 +83,12 @@ as out of scope, so they are never hidden inside a "pass".
 | L5 | New threads created with an explicit high priority while the group is demoted. Also a thread created at the member's normal priority while the demotion walk is under way: the walk works from a list taken a moment earlier and misses it (seen in the simulator on 2026-11-30, section 6.1) | until the next rescan: S + P + R (S = W/2) | yes, as a separate escape allowance (section 5.2) | S4 |
 | L6 | A member raising its own priority while demoted | S + P + R | yes, escape allowance | red team |
 | L7 | Kernel-timer mode (`budgetd -m timer`). A timer on a process CPU-time clock fires up to two ticks late on QNX 8.0 | one extra P | yes (the `extra_tick` term) | D1, D4, S7 |
-| L8 | Work a shared server does on the member's behalf (QNX priority inheritance) | unbounded unless handled | only with a server member and `demote_senders`, which lowers every capped thread while the server's group is exhausted (changed 2026-11-30, section 6.1) | S11 (section 6) |
+| L8 | Work a shared server does on the member's behalf (QNX priority inheritance) | unbounded unless handled | only with a server member and `demote_senders`, which lowers every capped thread while the server's group is exhausted (changed 2026-11-30, section 6.1) and holds them while a server is mid-message (changed 2026-12-01, section 6.2); what is left is L13 | S11 (section 6) |
 | L9 | Mutex priority inheritance. A demoted thread holding a lock wanted by a higher-priority thread is boosted while it holds the lock | the length of the critical section | no, out of scope | documented |
 | L10 | Interrupt service threads and kernel time that no member's CPU clock records | not attributable | no, out of scope | documented |
-| L11 | Host stalls. The test machine is a QEMU/KVM guest inside WSL2 on Windows 11, so the host can take a virtual CPU away | not visible to the guest | no. Measured next to every run by the `canary` tool, reported, never excused (section 5.4) | every run |
+| L11 | Host stalls. The test machine is a QEMU/KVM guest inside WSL2 on Windows 11, so the host can take a virtual CPU away. A stall of budgetd's CPU lengthens the overshoot at exhaustion (L1) by the stall: `overshoot <= P + R_cap + stall` (section 5.3.2) | not visible to the guest | no. Measured next to every run by the `canary` tool, and in S2 by a second canary on budgetd's CPU; reported, never excused (section 5.4) | every run, S2 |
 | L12 | Budgetd's own CPU use, if it shares the protected CPU | counted in J0 in the demo layout (Budgetd on CPU 0) | through J0 | S9 |
+| L13 | A sender put back to a high priority that queues behind a busy server lifts the server to its priority until the message ends, and nothing from outside lowers it (probe D13, section 5.3.4). The hold of section 6.2 keeps lowered senders low while a server is mid-message and releases them after a quiet window | up to the rest of one message of the server (16 to 28 ms for the random program `r03`), once per release of the held senders | no. A registered limit, measured: `random-03` 0, 0, 0 and 1 late release in 6000 over four 60 s runs (before the hold: 1887); reported with `late_attributable_to_group` | S11 (c), S10, probe D13 |
 
 Two smaller notes:
 
@@ -454,19 +455,44 @@ some boots they are served a tick late. J0, which S0 measures with the same
 loop on the same boot, contains that tick; this is why J0 on an idle guest is
 1 to 2 ms and not tens of microseconds. The bound uses J0 as measured.
 
-One measured property remains, and it is not hidden: overshoot at exhaustion.
-The registration says a group can use C + P + R_cap = C + 1.5 ms before it is
-lowered. With the group restored at a tick edge and polled at every later
-edge, the budget is crossed between two polls and the typical overshoot is
-0.92 ms. In one window in ten to one in five on the boot of the archived A/B
-(`evidence/dev-2026-11-30b/nearest_tick_ab/`, S2, 4 runs of 30 s, 3100
-exhaustions each) it is 1.8 to 1.9 ms, and the maximum seen was 2.7 ms, so the
-registered 1.5 ms is exceeded in those windows. Those windows start when the
-window edge is handled at a different phase than usual (`late_us` of 3 or 70
-instead of about 1000). The cause of the extra tick was not found. The loop
-was not late in these runs (longest start delay 1.1 to 1.6 ms). The claim "B =
-J0 + 7 ms" stays as registered and is judged by the quiet run; where that run
-shows a window above 1.5 ms of overshoot the report says so.
+**Overshoot at exhaustion.** The registration says a group can use C + P +
+R_cap = C + 1.5 ms before it is lowered. With the group restored at a tick
+edge and polled at every later edge, the budget is crossed between two polls
+and the typical overshoot is 0.92 ms (median 0.919, p99 1.000 ms over the 30 004
+exhaustions of a 300 s run of S2 on 2026-12-01). On the boot of the archived
+A/B (`evidence/dev-2026-11-30b/nearest_tick_ab/`, other guests running on the
+PC then), one window in ten to one in five went over 1.5 ms, at 1.8 to
+1.9 ms, with a maximum of 2.7 ms, and the cause of the extra tick was not
+found. It was found on 2026-12-01, and there is no extra tick:
+
+- **A trace of one such window** (`scripts/qnx/trace_overshoot.sh`: ring-mode
+  `tracelogger`, stopped by a watcher on budgetd's `events` stream at the first
+  exhaustion above 1.5 ms; `evidence/defects/overshoot_trace_decode.txt`)
+  shows a poll that was due at a tick and ran 0.42 ms later. CPU 0 was idle for
+  1263 us between two polls, the timer interrupt's thread then ran for 141 us
+  (the guest was not running during part of that), then budgetd. The lowering
+  took 444 us, inside R_cap. Nothing of budgetd's was late.
+- **The `exhausted` event now carries `poll_late_us`**, how late the poll
+  pulse that found the exhaustion came after the tick it was asked for, and S2
+  runs a second canary on budgetd's CPU (priority 61, 1 ms buckets,
+  `canary0.csv`). In 330 s: 41 of 30 004 exhaustions (0.14%) went over
+  1.5 ms, the largest at 3.06 ms. **All 41 fell in an interval in which the
+  CPU-0 canary was late by 0.55 to 2.4 ms, and in every one the canary was
+  late by at least the excess over 1.5 ms.** Of the other 29 963, 0.8% had a
+  canary lateness of 0.3 ms or more in the same kind of interval
+  (`evidence/defects/overshoot_s2_300s.txt`). `qnxrun` counts, for every
+  run, the windows over the limit that no late CPU-0 canary explains.
+- It is not the guest's idle halt of the virtual CPU: with a priority-1
+  spinner on CPU 0 so that it never halts, 7 of 12 001 windows went over
+  1.5 ms (maximum 3.23 ms), against 4 of 12 001 (1.82 ms) without it.
+
+So the registered 1.5 ms stands for the mechanism, **and the measured claim on
+a machine that can stop a virtual CPU is: overshoot at exhaustion <= P +
+R_cap + the time budgetd's CPU was not running**, which is leak L11. The
+simulator and the registered B are unchanged: the stall is the machine's, in
+the loop's CPU as J0 and in budgetd's CPU as this, and the report states both
+next to the result instead of folding either into the rule. On a board whose
+CPUs run when they are due, the second term is tens of microseconds.
 
 ### 5.3.3 What a tick costs (S9, probe D7)
 
@@ -496,9 +522,10 @@ groups share their ticks).
 
 The 20 programs of the saved live generation run, the 20 random ones and the
 regression programs ran on the guest for the first time (S10). Three
-real findings came out of that, and one residue that is not explained. Each
-number below is from a run on the shared PC (development numbers); the
-programs and the runs are in `evidence/dev-2026-11-30b/` and
+findings came out of that, and one residue that the first pass could not
+explain; item 4 below explains it, from the kernel's own event trace. Each
+number in items 1 to 3 is from a run on the shared PC (development numbers);
+the programs and the runs are in `evidence/dev-2026-11-30b/` and
 `evidence/day1/`.
 
 **1. Restoring N threads cost N walks (m04, m10).** Fixed; see design 11
@@ -550,21 +577,96 @@ and a new process's identity. A walk that hits the tail delays Budgetd by up to
 the tail, in this VM. The inference that the wait is the wake-up of an idle
 virtual CPU (the outliers sit near multiples of 10 ms) was not measured.
 
-**What is not explained.** After these changes attack `x1` still makes 0.3 to
-12% of the loop's releases late on the shared PC, from run to run, with delays
-up to 24 ms (one 24 ms message), and random program `r03`, which contains the
-same idea with forked children, 31% of them (1887 of 6000, longest 24.2 ms,
-the canary on time). With the trace build there was no Budgetd call
-over 0.4 ms in those runs, the `SchedGet` log showed every lowering at 5/5, the
-canary was on time, a server that spins without system calls was no better
-(10, 9, 138 and 12 late of 1500 in four runs against 4, 17, 24 and 16 for the
-original, interleaved: no difference), and the watcher that could show the CPU
-holder cannot be used, because its own procfs requests are served at its
-priority and delay the loop (that is stated in `diag_send.sh`). So the
-remaining lateness is a property of this shared guest or of QNX that was not
-isolated; the quiet-machine run will show whether it is still there. It
-would be a breach of the S11 rule J0 + 8 ms by a few milliseconds, in a setup
-whose registered response bound is already within 1 ms of T.
+**4. What the kernel's own event trace showed (2026-12-01, later the same
+day).** Guessing had run out, so the question "who had the loop's CPU, at
+which priority, and why was the loop not chosen" went to the kernel.
+`tracelogger -r -w` (ring mode, wide events, 256 buffers per CPU, with the
+`CLOCK_TIME` calls of the spinning threads removed from the trace so that the
+ring holds seconds and not the last 2 ms) runs next to the attack, and the
+loop itself (`probes/p12_traceloop.c`, the same 100 Hz loop) stops the trace
+at its first release that starts more than 3 ms late.
+`scripts/qnx/trace_send.sh` runs it; `traceprinter` and
+`scripts/host/trace_decode.py` read it. The decoded excerpts are in
+`evidence/defects/`. The runmasks were what the tools set: the loop, `srv` and
+every hog thread ran only on CPU 1 in the trace, budgetd only on CPU 0.
+
+Attack `x1`, one run: release 106 of the loop starts 4904 us late
+(`x1_trace_before_hold.txt`). For the whole interval `srv` holds CPU 1 at
+priority 30, and the loop is READY behind it. Budgetd put the four hog threads
+back at 848 us before the release and lowered all four again at 219 to 225 us
+after it (eight `SchedSet` calls on CPU 0, 2 us apart, no stall). It never
+touched the server's thread: it compares the thread's real priority with the
+background priority, finds 5 and 5 (procfs says priority 30, real priority 5,
+as in probe D13 below), and sees nothing to lower. The four hypotheses, against
+that trace:
+
+- **(a) The server runs a whole message above the loop: yes, with a detail
+  that nobody had guessed.** The server was serving hog thread 3, which
+  budgetd had lowered to 5; a lone REPLY-blocked client makes the server
+  follow it down, in both directions (`evidence/day1/inherit_follow.txt`).
+  Hog thread 4 had sent its own message 8 ms before and was queued
+  SEND-blocked behind it, at 5. At the window edge budgetd put all four
+  threads back, thread 4 to 30, and **a sender that is queued at 30 behind a
+  server that runs at 5 raises the server to 30.** One millisecond later
+  budgetd lowered thread 4 again, and the server stayed at 30 until it
+  replied, 4.9 ms later here, 24 ms for the long messages of `x1` and
+  `random-03`.
+- (b) The server's time is not charged to the group: wrong. Its CPU is charged
+  to "shared", whose budget (0.5 ms) ran out at the first tick of every window
+  (`exhausted used_us=1004 ... senders=4` in `events.log`).
+- (c) The loop waits on the wrong CPU, or on a lock: wrong. Loop, server and
+  hogs are on CPU 1 only, the loop is READY, nothing else holds CPU 1.
+- (d) `SchedSet` takes effect late: wrong. Every thread's priority in the
+  trace changed within 10 us of its `SchedSet`, on the other CPU as well.
+
+Probe D13 (`probes/p13_inheritset.c`, `evidence/defects/p13_inheritset.txt`)
+builds the situation in one process, with the server's base priority 10 and
+again 5, and tries to undo it:
+
+| Step | Server's priority / current priority (`SchedGet`) |
+|---|---|
+| 1. client c1 at 30 is served | 30 / 30 |
+| 2. c1 lowered to 5, alone | 5 / 5: the server follows it down |
+| 3. c2 at 5 sends and queues behind the server | 5 / 5 |
+| 4. c2 raised to 30, as the window restore does | 5 / 30 (procfs: priority 30, real priority 5) |
+| 5. c2 lowered to 5 again, as the next poll does | 5 / 30 |
+| 6 to 20. the served c1 set to 6, 5, 30, 5; c2 raised and lowered again; `SchedSet(server)` with `SCHED_SETPRIO`, `SCHED_FIFO`, `SCHED_RR`, `SCHED_NOCHANGE`, with `sched_curpriority` set, up to 25 and back to 5 and to 1 | 30 every time: nothing lowers it |
+
+So the cause is in QNX, not in Budgetd: **a sender that queues behind a busy
+server, or is raised while queued, lifts the server to its own priority until
+the message ends, and nothing a process can do from outside lowers it
+before.** The loop is then late by the rest of one message, which is 16 to
+28 ms for these programs, and the polling watcher of the first pass saw
+5/5 because it read the base priority and the follower, not the boost.
+Lowering the senders first (item 2) is still right: it fixes the case of the
+served client, which is the only one the first pass had found.
+
+**What was done about it** (section 6.2): a server group that holds senders
+does not give them their priority back while one of its servers is
+mid-message, and then only after the servers have been idle for a whole
+window. Without a restored high-priority sender there is nothing queued at 30
+to lift the server. The simulator learned the QNX behaviour first
+(`inherit_follow = 2`, `tests/sim/test_msg.c`, `queued_boost_sticks`): with
+it, the saved program `m08` and the new regression program
+`tests/attacks/002-long-message-flood.hog` (attack `x1`) fail in the
+simulator when the hold is switched off and pass with it.
+
+Before and after, on the guest (development numbers, shared PC, 60 s each, 6000
+releases):
+
+| Program | Before the hold | Hold released at the first idle sample | Hold released after a quiet window |
+|---|---|---|---|
+| `x1` | 4 to 12% late, up to 43 ms | not run | 0 late (longest delay 1.39 ms) |
+| `random-03` | 1887 late (31%), longest 24.2 ms | 3, 21, 31 and 9 late, longest 22 to 24.5 ms | 0, 0, 0 and 1 late (2.9 ms) |
+
+The first release rule was a single idle sample of the servers. The trace of a
+remaining late release (`r03_trace_with_hold_residual.txt`) showed why it
+was not enough: the senders were let go at one idle tick, a thread that had
+not been restored yet sent at 5, and the thread restored to 57 sent while that
+message was running, which is the same lift. Waiting for a whole quiet window
+and restoring the highest priority first (so that the thread that can lift
+the server highest is the first to be served) reduced it to the noise of the
+guest. The rest is a limit, section 2 (L13).
 
 ### 5.4 Virtual machine caveat
 
@@ -696,6 +798,46 @@ The simulator models a replied-to client as READY behind a running server at
 equal priority and re-boosts the server on the next send, which is what the
 QNX documentation describes, but neither the gap nor the fix has run on the
 VM yet. S11 arm (c) and `001-late-sender.hog` are the VM checks.
+
+### 6.2 Holding the senders while a server is mid-message (2026-12-01)
+
+Arm (c) lowers the senders when the server group runs out and put them back at
+the server group's window, and at the window of their own group. The kernel
+trace of attack `x1` (section 5.3.4, item 4) showed what that does to a server
+that is busy with a long message: a restored sender that queues behind it
+lifts it for the rest of the message, and lowering the sender a tick later does
+not bring it down.
+
+The rule now: **the windows of a server group with `demote_senders`, and the
+windows of the groups whose threads it has lowered, leave those threads at the
+server group's background priority while a thread of one of its servers is
+RUNNING, READY or REPLY-blocked** (a message in hand). Each tick while they are
+held, budgetd rescans like during an exhaustion (escapes and newcomers are
+lowered, a joining process is lowered at once). When every server thread has
+been blocked in RECEIVE for a whole window of the server group, the senders
+are put back, highest priority first. The events are `hold senders=N`,
+`unhold held_us=T restored=N`, and `held=N` on the `window` event. Tests:
+`senders/hold_*` (fake platform) and the attacks `m08` and `002-long-message-flood`
+in the simulator, which fail with the hold switched off.
+
+What it costs, stated plainly:
+
+- A capped thread that was lowered because a server group ran out stays at
+  the background priority for as long as one of the servers is busy. A flood
+  that keeps the server busy never gets its priority back, and neither does an
+  honest client of that server that other clients keep busy: it runs only
+  when nothing above the background priority wants the CPU. This is the same
+  kind of cost as the one in 6.1 (every capped group is lowered while a
+  server group is exhausted), and longer.
+- The server's busy test is the thread states `budgetd` reads from procfs
+  once per tick while holding. A server that blocks on a lock in the middle
+  of a message (not RECEIVE, not REPLY) looks idle.
+
+What it cannot do, and is not claimed to do: a sender that is put back while
+the servers are idle can still send at a priority above that of the message
+the server is running at that moment. The restore is a sequence of calls
+(about 0.7 us per thread, 85 us for 100 threads) and the first sender can be
+a thread that is still at the background priority. That is limit L13.
 
 Probe D3 (`probes/p3_ipcflood.c`) reproduces all three mechanisms with raw
 `SchedSet` before any Budgetd code exists. The simulator models priority
@@ -1045,7 +1187,11 @@ Mutex statements (L9) are a stretch goal.
 
 Whether a server serving a REPLY-blocked client follows that client's later
 priority changes is a VM question, so the simulator has an `inherit_follow`
-option (default 1). S11 arm (c) passes with either setting.
+option. 0 fixes the server's priority at receive time; 1 follows the served
+client and the queue; 2 (the default since 2026-12-01) is what QNX 8.0 does:
+the server follows the client it serves up and down, but a sender queued above
+it lifts it until the message ends (probe D13). S11 arm (c) passes with either
+setting; with 2 it needs the hold of section 6.2.
 
 Findings from the first simulator runs (2026-11-29), kept here because they
 change what we claim:

@@ -50,8 +50,10 @@ That is all. It takes about 80 minutes and does the following, in order:
    2026-11-29 stress-test batch to the guest.
 5. Runs `scripts/qnx/full_run.sh` on the guest: S0 for 10 minutes first,
    which measures J0 (the loop's own idle jitter) with the canary beside it;
-   then S1, S2 (10 minutes), S2T, S4 to S9, S11 (a), (b), (c); then every
-   attack program in `tests/attacks`, `model` and `random`, 60 s each.
+   then S1, S2 (10 minutes, with a second canary on budgetd's CPU 0 so that
+   a window whose overshoot is above 1.5 ms can be explained, design 5.3.2),
+   S2T, S4 to S9, S11 (a), (b), (c); then every attack program in
+   `tests/attacks`, `model` and `random`, 60 s each.
 6. Copies `/tmp/evidence` to `evidence/final/`, and writes there
    `summary.csv`, `summary.md` (one row per run, with the canary's worst
    beside each result), `host.txt` (host load, QEMU version, the pinning as
@@ -116,6 +118,36 @@ more than half a tick is counted separately from one where the canary was
 on time. The verdict never uses that split: a run passes or fails on the
 loop alone, and the split is there so a reader can see which failures the
 machine can account for.
+
+## 4a. Looking at a late release in the kernel's event trace
+
+When a result is late and the cause is not clear, ask the kernel, not a
+watcher: the trace shows who had each CPU, at which priority, at every
+scheduling event (`tracelogger` is in the image, and so is the instrumented
+kernel `procnto-smp-instr`).
+
+    # on the guest, after scripts/host/guest.sh deploy and one S0 (or J0_NS=...)
+    sh /tmp/budgetd/scripts/trace_send.sh /tmp/budgetd/random/r03-random-03.hog 25 3000
+    sh /tmp/budgetd/scripts/trace_overshoot.sh 60 1500
+
+`trace_send.sh PROGRAM SECONDS LATE_US` runs the S11 (c) setup with a ring-mode
+`tracelogger` and the loop of `probes/p12_traceloop.c`, which stops the trace
+at its first release that starts more than LATE_US late; `trace_overshoot.sh`
+does the same for scenario S2 and the first exhaustion above a limit. Both
+leave `/tmp/evidence/trace/` or `/tmp/evidence/overshoot/` with `trace.kev`.
+Decode on the host (SDP loaded):
+
+    traceprinter -f trace.kev > trace.txt
+    python3 scripts/host/trace_decode.py trace.txt --window 60            # the late release
+    python3 scripts/host/trace_decode.py trace.txt --mark EXH --window 14  # an overshoot
+
+What to know when doing it by hand: `tracelogger` must run in ring mode
+without `-d1` (`tracelogger -r -w -k 256 -f /dev/shmem/x.kev`, started with
+`nohup ... &`; the daemon option did not enable events here), the spinning
+threads' `CLOCK_TIME` calls must be removed (`p14_tracectl noclock`) or the ring
+holds only the last 2 ms, and a stop (`p14_tracectl stop`) is what makes the
+logger write the file. Only the decoded excerpts go in `evidence/defects/`;
+a trace is 5 to 8 MB.
 
 ## 5. Day-1 probes
 
