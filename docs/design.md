@@ -5,7 +5,8 @@ processes you did not write, and the docs give an honest map of what still
 leaks past a cap.
 
 You name a group, give it a budget ("2 ms of CPU every 10 ms"), and put
-processes in it. Budgetd watches each member's CPU-time clock. When the
+processes in it. Budgetd reads each member's CPU-time clock on every clock
+tick. When the
 group's budget is used up, it lowers every member thread to a background
 priority until the window ends. It needs no source changes, no relinking and
 no kernel module. It is one resource manager at `/dev/budget` and a small
@@ -15,6 +16,13 @@ Status of this document: frozen for the Mac phase on 2026-11-28. The numbers
 in section 5.3 are pre-registered. They do not change after the first VM run;
 if they must change, the change is a new commit with its reason, and the
 evidence report shows both versions.
+
+**Registered again on 2026-11-30, before any scenario ran on QNX.** The first
+day-1 probe run on QNX 8.0 failed its timer check: a timer on a process
+CPU-time clock fires up to two ticks late, not one. Budgetd now reads the
+clocks on every tick instead, and the two leak formulas changed places.
+Section 5.3.1 gives the measurement, what changed and what did not. The demo
+numbers (L = 3.5 ms, B = J0 + 7 ms) are the same as before.
 
 Contents
 
@@ -66,17 +74,17 @@ as out of scope, so they are never hidden inside a "pass".
 
 | # | Leak | Size per window | Covered by the bound? | Measured in |
 |---|------|-----------------|-----------------------|-------------|
-| L1 | Timer granularity. A CPU-time timer fires on the next clock tick after the budget is used | up to P (one tick, 1 ms by default) | yes | D1, S2 |
+| L1 | Tick granularity. Budgetd reads each member's CPU clock on every clock tick, so it sees the budget used up to one tick late | up to P (one tick, 1 ms by default) | yes | D4, S2 |
 | L2 | Reaction. Pulse delivery, re-reading clocks, and walking threads with `SchedSet` | up to R, capped at R_cap = 0.5 ms | yes, and enforced: a demotion slower than R_cap is logged as a bound breach | D2, S2 |
 | L3 | Window edge. A group can spend C at the end of one window and C again at the start of the next | the `+1` window in the interference sum | yes | S6 |
 | L4 | Critical budget. Threads at or above `critical_prio` may spend Bc more | Bc | yes | S2 with `-c` |
 | L5 | New threads created with an explicit high priority while the group is demoted. Also a thread created at the member's normal priority while the demotion walk is under way: the walk works from a list taken a moment earlier and misses it (seen in the simulator on 2026-11-30, section 6.1) | until the next rescan: S + P + R (S = W/2) | yes, as a separate escape allowance (section 5.2) | S4 |
 | L6 | A member raising its own priority while demoted | S + P + R | yes, escape allowance | red team |
-| L7 | Poll mode. The member already owns the one timer allowed on its CPU clock, so Budgetd polls each tick | one extra P | yes (`poll` term) | S7 |
+| L7 | Kernel-timer mode (`budgetd -m timer`). A timer on a process CPU-time clock fires up to two ticks late on QNX 8.0 | one extra P | yes (the `extra_tick` term) | D1, D4, S7 |
 | L8 | Work a shared server does on the member's behalf (QNX priority inheritance) | unbounded unless handled | only with a server member and `demote_senders`, which lowers every capped thread while the server's group is exhausted (changed 2026-11-30, section 6.1) | S11 (section 6) |
 | L9 | Mutex priority inheritance. A demoted thread holding a lock wanted by a higher-priority thread is boosted while it holds the lock | the length of the critical section | no, out of scope | documented |
 | L10 | Interrupt service threads and kernel time that no member's CPU clock records | not attributable | no, out of scope | documented |
-| L11 | Hypervisor stalls on the VMware test machine | not visible to the guest | no. Flagged, reported, never excused (section 5.4) | every VM run |
+| L11 | Host stalls. The test machine is a QEMU/KVM guest inside WSL2 on Windows 11, so the host can take a virtual CPU away | not visible to the guest | no. Measured next to every run by the `canary` tool, reported, never excused (section 5.4) | every run |
 | L12 | Budgetd's own CPU use, if it shares the protected CPU | counted in J0 in the demo layout (Budgetd on CPU 0) | through J0 | S9 |
 
 Two smaller notes:
@@ -132,10 +140,11 @@ Pulse codes (offsets from `_PULSE_CODE_MINAVAIL`, `plat.h`):
 
 | Code | Source | Meaning |
 |------|--------|---------|
-| 0 `EXHAUSTED` | member CPU-time timer | that member used its share of what is left |
+| 0 `EXHAUSTED` | member CPU-time timer (`-m timer` only) | that member used its share of what is left |
 | 1 `WINDOW` | `CLOCK_MONOTONIC` periodic timer, one per group | window boundary |
 | 2 `PROC` | `procmgr_event_notify` | a process was created or died |
 | 3 `RESCAN` | `CLOCK_MONOTONIC` one-shot, armed while DEMOTED | look for escaped threads |
+| 4 `POLL` | `CLOCK_MONOTONIC` one-shot for the next tick, armed while not DEMOTED | read every member's CPU clock |
 
 Identity: a member is `(pid, start_time)` from `DCMD_PROC_INFO`, so a reused
 pid is never mistaken for an old member.
@@ -154,14 +163,25 @@ States (`budget_state_t`): `ARMED`, `CRITICAL`, `DEMOTED`, `POLL`.
      POLL is ARMED/CRITICAL with a tick-rate poll instead of CPU-time timers.
 ```
 
+By default every group with a member is in `POLL` when it is not demoted:
+Budgetd reads the members' clocks on every tick and uses no CPU-time timer.
+`ARMED` is the same state under `budgetd -m timer`.
+
 **Accounting.** At each window start the core records every member's CPU
-clock as a baseline, so `used` is the sum of (clock − baseline). For a group
+clock as a baseline, so `used` is the sum of (clock − baseline). By default
+the core re-reads every member's clock on each clock tick and the group is
+exhausted on the first tick where `used` is C or more, so it passes C by at
+most one tick plus reaction (L1 + L2).
+
+Under `-m timer` (the only mechanism before 2026-11-30) the core arms kernel
+timers instead. For a group
 with N timer-mode members and `remaining = C − used`, each member's timer is
 armed for `remaining / N` of its own CPU time. When any timer fires, the core
 re-reads every member's clock, recomputes `remaining`, and re-arms the
-timers. When `remaining` is 0 or less, the group is exhausted. The split
-never lets the group pass C by more than one tick plus reaction (L1 + L2),
-because the sum of the armed amounts never exceeds `remaining`.
+timers. When `remaining` is 0 or less, the group is exhausted. The sum of
+the armed amounts never exceeds `remaining`, but each timer fires up to two
+ticks late on QNX 8.0, so in this mode the group can pass C by two ticks plus
+reaction.
 
 **Demotion.** On exhaustion the core walks the threads of every member
 (`plat->threads`) and, for each thread whose `real_prio > bg_prio`:
@@ -233,8 +253,8 @@ Assumptions (each one is checked or flagged in every run):
 
 Leak per window for group g:
 
-    L_g = C_g + Bc_g + P + R_cap            (timer mode)
-    L_g = C_g + Bc_g + 2P + R_cap           (poll mode)
+    L_g = C_g + Bc_g + P + R_cap            (default: clocks read on every tick)
+    L_g = C_g + Bc_g + 2P + R_cap           (budgetd -m timer: kernel CPU-time timers)
 
 Interference on the loop over any interval of length x. With fixed windows,
 at most ceil(x/W_g) + 1 windows of group g overlap the interval:
@@ -276,26 +296,87 @@ that the result is a true fixed point and grows with every input.
 | Wakeup bound B | **J0 + 7 ms** | least fixed point of x = J0 + Σ (ceil(x/W)+1) × L; with one group and J0 < 3 ms that is J0 + 2 × 3.5 |
 | Response bound | **J0 + 8 ms ≤ T** | schedulable while J0 ≤ 2 ms |
 | Escape pass rule | B + 6.5 ms | B + S + P + R_cap |
-| Poll-mode pass rule (S7) | J0 + 9 ms | J0 + 2 × (2 + 2 + 0.5) |
+| Kernel-timer pass rule (S7, `budgetd -m timer`) | J0 + 9 ms | J0 + 2 × (2 + 2 + 0.5) |
+| S11 and every attack that uses `send`: groups "hungry" and "shared" | 10 ms, 0.5 ms, 0 each | two groups are charged, so each gets a quarter of the single-group budget; L = 2 ms each |
+| S11 wakeup bound | **J0 + 8 ms** | J0 + 2 groups × 2 windows × 2 ms; the response bound is J0 + 9 ms, schedulable while J0 ≤ 1 ms |
 
 What is pre-registered is the formula and every input in this table except
 J0, in a commit made before any VM run (its hash is quoted in the README and
 the submission form). J0 is then measured once, in S0, and every pass rule is
 computed from it with `budget bound`. We report B as a number only after that
 measurement, together with the J0 it came from. Example: with J0 = 0.2 ms,
-B = 7.2 ms, the response bound is 8.2 ms, the escape rule 13.7 ms and the poll
-rule 9.2 ms.
+B = 7.2 ms, the response bound is 8.2 ms, the escape rule 13.7 ms and the
+kernel-timer rule 9.2 ms.
 | Priorities | loop FIFO 20, hog FIFO 30, bg 5, Budgetd 60 | the hog outranks the loop, so the cap is what protects it |
 | CPU layout | Budgetd on CPU 0, loop and hog on CPU 1 | keeps Budgetd's own work out of the loop's CPU |
 
 Pass rule for S2 and S11 arm (c): 0 deadline misses and a maximum wakeup
 delay of B or less over 10 minutes.
 
-### 5.4 VM caveat
+### 5.3.1 What was registered again on 2026-11-30, and why
 
-The test machine is a VMware guest. The host can deschedule a vCPU, and the
-guest cannot see that happen. The model does not cover it (L11), and the
-result is not excused when it happens:
+The first registration (commit `8751de4`, 2026-11-28) said: "a CPU-time timer
+on a member's process clock fires less than one tick after the budget is
+used, so L = C + Bc + P + R_cap; a member that has to be polled costs one
+more tick". `docs/day1-probes.md` also registered what would happen if probe
+D1 found that to be false: "measure the real tail and put it in the bound, or
+the claim fails openly".
+
+D1 found it false on QNX 8.0.0 (`evidence/day1/`, development run). With the
+spinning process pinned to one CPU, a process CPU-time timer fired between
+about 1.5 and 2.4 ms after the budget was used, against a limit of
+P + R_cap = 1.5 ms. Probe D4 was written the same day to compare three ways
+of asking, 300 trials for each of four budgets, each trial starting at a
+different point inside a tick:
+
+| Method | Worst overshoot (limit 1.5 ms) |
+|---|---|
+| timer on the process CPU-time clock | 2.58 ms (FAIL for 3 of 4 budgets) |
+| timer on one thread's CPU-time clock | 1.28 ms |
+| a timer for every tick, reading the process clock | 1.03 ms |
+
+So, in a new commit made before any S scenario ran on the QNX guest:
+
+- **Mechanism.** Budgetd reads every member's clock on every tick. The kernel
+  timer is still there as `budgetd -m timer`, for comparison (S7).
+- **Formulas.** Reading on every tick is now the one-tick line and the kernel
+  timer the two-tick line. Before, it was the other way round.
+- **Not changed.** C, W, P, R_cap, S, the fixed-point formula, the pass rules
+  and every demo number: L = 3.5 ms and B = J0 + 7 ms, as registered on
+  2026-11-28. The original claim about the kernel timer is withdrawn, not
+  defended.
+- **What a strict reading of the old registration says.** The old text
+  priced any polling at two ticks, which would make B = J0 + 9 ms for the new
+  default. The old poll asked for "now + one tick" and so could come two
+  ticks on; the new one asks for the next tick, and D4 measured it at 1.03 ms
+  worst. We claim one tick for it and say here that this is a claim made
+  after seeing D4, not before. To keep the first registration honest, S2 is
+  also run under `budgetd -m timer`, the mechanism it was written for, and
+  judged against its original rule B = J0 + 7 ms; that result is reported
+  whatever it is.
+- **Cost.** Budgetd wakes once per tick for each group that is not demoted
+  (S9 measures its CPU use). A poll that lands just before the budget is used
+  sees it one tick later, so a group typically runs C plus most of a tick.
+
+The simulator was changed to match in the same commit: it polls by default,
+and its model of the process timer delivers the pulse one tick after the tick
+that sees the time used.
+
+### 5.4 Virtual machine caveat
+
+The test machine is a QEMU 10.2 guest run with KVM inside WSL2 on Windows 11.
+The guest's virtual CPUs are threads of a Linux virtual machine that is
+itself a Hyper-V guest, so they are virtualized twice, and other work on the
+PC can take them away. The guest cannot see that happen. The model does not
+cover it (L11), and the result is not excused when it happens:
+
+- **Canary.** `canary` (target/tools/canary.c) runs next to every scenario,
+  S0 included: one FIFO 63 thread on the loop's CPU that sleeps to every tick
+  and records how late it woke. No capped thread can delay it and Budgetd
+  never touches it, so its lateness is the guest's own noise. Every bound
+  result is reported with the canary's worst lateness in the same run, and a
+  late loop release is only called host-caused when the canary was late in
+  the same 10 ms.
 
 - **Stall detector.** Each window timer knows its planned expiry. Lateness
   above P + R_cap marks that window as `stalled` in the event log. The loop
@@ -305,9 +386,10 @@ result is not excused when it happens:
   columns: all windows, and windows not flagged as stalled. The headline
   number is the "all windows" column. A run with stalls says so in its
   title.
-- **Setup steps that reduce stalls** (`docs/windows-runbook.md`): 2 vCPUs
-  with "reserve all guest memory", no other VMs running, Windows power plan
-  "High performance", and the host's antivirus scan paused during runs.
+- **Setup steps that reduce stalls** (`docs/windows-runbook.md`): no other
+  guest running, each QEMU virtual-CPU thread pinned to its own host CPU with
+  `taskset`, Windows power plan "High performance", and the host's antivirus
+  scan paused during runs.
 
 ## 6. Named scenario: the IPC flood (S11)
 
@@ -336,7 +418,7 @@ Budgetd runs the attack in three arms, with the same loop and server each time:
 | Arm | Setup | Prediction | Pass rule |
 |-----|-------|------------|-----------|
 | (a) | The hog alone in group "hungry" (C = 2 ms / W = 10 ms) | **Fails.** The hog's clock never reaches C, so the cap never fires, and the loop misses | Reported as an expected failure. The loop must miss, otherwise the attack did not reproduce |
-| (b) | The server joined as a member of group "shared" (`budget join -s`), plain demotion | **Relapses.** Budgetd demotes the server, and the next message lifts it back to the hog's 30 | Expected failure, measured: `priority ≠ real_priority` on server threads |
+| (b) | The server joined as a member of group "shared" (`budget join -s`), plain demotion | **Relapses.** Budgetd demotes the server, and the next message lifts it back to the hog's 30 | Expected failure, measured: the server's `priority` is back at 30. Probe D3 on QNX 8.0 showed that `real_priority` goes back to 30 as well, so the two fields cannot tell a relapsed server from a restored one (the design first predicted `priority ≠ real_priority`) |
 | (c) | Same as (b), plus `demote_senders = 1` | **Holds.** When "shared" is exhausted, Budgetd also demotes every thread of every member of every other group until the window of "shared" ends (section 6.1). The hog now sends at 5, so the server inherits 5 | 0 misses, max delay ≤ B |
 
 Who (c) lowers. Every thread of every member of every other group, at the
@@ -885,15 +967,16 @@ also runs on the Mac.
 | S4 | 50-thread spawn burst at explicit priority 40 | escape time ≤ S + P + R_cap; max delay ≤ B + S + P + R_cap |
 | S5 | `fork 10` | every child joined within one window; max delay ≤ B + S + P + R_cap |
 | S6 | Window-edge bursts | max delay ≤ B |
-| S7 | Hog owns its own CPU-time timer (poll mode) | max delay ≤ the poll rule (J0 + 9 ms) |
+| S7 | `budgetd -m timer`, and the hog owns its own CPU-time timer (EAGAIN fallback) | max delay ≤ the kernel-timer rule (J0 + 9 ms) |
 | S8 | `kill -9` budgetd mid-demotion, then restart | no thread left at bg longer than one window after restart |
 | S9 | Budgetd's own CPU at 1, 4, 16 groups | reported |
 | S10 | AI red team, 50 attacks | 0 unexplained breaches in the final run |
-| S11 | IPC flood, arms (a), (b), (c) | (a) and (b) fail as predicted; (c) 0 misses, max delay ≤ B |
+| S11 | IPC flood, arms (a), (b), (c); groups of 0.5 ms each (section 5.3) | (a) and (b) fail as predicted; (c) 0 misses, max delay ≤ J0 + 8 ms |
 
 Every scenario runs in the simulator on every `make test` with simulator
-parameters. Every scenario runs on the VM in the Windows phase
-(`docs/windows-runbook.md`).
+parameters. Every scenario runs on the QNX 8.0 guest (QEMU/KVM inside WSL2)
+with `scripts/qnx/run_scenario.sh` (`docs/windows-runbook.md`), with `canary`
+running next to it.
 
 ## 15. Repository layout
 

@@ -1,8 +1,12 @@
-# S7 - the hog already owns a timer on its own CPU clock, so budgetd's
-# timer_create gets EAGAIN and the group falls back to polling every tick.
-# The bound then counts two ticks of reaction (the poll rule).
+# S7 - budgetd -m timer (one kernel CPU-time timer per member, the mechanism
+# used before 2026-11-30), with a hog that already owns a timer on its own
+# CPU clock: budgetd's timer_create gets EAGAIN and that member is polled on
+# every tick instead. The bound counts two ticks for every group in timer
+# mode, because a process CPU-time timer fires up to two ticks late on QNX 8.0
+# (probes D1 and D4).
 name = S7
 seconds = 10
+mode = timer
 phase = random
 group = hungry window=10ms budget=2ms critical=0 bg=5
 hog = hog prio=30 cpus=1 join=hungry own_timer=1 prog=spawn 8 inherit { repeat forever { spin 60s } }

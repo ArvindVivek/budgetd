@@ -56,7 +56,7 @@ static int g_verbose;
 static void usage(void)
 {
     fputs("usage: budgetd [-f FILE] [-P PRIO] [-C CPU] [-t TICK] [-r RCAP] [-p PROTECT]\n"
-          "               [-l T,E,J0] [-n] [-v]\n"
+          "               [-l T,E,J0] [-m poll|timer] [-n] [-v]\n"
           "  -f FILE     config file applied at start (same lines as /dev/budget/ctl)\n"
           "  -P PRIO     budgetd's own FIFO priority (default 60)\n"
           "  -C CPU      CPU budgetd runs on (default 0)\n"
@@ -64,6 +64,9 @@ static void usage(void)
           "  -r RCAP     slowest acceptable demotion before a breach event (default 500us)\n"
           "  -p PROTECT  lowest protected priority; groups must sit below it (default 20, 0 = off)\n"
           "  -l T,E,J0   reference loop for admission (default 10ms,1ms,200us)\n"
+          "  -m MODE     poll (default): read every member's CPU clock on every tick;\n"
+          "              timer: one kernel CPU-time timer per member (fires up to two\n"
+          "              ticks late on QNX 8.0, so every bound counts one more tick)\n"
           "  -n          keep all abilities (debugging only; skips the lockdown)\n"
           "  -v          also print every event line on stdout\n",
           stderr);
@@ -250,6 +253,10 @@ int main(int argc, char **argv)
         } else if (strcmp(a, "-l") == 0) {
             loop_arg(v, &opts.loop);
             i++;
+        } else if (strcmp(a, "-m") == 0 && v &&
+                   (strcmp(v, "poll") == 0 || strcmp(v, "timer") == 0)) {
+            opts.kernel_timer = strcmp(v, "timer") == 0;
+            i++;
         } else if (strcmp(a, "-n") == 0) {
             lockdown = 0;
         } else if (strcmp(a, "-v") == 0) {
@@ -347,8 +354,8 @@ int main(int argc, char **argv)
     dispatch_context_t *ctp = dispatch_context_alloc(dpp);
     if (!ctp)
         die("dispatch_context_alloc");
-    fprintf(stderr, "budgetd: ready (prio %d, cpu %d, tick %lld us)\n", prio, cpu,
-            (long long)(opts.tick_ns / 1000));
+    fprintf(stderr, "budgetd: ready (prio %d, cpu %d, tick %lld us, mode %s)\n", prio, cpu,
+            (long long)(opts.tick_ns / 1000), opts.kernel_timer ? "timer" : "poll");
     for (;;) {
         dispatch_context_t *next = dispatch_block(ctp);
         if (!next) {

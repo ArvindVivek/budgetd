@@ -624,6 +624,14 @@ static void evaluate(budget_core_t *c, group_t *g, int64_t t0)
     arm_timers(c, g, limit(g) - used);
 }
 
+/* The first clock tick after t. A poll asked for at "t + one tick" would
+ * come two ticks later on QNX: a timer expires on the first tick at or after
+ * its time, and t is always a little past a tick. */
+static int64_t next_tick(const budget_core_t *c, int64_t t)
+{
+    return (t / c->o.tick_ns + 1) * c->o.tick_ns;
+}
+
 static int add_member(budget_core_t *c, group_t *g, const plat_proc_t *pi, uint32_t kind,
                       const char *how)
 {
@@ -638,11 +646,15 @@ static int add_member(budget_core_t *c, group_t *g, const plat_proc_t *pi, uint3
     int64_t cpu;
     if (c->p->proc_cpu_ns(c->p->ctx, m.pid, &cpu) != 0)
         return ESRCH;
-    if (g->cfg.mode == BUDGET_MODE_DEMOTE) {
+    int fallback = 0;
+    if (g->cfg.mode == BUDGET_MODE_DEMOTE && !c->o.kernel_timer) {
+        m.polled = 1;
+    } else if (g->cfg.mode == BUDGET_MODE_DEMOTE) {
         int err = c->p->cpu_timer_create(c->p->ctx, m.pid, m.cookie, &m.timer);
         if (err == EAGAIN) {
             m.timer = NULL;
             m.polled = 1;
+            fallback = 1;
         } else if (err) {
             return err;
         }
@@ -653,11 +665,12 @@ static int add_member(budget_core_t *c, group_t *g, const plat_proc_t *pi, uint3
     emit(c, g->cfg.name, "join", "pid=%d kind=%s", (int)m.pid, how);
     if (m.polled) {
         g->npoll++;
-        emit(c, g->cfg.name, "poll", "pid=%d", (int)m.pid);
+        if (fallback)
+            emit(c, g->cfg.name, "poll", "pid=%d", (int)m.pid);
         if (g->state == BUDGET_ST_ARMED)
             g->state = BUDGET_ST_POLL;
         if (g->npoll == 1 && g->state != BUDGET_ST_DEMOTED)
-            c->p->wake_at(c->p->ctx, BUDGET_PULSE_POLL, token(c, g), now(c) + c->o.tick_ns);
+            c->p->wake_at(c->p->ctx, BUDGET_PULSE_POLL, token(c, g), next_tick(c, now(c)));
     }
     if (g->cfg.mode == BUDGET_MODE_SPORADIC)
         sporadic_member(c, g, mp);
@@ -721,7 +734,7 @@ static void on_window(budget_core_t *c, group_t *g)
     if (g->cfg.mode == BUDGET_MODE_DEMOTE) {
         arm_timers(c, g, g->cfg.budget_ns);
         if (g->npoll)
-            c->p->wake_at(c->p->ctx, BUDGET_PULSE_POLL, tok, t + c->o.tick_ns);
+            c->p->wake_at(c->p->ctx, BUDGET_PULSE_POLL, tok, next_tick(c, t));
     } else {
         for (int i = 0; i < g->nm; i++)
             sporadic_member(c, g, &g->m[i]);
@@ -757,7 +770,7 @@ static void on_poll(budget_core_t *c, group_t *g)
         return;
     evaluate(c, g, now(c));
     if (g->npoll && g->state != BUDGET_ST_DEMOTED)
-        c->p->wake_at(c->p->ctx, BUDGET_PULSE_POLL, token(c, g), now(c) + c->o.tick_ns);
+        c->p->wake_at(c->p->ctx, BUDGET_PULSE_POLL, token(c, g), next_tick(c, now(c)));
 }
 
 static void on_exhausted(budget_core_t *c, int32_t cookie)
@@ -943,7 +956,7 @@ static int admit(const budget_core_t *c, const budget_group_cfg_t *cand, int slo
         bg[n].window_ns = f->window_ns;
         bg[n].budget_ns = f->budget_ns;
         bg[n].critical_ns = f->critical_ns;
-        bg[n].poll = g->npoll > 0;
+        bg[n].extra_tick = c->o.kernel_timer != 0;
         if (f->window_ns > maxw)
             maxw = f->window_ns;
         n++;
@@ -952,7 +965,7 @@ static int admit(const budget_core_t *c, const budget_group_cfg_t *cand, int slo
         bg[n].window_ns = cand->window_ns;
         bg[n].budget_ns = cand->budget_ns;
         bg[n].critical_ns = cand->critical_ns;
-        bg[n].poll = 0;
+        bg[n].extra_tick = c->o.kernel_timer != 0;
         n++;
     }
     bound_sys_t s = { c->o.tick_ns, c->o.reaction_cap_ns, maxw / 2 };
@@ -1140,6 +1153,7 @@ static void fill_info(const budget_core_t *c, const group_t *g, budget_info_t *o
     out->last_window_ns = g->last_window_ns;
     out->max_overshoot_ns = g->max_overshoot_ns;
     out->max_reaction_ns = g->max_reaction_ns;
+    out->extra_tick = c->o.kernel_timer != 0;
 }
 
 int core_info(const budget_core_t *c, const char *name, budget_info_t *out)
@@ -1203,7 +1217,7 @@ int core_bound_groups(const budget_core_t *c, bound_group_t *out, int cap)
         out[k].window_ns = g->cfg.window_ns;
         out[k].budget_ns = g->cfg.budget_ns;
         out[k].critical_ns = g->cfg.critical_ns;
-        out[k].poll = g->npoll > 0;
+        out[k].extra_tick = c->o.kernel_timer != 0;
     }
     return c->ngroups;
 }

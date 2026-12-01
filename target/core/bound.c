@@ -19,7 +19,7 @@ int64_t bound_leak_ns(const bound_group_t *g, const bound_sys_t *s)
     if (!g || !s || g->window_ns <= 0 || g->budget_ns < 0 || g->critical_ns < 0 ||
         s->tick_ns <= 0 || s->reaction_ns < 0)
         return -1;
-    int64_t ticks = g->poll ? 2 : 1;
+    int64_t ticks = g->extra_tick ? 2 : 1;
     return g->budget_ns + g->critical_ns + ticks * s->tick_ns + s->reaction_ns;
 }
 
@@ -120,7 +120,7 @@ size_t bound_explain(char *buf, size_t cap, const bound_group_t *g, int n,
         APPEND("group %d: C = ", i); APPEND_MS(g[i].budget_ns);
         APPEND(" ms, Bc = "); APPEND_MS(g[i].critical_ns);
         APPEND(" ms, W = "); APPEND_MS(g[i].window_ns);
-        APPEND(" ms, %s -> leak L = ", g[i].poll ? "poll" : "timer");
+        APPEND(" ms, %s -> leak L = ", g[i].extra_tick ? "kernel timer" : "tick poll");
         APPEND_MS(r->leak_ns[i]); APPEND(" ms per window\n");
     }
     APPEND("loop: T = "); APPEND_MS(loop->period_ns);

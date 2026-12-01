@@ -23,7 +23,7 @@
 #define BUDGET_MAX_MEMBERS 64   /* processes per group */
 
 /* Window limits. The lower bound is 2 ticks at the default 1 ms tick so the
- * timer overshoot (at most one tick) cannot exceed half a window. */
+ * overshoot of a tick poll (at most one tick) cannot exceed half a window. */
 #define BUDGET_WINDOW_MIN_NS  (2LL * 1000 * 1000)
 #define BUDGET_WINDOW_MAX_NS  (1000LL * 1000 * 1000)
 #define BUDGET_WINDOW_DEF_NS  (100LL * 1000 * 1000)   /* same default as APS */
@@ -37,7 +37,8 @@ typedef enum {
     BUDGET_ST_ARMED    = 0,  /* members at their own priority, timer armed */
     BUDGET_ST_CRITICAL = 1,  /* normal budget used; only critical threads still at own priority */
     BUDGET_ST_DEMOTED  = 2,  /* every member thread at bg_prio until the next window edge */
-    BUDGET_ST_POLL     = 3   /* like ARMED, but a member's CPU clock already had a timer (EAGAIN) */
+    BUDGET_ST_POLL     = 3   /* like ARMED, with a member whose CPU clock budgetd reads on every
+                                tick: every member by default, an EAGAIN one in kernel-timer mode */
 } budget_state_t;
 
 /* What a group does when it runs out of its critical budget too
@@ -91,6 +92,8 @@ typedef struct {
     int64_t  last_window_ns;   /* CPU used in the previous complete window */
     int64_t  max_overshoot_ns; /* worst (used - budget - critical) seen in any window */
     int64_t  max_reaction_ns;  /* worst pulse-arrival to last-thread-demoted time */
+    uint32_t extra_tick;       /* 1 = budgetd runs in kernel-timer mode: L counts 2 ticks */
+    uint32_t reserved;
 } budget_info_t;
 
 /* Binary command numbers for devctl on /dev/budget/ctl. */

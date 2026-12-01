@@ -150,6 +150,7 @@ static void test_admission(void)
      * + 100000 is exactly 100% and admitted, 650000 is not. */
     fake_init();
     core_opts_t o = fake_opts();
+    o.kernel_timer = 0;   /* the arithmetic below is for the default mode, L = C + P + R_cap */
     o.loop.period_ns = MS(10);
     o.loop.work_ns = MS(1);
     o.loop.jitter_ns = MS(0.2);
@@ -496,7 +497,7 @@ static void test_poll_mode(void)
     CHECK_I64(at, FAKE_T0 + MS(1));
     bound_group_t b[2];
     CHECK_I64(core_bound_groups(c, b, 2), 1);
-    CHECK_I64(b[0].poll, 1);
+    CHECK_I64(b[0].extra_tick, 1);
     fake_run(c, 100, 1, MS(1), MS(1));
     CHECK_I64(info_of(c, "hungry").state, BUDGET_ST_POLL);
     CHECK(fake_wake_pending(BUDGET_PULSE_POLL, TOK0, &at));
@@ -513,6 +514,73 @@ static void test_poll_mode(void)
     CHECK_I64(core_leave(c, &j), 0);
     CHECK_I64(info_of(c, "hungry").state, BUDGET_ST_ARMED);
     CHECK(!fake_wake_pending(BUDGET_PULSE_POLL, TOK0, NULL));
+    core_free(c);
+}
+
+/* The default since 2026-11-30: no kernel CPU-time timer at all, every
+ * member's clock is read on every tick. */
+static void test_poll_every_tick_is_the_default(void)
+{
+    fake_init();
+    core_opts_t o = fake_opts();
+    o.kernel_timer = 0;
+    budget_core_t *c = core_new(fake_plat(), &o);
+    budget_group_cfg_t g = fake_cfg("hungry", MS(10), MS(2), 5);
+    CHECK_I64(core_create(c, &g), 0);
+    CHECK_I64(info_of(c, "hungry").state, BUDGET_ST_ARMED);
+    fake_add_proc(100, 1, 5000);
+    fake_add_thread(100, 1, 30);
+    budget_join_t j = fake_join("hungry", 100, BUDGET_MEMBER_PROCESS);
+    CHECK_I64(core_join(c, &j), 0);
+    CHECK_I64(info_of(c, "hungry").state, BUDGET_ST_POLL);
+    CHECK_I64(info_of(c, "hungry").extra_tick, 0);
+    CHECK_I64(fake_timer_count(), 0);                    /* no kernel timer was asked for */
+    CHECK_I64(fake_event_has("event=poll"), 0);          /* that event means EAGAIN */
+    int64_t at = 0;
+    CHECK(fake_wake_pending(BUDGET_PULSE_POLL, TOK0, &at));
+    CHECK_I64(at, FAKE_T0 + MS(1));
+    bound_group_t b[2];
+    CHECK_I64(core_bound_groups(c, b, 2), 1);
+    CHECK_I64(b[0].extra_tick, 0);
+    /* 1 ms used: still running, next poll one tick on. */
+    fake_run(c, 100, 1, MS(1), MS(1));
+    CHECK_I64(info_of(c, "hungry").state, BUDGET_ST_POLL);
+    CHECK_I64(prio(100, 1), 30);
+    CHECK(fake_wake_pending(BUDGET_PULSE_POLL, TOK0, &at));
+    CHECK_I64(at, FAKE_T0 + MS(2));
+    /* 2 ms used: demoted on this tick, polling stops until the window. */
+    fake_run(c, 100, 1, MS(1), MS(1));
+    CHECK_I64(info_of(c, "hungry").state, BUDGET_ST_DEMOTED);
+    CHECK_I64(prio(100, 1), 5);
+    CHECK(!fake_wake_pending(BUDGET_PULSE_POLL, TOK0, NULL));
+    fake_run(c, 0, 0, MS(8), MS(8));
+    CHECK_I64(info_of(c, "hungry").state, BUDGET_ST_POLL);
+    CHECK_I64(prio(100, 1), 30);
+    CHECK(fake_wake_pending(BUDGET_PULSE_POLL, TOK0, &at));
+    CHECK_I64(at, FAKE_T0 + MS(11));
+    core_free(c);
+}
+
+/* A poll is asked for at the next tick, not one tick after now: on QNX a
+ * timer set for "a little past a tick, plus one tick" expires two ticks on. */
+static void test_poll_wakes_on_the_next_tick(void)
+{
+    fake_init();
+    core_opts_t o = fake_opts();
+    o.kernel_timer = 0;
+    budget_core_t *c = core_new(fake_plat(), &o);
+    budget_group_cfg_t g = fake_cfg("hungry", MS(10), MS(2), 5);
+    CHECK_I64(core_create(c, &g), 0);
+    fake_add_proc(100, 1, 5000);
+    fake_add_thread(100, 1, 30);
+    fake_run(c, 0, 0, MS(0.3), MS(0.3));                 /* 0.3 ms past a tick */
+    budget_join_t j = fake_join("hungry", 100, BUDGET_MEMBER_PROCESS);
+    CHECK_I64(core_join(c, &j), 0);
+    int64_t at = 0;
+    CHECK(fake_wake_pending(BUDGET_PULSE_POLL, TOK0, &at));
+    CHECK_I64(at % MS(1), 0);
+    CHECK(at - (FAKE_T0 + MS(0.3)) <= MS(1));
+    CHECK(at > FAKE_T0 + MS(0.3));
     core_free(c);
 }
 
@@ -835,6 +903,8 @@ const tt_case_t group_cases[] = {
     { "group/window_restore_and_changed", test_window_restore_and_changed },
     { "group/window_stall_and_skip_ahead", test_window_stall_and_skip_ahead },
     { "group/poll_mode", test_poll_mode },
+    { "group/poll_every_tick_is_the_default", test_poll_every_tick_is_the_default },
+    { "group/poll_wakes_on_the_next_tick", test_poll_wakes_on_the_next_tick },
     { "group/sporadic_mode", test_sporadic_mode },
     { "group/child_auto_join", test_child_auto_join },
     { "group/child_of_demoted_group_lowered_at_once", test_child_of_demoted_group_lowered_at_once },

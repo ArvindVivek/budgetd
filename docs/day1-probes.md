@@ -1,13 +1,16 @@
 # Day-1 probes
 
-Three small C programs settle the questions the design cannot answer from
-the documentation alone. Run them first on the QNX 8.0 VM, before building
-Budgetd itself. Each one answers a design decision, and each failure has a
+Five small C programs settle the questions the design cannot answer from
+the documentation alone. D1 to D3 were written before any QNX machine
+existed; D4 and D5 were added on 2026-11-30 to pin down two things the first
+run showed. Run them first on the QNX 8.0 guest (QEMU/KVM inside WSL2),
+before running Budgetd itself. The results of the first run are at the end
+of this file. Each one answers a design decision, and each failure has a
 planned fallback, so a bad result changes the plan without stopping it.
 
-Build on Windows (QNX SDP 8.0 environment loaded): `make qnx`. The binaries
-land in `build/qnx/`. Copy them to the VM and run them as root
-(`docs/windows-runbook.md` step 4).
+Build in WSL (QNX SDP 8.0 environment loaded): `make qnx`. The binaries
+land in `build/qnx/`. Copy them to the guest and run them as root with
+`scripts/qnx/run_probes.sh` (`docs/windows-runbook.md`).
 
 Output format, one line per check, easy to grep:
 
@@ -16,18 +19,23 @@ Output format, one line per check, easy to grep:
 Save the full output of each probe as `evidence/day1/<probe>.txt`, plus the
 CSV lines from D1 as `evidence/day1/p1_overshoot.csv`.
 
-On the Mac, `make check-qnx` parses all three files against
+On any host, `make check-qnx` parses all five files against
 `tests/qnx_shim/` (our own transcription of the documented prototypes), so
-argument counts and names are checked before the VM exists. That check proves
+argument counts and names are checked before a QNX machine exists. That check proves
 nothing about behavior. That is what these probes are for.
 
 ## D1: `p1_cputimer` (CPU-time timer on another process)
 
-Usage: `p1_cputimer [iterations]` (default 200). It forks a victim at FIFO 10
-that spins, and arms a 2 ms CPU-time budget on the victim's process clock,
-`iterations` times. It runs two phases: `pinned1` (one victim thread on CPU 1)
-and `unpinned4` (four threads, free to use any CPU). The probe itself runs at
-FIFO 50 on CPU 0.
+Usage: `p1_cputimer [iterations]` (default 200). It forks a victim that
+spins, and arms a 2 ms CPU-time budget on the victim's process clock,
+`iterations` times. It runs two phases: `pinned1` (one spinning thread on
+CPU 1) and `unpinned4` (four spinning threads, free to use any CPU). The
+probe itself runs at FIFO 50 on CPU 0.
+
+Since 2026-11-30 the victim's main thread only waits, at FIFO 10, and the
+spinning is done by extra threads at FIFO 9. In the first layout the main
+thread was one of four FIFO 10 spinners; that process could not be killed
+and the guest stopped answering, four times (see D5).
 
 | Check | PASS means | FAIL means | Answers |
 |-------|------------|------------|---------|
@@ -96,10 +104,11 @@ procfs every 10 ms.
 | Check | PASS means | FAIL means | Answers |
 |-------|------------|------------|---------|
 | `phase` | INFO per phase: misses, max lateness, wakes | — | raw numbers for the report |
-| `baseline_clean` | 0 misses in `quiet` | misses with no attack | the VM is too noisy; fix setup first |
+| `baseline_clean` | 0 misses in `quiet` | misses with no attack | the guest is too noisy; fix setup first |
 | `flood_starves_loop` | misses in `flood` (the attack reproduces) | no misses | S11 needs a stronger flood (raise `work_us`) |
 | `attacker_clock_tiny` | flooder CPU × 10 < server CPU | the flooder's clock grows | S11 arm (a) prediction |
-| `server_demotion_relapses` | after demoting the server, its `priority` goes above 5 while `real_priority` stays 5 | no relapse | S11 arm (b) prediction; the inheritance model in the simulator |
+| `server_demotion_relapses` | after demoting the server, its `priority` goes above 5 again | no relapse | S11 arm (b) prediction; the inheritance model in the simulator |
+| `relapse_keeps_real_priority` | INFO: whether `real_priority` stays 5 during the relapse (the design predicted it would) | — | whether a demoted server can be told from a restored one by reading `real_priority` |
 | `blocked_pid_names_server` | send-blocked flooder threads show `blocked.connect.pid` equal to the server's pid | the field is wrong or empty | information only since 2026-11-30: `demote_senders` no longer reads this field (design 6.1) |
 | `sender_demotion_fixes` | after demoting the flooder, 0 misses and max lateness ≤ B (J0 + 7 ms) | misses remain | S11 arm (c) works at all |
 
@@ -110,10 +119,68 @@ Fallbacks:
   does not look at the field (design 6.1). Still update the shim comment
   marked FROM MEMORY in `tests/qnx_shim/sys/procfs.h` with the real layout.
 - D3 has one flooder thread, so it cannot show the late-sender gap of design
-  6.1. `tests/attacks/001-late-sender.hog` under S11 arm (c) is the VM check
-  for that.
+  6.1. `tests/attacks/001-late-sender.hog` under S11 arm (c) is the check on
+  QNX for that.
 - `sender_demotion_fixes` FAIL → S11 is reported as an open leak, with
   numbers, and L8 stays "not covered" in the honest map.
+
+A phase has 199 releases that can be judged. `missed` is 199 minus the
+releases that ran on time, so a loop that never ran at all counts 199 misses,
+and a wake that carries over from the phase before is charged to that phase.
+
+## D4: `p4_timergrid` (three ways to learn that a budget is used)
+
+Usage: `p4_timergrid [trials]` (default 300). Added 2026-11-30 after D1
+failed `overshoot`. One victim thread spins at FIFO 9 on CPU 1. For budgets
+of 0.5, 2, 3 and 10 ms, and for each of three methods, the probe measures
+how much CPU the victim had used past the budget when the probe learned of
+it. Every trial starts at a different point inside a tick.
+
+| Check | PASS means | FAIL means | Answers |
+|-------|------------|------------|---------|
+| `tick_timer_every_tick` | 2000 pulses of a one-tick periodic `CLOCK_MONOTONIC` timer took 2000 ticks | pulses came slower than one per tick | polling on every tick is possible at all |
+| `overshoot method=process_timer` | worst overshoot < tick + 0.5 ms | it is a tick + 0.5 ms or more | L1 = P for `budgetd -m timer` |
+| `overshoot method=thread_timer` | the same, for a timer on one thread's clock | | whether per-thread timers would be an option |
+| `overshoot method=tick_poll` | the same, reading the process clock on every tick | | L1 = P for the default mode |
+
+CSV lines: `p4,<method>,<budget_us>,<trial>,<overshoot_ns>`.
+
+## D5: `p5_kill` (when does a process of spinning FIFO threads die?)
+
+Added 2026-11-30. Seven shapes of victim, each sent one signal; INFO lines
+only. It is not part of `run_probes.sh`. Every spinner is below priority 10
+or pinned to CPU 1, so the guest stays reachable.
+
+## Results of the first run (2026-11-30, development numbers)
+
+Guest: QNX 8.0.0, 2 virtual CPUs, QEMU 10.2 with KVM inside WSL2 on Windows
+11, with four other guests running on the same PC. Files: `evidence/day1/`.
+
+| Probe | Result |
+|---|---|
+| D1 | Every check passes except `overshoot` (pinned): 1.5 to 2.4 ms past the budget, limit 1.5 ms. Unregistered pulse events are accepted. A second timer on the same clock gets EAGAIN. `ClockId(pid, tid)` works across processes |
+| D2 | All pass, as root and after the ability lockdown. Walk plus demotion of 10 to 13 threads: about 3 us, against R_cap = 500 us. `fork()` fails with EPERM after the lockdown. Threads born while demoted come up at the demoted priority |
+| D3 | All pass. The flood starves the loop completely (199 of 199 releases missed) while the flooder's own clock shows 1.3 ms of CPU against the server's 2.0 s. Demoting the server alone does nothing. Demoting the sender gives 0 misses. One prediction was wrong: `real_priority` is raised by a receive too |
+| D4 | The tick timer fires on every tick. Process timer: worst 2.58 ms, FAIL for 3 of 4 budgets. Thread timer: worst 1.28 ms. Tick poll: worst 1.03 ms |
+| D5 | A victim whose main thread waits always died within 10 ms. A victim whose main thread spins next to equal-priority FIFO siblings was still alive after 3 s in one of two runs when pinned, and in both runs when unpinned with more spinners than CPUs |
+
+What was done about it:
+
+- D1 `overshoot` FAIL. The registered fallback was "measure the real tail,
+  add it to the leak as a measured term, and say so; the pre-registered B
+  stays as the published claim, so the claim fails openly rather than
+  moving". The tail is measured (D4). The claim that a kernel CPU-time timer
+  gives L = C + P + R_cap is withdrawn. Budgetd now reads the clocks on every
+  tick, the bound was registered again before any scenario ran (design
+  5.3.1), and S2 is also run under `budgetd -m timer` against the original B
+  so that the original mechanism's result is on the record.
+- D3 `real_priority`. Design section 6 arm (b) is corrected. Nothing in
+  Budgetd depended on it: `demote_senders` lowers every capped thread and
+  does not read the field.
+- D5. The hog ends itself from a priority-63 watchdog thread as well as
+  `alarm()`, and the probes' victims keep a waiting main thread. A QNX
+  system designer should know this independently of Budgetd: SIGKILL is not
+  a remedy for a runaway FIFO process on a CPU it has saturated.
 
 ## After the probes
 

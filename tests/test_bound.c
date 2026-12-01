@@ -33,12 +33,13 @@ static void test_no_groups_is_baseline(void)
     CHECK(r.schedulable);
 }
 
-static void test_poll_mode_costs_one_tick(void)
+static void test_kernel_timer_costs_one_tick(void)
 {
-    bound_group_t timer = { .window_ns = MS(10), .budget_ns = MS(2) };
-    bound_group_t poll = timer;
-    poll.poll = 1;
-    CHECK_I64(bound_leak_ns(&poll, &demo_sys) - bound_leak_ns(&timer, &demo_sys), MS(1));
+    bound_group_t poll = { .window_ns = MS(10), .budget_ns = MS(2) };
+    bound_group_t timer = poll;
+    timer.extra_tick = 1;
+    CHECK_I64(bound_leak_ns(&poll, &demo_sys), MS(3.5));
+    CHECK_I64(bound_leak_ns(&timer, &demo_sys) - bound_leak_ns(&poll, &demo_sys), MS(1));
 }
 
 static void test_critical_budget_adds_to_leak(void)
@@ -120,7 +121,7 @@ static void test_property_fixed_point_and_monotone(void)
             g[i].window_ns = rnd(MS(2), MS(100));
             g[i].budget_ns = rnd(0, g[i].window_ns / 4);
             g[i].critical_ns = 0;
-            g[i].poll = (int)rnd(0, 1);
+            g[i].extra_tick = (int)rnd(0, 1);
         }
         bound_sys_t s = { .tick_ns = MS(1), .reaction_ns = rnd(0, MS(1)), .rescan_ns = MS(5) };
         bound_loop_t l = { .period_ns = MS(20), .work_ns = rnd(0, MS(2)), .jitter_ns = rnd(0, MS(1)) };
@@ -158,7 +159,7 @@ static void test_explain_text(void)
 const tt_case_t bound_cases[] = {
     { "bound/demo_config", test_demo_config },
     { "bound/no_groups_is_baseline", test_no_groups_is_baseline },
-    { "bound/poll_mode_costs_one_tick", test_poll_mode_costs_one_tick },
+    { "bound/kernel_timer_costs_one_tick", test_kernel_timer_costs_one_tick },
     { "bound/critical_budget_adds_to_leak", test_critical_budget_adds_to_leak },
     { "bound/two_groups_sum", test_two_groups_sum },
     { "bound/overloaded_group_not_schedulable", test_overloaded_group_not_schedulable },

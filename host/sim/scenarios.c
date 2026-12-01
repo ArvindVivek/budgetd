@@ -459,6 +459,11 @@ static int apply(sim_cfg_t *c, const char *k, char *v, const char **why)
         c->ncpus = (int)n;
     } else if (!strcmp(k, "tick")) rc = parse_dur(v, 0, &c->tick_ns);
     else if (!strcmp(k, "reaction_cap")) rc = parse_dur(v, 0, &c->reaction_cap_ns);
+    else if (!strcmp(k, "mode")) {
+        if (!strcmp(v, "timer")) c->kernel_timer = 1;
+        else if (!strcmp(v, "poll")) c->kernel_timer = 0;
+        else rc = EINVAL;
+    }
     else if (!strcmp(k, "pulse_cost")) rc = parse_dur(v, 0, &c->pulse_cost_ns);
     else if (!strcmp(k, "call_cost")) rc = parse_dur(v, 0, &c->call_cost_ns);
     else if (!strcmp(k, "budgetd")) { rc = parse_int(v, &n); c->budgetd = n != 0; }
@@ -734,7 +739,8 @@ static void sample(run_t *r)
     for (int i = 0; i < n; i++) {
         if (g[i].window_ns > maxw)
             maxw = g[i].window_ns;
-        if (g[i].poll)
+        budget_info_t gi;
+        if (core_info_at(c, i, &gi) == 0 && gi.state == BUDGET_ST_POLL)
             r->res->poll = 1;
     }
     bound_sys_t sys = { r->cfg->tick_ns, r->cfg->reaction_cap_ns, maxw / 2 };
@@ -877,6 +883,8 @@ static void h_event(sim_t *s, const char *line, void *arg)
     if (!ev)
         return;
     ev += 7;
+    if (!strncmp(ev, "poll ", 5))
+        r->res->poll = 1;   /* a member fell back to polling (EAGAIN) */
     if (!strncmp(ev, "join ", 5) && strstr(ev, "kind=child")) {
         const char *p = strstr(ev, "pid=");
         sim_proc_t *pr = p ? sim_proc(s, (int32_t)atoi(p + 4)) : NULL;
@@ -1181,6 +1189,7 @@ int sim_run(const sim_cfg_t *cfg, const sim_run_opts_t *o, sim_result_t *res)
         memset(&opts, 0, sizeof opts);
         opts.tick_ns = cfg->tick_ns;
         opts.reaction_cap_ns = cfg->reaction_cap_ns;
+        opts.kernel_timer = cfg->kernel_timer;
         opts.protect_prio = cfg->loop ? cfg->loop_prio : 0;
         if (cfg->loop) {
             opts.loop.period_ns = period;

@@ -20,7 +20,7 @@
  *   exhausted  used_us= overshoot_us= reaction_us= threads= senders=
  *   escape     pid= tid= prio=
  *   window     used_us= restored= stalled=0|1 late_us= changed=
- *   poll       pid=                      (a member's clock gave EAGAIN)
+ *   poll       pid=                      (kernel-timer mode: a member's clock gave EAGAIN)
  *   bankrupt   used_us= action=log|cancel|kill
  *   breach     what=reaction reaction_us= cap_us=   (A4 failed on a demotion)
  *   replay     restored= skipped=        (group=- : journal replay at start)
@@ -38,12 +38,17 @@
 typedef struct budget_core budget_core_t;
 
 typedef struct {
-    int64_t     tick_ns;          /* P. Poll mode polls once per tick. */
+    int64_t     tick_ns;          /* P. Every member's CPU clock is read once per tick. */
     int64_t     reaction_cap_ns;  /* R_cap. A demotion slower than this emits a breach event. */
     int32_t     protect_prio;     /* lowest protected loop priority; bg_prio must be below it
                                      (assumption A2). 0 disables the check. */
     bound_loop_t loop;            /* reference loop for the admission check (5.2);
                                      period_ns 0 = check only sum(L/W) <= 1 */
+    int         kernel_timer;     /* 0 (default): read every member's CPU clock on every tick.
+                                     1: one kernel CPU-time timer per member, polling only a
+                                     member whose clock already has a timer (EAGAIN). On QNX
+                                     8.0 that timer fires up to two ticks late, so the bound
+                                     counts one more tick for every group in this mode. */
 } core_opts_t;
 
 /* Allocate a core over a platform. Returns NULL only on out of memory or a

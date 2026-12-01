@@ -435,6 +435,7 @@ typedef struct {
     int64_t  run_ns, tick_ns, reaction_cap_ns, pulse_cost_ns, call_cost_ns;
     uint32_t seed;
     int      ncpus, budgetd, loop, inherit_follow, phase_random, replicate;
+    int      kernel_timer;      /* mode = timer: budgetd -m timer (default 0: poll every tick) */
     int32_t  bd_prio, loop_prio;
     uint32_t bd_mask, loop_mask;
     int64_t  loop_period_ns, loop_work_ns, loop_first_ns;

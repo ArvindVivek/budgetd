@@ -7,11 +7,15 @@
  *     above p_loop at its own priority and drops to bg_prio < p_loop once its
  *     window budget is used.
  *   - In each window W_g a group can run above the loop for at most its leak
- *         L_g = C_g + Bc_g + P + R          (timer mode)
- *         L_g = C_g + Bc_g + 2P + R         (poll mode)
- *     where P is the system tick (the CPU-time timer fires less than one tick
- *     late) and R is the pre-registered cap on budgetd's reaction time
- *     (pulse arrival to last thread demoted).
+ *         L_g = C_g + Bc_g + P + R          (budgetd reads the clock on every tick)
+ *         L_g = C_g + Bc_g + 2P + R         (budgetd -m timer: kernel CPU-time timer)
+ *     where P is the system tick and R is the pre-registered cap on
+ *     budgetd's reaction time (pulse arrival to last thread demoted). Reading
+ *     the clock on every tick sees the budget used less than one tick late.
+ *     A timer on a process CPU-time clock fires up to two ticks late on QNX
+ *     8.0 (probes D1 and D4, evidence/day1), hence the second line.
+ *     Registered again on 2026-11-30; before that the first line was claimed
+ *     for the kernel timer and the second for polling.
  *   - Any interval of length x overlaps at most ceil(x / W_g) + 1 windows,
  *     so the interference is I(x) = sum_g (ceil(x / W_g) + 1) * L_g.
  *   - Wakeup bound B:  smallest x with x = J0 + I(x).
@@ -36,7 +40,7 @@ typedef struct {
     int64_t window_ns;    /* W_g */
     int64_t budget_ns;    /* C_g */
     int64_t critical_ns;  /* Bc_g (0 if no critical budget) */
-    int     poll;         /* 1 if this group's clock is polled (EAGAIN fallback) */
+    int     extra_tick;   /* 1 if the group is watched by a kernel CPU-time timer */
 } bound_group_t;
 
 typedef struct {

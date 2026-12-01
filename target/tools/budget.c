@@ -202,7 +202,7 @@ static int do_bound(const cli_req_t *r)
         g[k].window_ns = info.cfg.window_ns;
         g[k].budget_ns = info.cfg.budget_ns;
         g[k].critical_ns = info.cfg.critical_ns;
-        g[k].poll = info.state == BUDGET_ST_POLL;
+        g[k].extra_tick = info.extra_tick != 0;
         /* budgetd rescans a demoted group every W/2; the slowest one bounds S. */
         if (info.cfg.window_ns / 2 > sys.rescan_ns)
             sys.rescan_ns = info.cfg.window_ns / 2;

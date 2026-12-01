@@ -14,7 +14,7 @@ static void spin_forever(sim_t *s, sim_thread_t *t)
 static sim_t *node(void)
 {
     sim_t *s = sim_new(2, 1, SIM_MS(1));
-    core_opts_t o = { SIM_MS(1), SIM_US(500), 20, { SIM_MS(10), SIM_MS(1), 0 } };
+    core_opts_t o = { SIM_MS(1), SIM_US(500), 20, { SIM_MS(10), SIM_MS(1), 0 }, 0 };
     if (s && sim_bd_start(s, 60, 1, &o) != 0) {
         sim_free(s);
         return NULL;
@@ -110,7 +110,7 @@ static void test_budget_enforced_and_costed(void)
     CHECK_I64(core_info(s->bd.core, "hungry", &in), 0);
     CHECK(in.demotions >= 9);
     CHECK(in.windows >= 9);
-    /* 2 ms per 10 ms window at 30, plus at most one tick of timer latency */
+    /* 2 ms per 10 ms window at 30, plus at most one tick until the next poll */
     CHECK(s->th[tidx].cpu_ns <= 10 * SIM_MS(3));
     /* budgetd's own CPU is 20 us per pulse plus 3 us per priority call */
     int64_t bd = s->th[s->bd.tidx].cpu_ns, extra = bd - s->bd.pulses * SIM_US(20);

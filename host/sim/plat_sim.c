@@ -358,9 +358,14 @@ void sim_bd_tick(sim_t *s)
         const sim_proc_t *p = sim_proc(s, t->pid);
         if (!p || !p->alive)
             continue;
-        if (p->cpu_ns - t->base_cpu >= t->delta) {
+        /* QNX 8.0 fires a process CPU-time timer up to two ticks after the
+         * time is used (probes D1 and D4): the tick that sees it used only
+         * marks the timer, the next tick delivers the pulse. */
+        if (t->armed == 2) {
             t->armed = 0;
             sim_bd_pulse(s, BUDGET_PULSE_EXHAUSTED, t->cookie);
+        } else if (p->cpu_ns - t->base_cpu >= t->delta) {
+            t->armed = 2;
         }
     }
 }

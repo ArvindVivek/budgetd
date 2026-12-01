@@ -333,6 +333,7 @@ core_opts_t fake_opts(void)
     memset(&o, 0, sizeof o);
     o.tick_ns = 1000000;
     o.reaction_cap_ns = 500000;
+    o.kernel_timer = 1;   /* most suites test the kernel-timer path; poll-all has its own cases */
     return o;
 }
 
