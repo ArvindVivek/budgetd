@@ -179,7 +179,7 @@ static int do_show(const cli_req_t *r)
     int n = group_names(names, BUDGET_MAX_GROUPS);
     int rc = 0;
     for (int i = 0; i < n; i++) {
-        snprintf(path, sizeof path, "%s/%s", BUDGET_PATH_ROOT, names[i]);
+        snprintf(path, sizeof path, "%s/%.*s", BUDGET_PATH_ROOT, BUDGET_NAME_MAX, names[i]);
         rc |= print_file(path);
         if (i + 1 < n)
             fputs("\n", stdout);
