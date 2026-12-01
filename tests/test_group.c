@@ -123,7 +123,7 @@ static void test_create_errors(void)
     CHECK_I64(core_delete(c, "hungry"), 0);
     /* 16 groups at 2.5 ms per 100 ms each (25000 ppm) fit; the 17th has no slot. */
     for (int i = 0; i < BUDGET_MAX_GROUPS; i++) {
-        char name[8];
+        char name[16];
         snprintf(name, sizeof name, "g%d", i);
         budget_group_cfg_t s = fake_cfg(name, MS(100), MS(1), 5);
         CHECK_I64(core_create(c, &s), 0);

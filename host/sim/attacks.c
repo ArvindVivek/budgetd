@@ -47,10 +47,10 @@ int sim_attacks_run(const char *dir, const char *setup, int64_t run_ns, uint32_t
         char *text = sim_read_file(path, HOG_MAX_TEXT);
         if (!text) {
             memset(&res, 0, sizeof res);
-            snprintf(res.why, sizeof res.why, "%s: cannot read", path);
+            snprintf(res.why, sizeof res.why, "%.140s: cannot read", path);
         } else if (sim_setup_config(setup, text, path, &cfg, err, sizeof err) != 0) {
             memset(&res, 0, sizeof res);
-            snprintf(res.why, sizeof res.why, "%s", err);
+            snprintf(res.why, sizeof res.why, "%.159s", err);
         } else {
             sim_run_opts_t o;
             sim_run_opts_init(&o);
