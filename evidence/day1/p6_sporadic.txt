@@ -1,0 +1,13 @@
+# Probe D6 (probes/p6_sporadic.c), QNX 8.0 guest under QEMU/KVM inside WSL2,
+# 2026-11-30, two runs a few minutes apart. Development numbers: the host
+# was shared with other running guests.
+# run 1
+PROBE D6 one_thread_2ms INFO threads=1 budget_us=2000 SchedSet_failed=0 errno=0 policy_after=4 prio_after=30 witness_cpu_ms=1446 of_wall_ms=2001
+PROBE D6 eight_threads_2ms_each INFO threads=8 budget_us=2000 SchedSet_failed=0 errno=0 policy_after=4 prio_after=30 witness_cpu_ms=0 of_wall_ms=3700
+PROBE D6 eight_threads_250us_each INFO threads=8 budget_us=250 SchedSet_failed=0 errno=0 policy_after=4 prio_after=30 witness_cpu_ms=546 of_wall_ms=2001
+PROBE D6 control_no_sporadic INFO threads=1 budget_us=0 SchedSet_failed=0 errno=0 policy_after=1 prio_after=30 witness_cpu_ms=0 of_wall_ms=3699
+# run 2
+PROBE D6 one_thread_2ms INFO threads=1 budget_us=2000 SchedSet_failed=0 errno=0 policy_after=4 prio_after=30 witness_cpu_ms=1392 of_wall_ms=2000
+PROBE D6 eight_threads_2ms_each INFO threads=8 budget_us=2000 SchedSet_failed=0 errno=0 policy_after=4 prio_after=30 witness_cpu_ms=0 of_wall_ms=3697
+PROBE D6 eight_threads_250us_each INFO threads=8 budget_us=250 SchedSet_failed=0 errno=0 policy_after=4 prio_after=30 witness_cpu_ms=576 of_wall_ms=2001
+PROBE D6 control_no_sporadic INFO threads=1 budget_us=0 SchedSet_failed=0 errno=0 policy_after=1 prio_after=30 witness_cpu_ms=0 of_wall_ms=3699
