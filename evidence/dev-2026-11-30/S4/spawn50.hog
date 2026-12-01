@@ -1,0 +1,2 @@
+# S4: 50 new threads above the loop (escape attempt)
+spawn 50 prio 40 { repeat forever { spin 10ms } }

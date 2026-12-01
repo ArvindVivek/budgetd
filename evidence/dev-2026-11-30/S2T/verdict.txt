@@ -1,0 +1,1 @@
+S2T (kernel timer, judged by the first registration's B = J0 + 7 ms): 12000 releases, 7 misses, longest start delay 9747079 ns (rule 62992323 ns): FAIL; canary: 121777 wakes, latest 5175829 ns, 223 ticks slept through; NOTE: with J0 = 55992323 ns the response bound is above T, so the no-miss claim does not cover this boot

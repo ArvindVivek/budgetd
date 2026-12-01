@@ -1,0 +1,1 @@
+S11b (expected to fail): 12000 releases, 11908 misses, longest start delay 59019282701 ns (rule 99993000 ns): FAIL; canary: 121994 wakes, latest 2439418 ns, 6 ticks slept through; NOTE: with J0 = 55992323 ns the response bound is above T, so the no-miss claim does not cover this boot

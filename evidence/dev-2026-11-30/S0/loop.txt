@@ -1,0 +1,2 @@
+loop: pid 1794073, priority 20, cpu 1, 60000 jobs
+loop: 60000 jobs, 51 missed the deadline, longest start delay 55992 us, longest response 57055 us

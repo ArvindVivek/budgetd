@@ -1,0 +1,10 @@
+hog: pid 2883610 running /tmp/evidence/S2/hog8.hog at priority 30
+hog: pid 2945050 running /tmp/evidence/S2/hog8.hog at priority 30
+hog: pid 3031066 running /tmp/evidence/S2/hog8.hog at priority 30
+hog: pid 3080218 running /tmp/evidence/S2/hog8.hog at priority 30
+hog: pid 3129370 running /tmp/evidence/S2/hog8.hog at priority 30
+hog: pid 3215386 running /tmp/evidence/S2/hog8.hog at priority 30
+hog: pid 3264538 running /tmp/evidence/S2/hog8.hog at priority 30
+hog: pid 3395610 running /tmp/evidence/S2/hog8.hog at priority 30
+hog: pid 3481626 running /tmp/evidence/S2/hog8.hog at priority 30
+hog: pid 3530778 running /tmp/evidence/S2/hog8.hog at priority 30

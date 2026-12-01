@@ -1,0 +1,2 @@
+# one thread, always running
+repeat forever { spin 10ms }

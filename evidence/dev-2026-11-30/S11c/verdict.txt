@@ -1,0 +1,1 @@
+S11c: 12000 releases, 0 misses, longest start delay 580314 ns (rule 99993000 ns): PASS; canary: 121999 wakes, latest 1165209 ns, 1 ticks slept through; NOTE: with J0 = 55992323 ns the response bound is above T, so the no-miss claim does not cover this boot

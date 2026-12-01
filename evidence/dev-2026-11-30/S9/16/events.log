@@ -1,0 +1,38 @@
+t=1836221787303 group=- event=replay restored=0 skipped=0
+t=1837225798407 group=g1 event=create window_us=100000 budget_us=5000 critical_us=0 bg=5
+t=1837228985013 group=g2 event=create window_us=100000 budget_us=5000 critical_us=0 bg=5
+t=1837233412173 group=g1 event=join pid=7168025 kind=process
+t=1837233482913 group=g3 event=create window_us=100000 budget_us=5000 critical_us=0 bg=5
+t=1837235450979 group=g2 event=join pid=7180315 kind=process
+t=1837237940434 group=g4 event=create window_us=100000 budget_us=5000 critical_us=0 bg=5
+t=1837240237311 group=g1 event=exhausted used_us=5285 overshoot_us=285 reaction_us=49 threads=2 senders=0
+t=1837240758004 group=g3 event=join pid=7196702 kind=process
+t=1837242428988 group=g5 event=create window_us=100000 budget_us=5000 critical_us=0 bg=5
+t=1837246102956 group=g4 event=join pid=7208995 kind=process
+t=1837246233722 group=g2 event=exhausted used_us=5730 overshoot_us=730 reaction_us=38 threads=2 senders=0
+t=1837247268574 group=g6 event=create window_us=100000 budget_us=5000 critical_us=0 bg=5
+t=1837250540108 group=g5 event=join pid=7221284 kind=process
+t=1837251265030 group=g3 event=exhausted used_us=5020 overshoot_us=20 reaction_us=37 threads=2 senders=0
+t=1837252383020 group=g7 event=create window_us=100000 budget_us=5000 critical_us=0 bg=5
+t=1837255733424 group=g6 event=join pid=7233575 kind=process
+t=1837257233779 group=g4 event=exhausted used_us=5920 overshoot_us=920 reaction_us=49 threads=2 senders=0
+t=1837258445479 group=g8 event=create window_us=100000 budget_us=5000 critical_us=0 bg=5
+t=1837262490073 group=g5 event=exhausted used_us=5175 overshoot_us=175 reaction_us=36 threads=2 senders=0
+t=1837262510634 group=g7 event=join pid=7245866 kind=process
+t=1837263990939 group=g9 event=create window_us=100000 budget_us=5000 critical_us=0 bg=5
+t=1837267660020 group=g8 event=join pid=7258157 kind=process
+t=1837268317669 group=g6 event=exhausted used_us=5851 overshoot_us=851 reaction_us=37 threads=2 senders=0
+t=1837269605506 group=g10 event=create window_us=100000 budget_us=5000 critical_us=0 bg=5
+t=1837273556610 group=g7 event=exhausted used_us=5155 overshoot_us=155 reaction_us=37 threads=2 senders=0
+t=1837273617594 group=g9 event=join pid=7270448 kind=process
+t=1837275693376 group=g11 event=create window_us=100000 budget_us=5000 critical_us=0 bg=5
+t=1837279759238 group=g8 event=exhausted used_us=6167 overshoot_us=1167 reaction_us=38 threads=2 senders=0
+t=1837280445020 group=g10 event=join pid=7282739 kind=process
+t=1837282406677 group=g12 event=create window_us=100000 budget_us=5000 critical_us=0 bg=5
+t=1837285326918 group=g9 event=exhausted used_us=5614 overshoot_us=614 reaction_us=37 threads=2 senders=0
+t=1837287369438 group=g11 event=join pid=7295030 kind=process
+t=1837289572903 group=g13 event=create window_us=100000 budget_us=5000 critical_us=0 bg=5
+t=1837291560958 group=g10 event=exhausted used_us=5661 overshoot_us=661 reaction_us=39 threads=2 senders=0
+t=1837293981724 group=g12 event=join pid=7307321 kind=process
+t=1837297585661 group=g11 event=exhausted used_us=6057 overshoot_us=1057 reaction_us=37 threads=2 senders=0
+t=1837297619230 group=g13 event=join pid=7315516 kind=process

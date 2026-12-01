@@ -1,0 +1,4 @@
+hog: pid 6860825 running /tmp/evidence/S9/4/hog1.hog at priority 30
+hog: pid 6873116 running /tmp/evidence/S9/4/hog1.hog at priority 30
+hog: pid 6885409 running /tmp/evidence/S9/4/hog1.hog at priority 30
+hog: pid 6901795 running /tmp/evidence/S9/4/hog1.hog at priority 30

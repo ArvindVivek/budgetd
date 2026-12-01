@@ -1,0 +1,1 @@
+S4: 6000 releases, 1 misses, longest start delay 8028789 ns (rule 95993000 ns): FAIL; canary: 61988 wakes, latest 2721479 ns, 12 ticks slept through; NOTE: with J0 = 55992323 ns the response bound is above T, so the no-miss claim does not cover this boot

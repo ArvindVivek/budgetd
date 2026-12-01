@@ -1,0 +1,1 @@
+canary: pid 9580570, priority 63, cpu 1, tick 1000000 ns, 62 s

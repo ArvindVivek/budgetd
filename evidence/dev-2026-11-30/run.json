@@ -1,0 +1,66 @@
+{
+  "source": "vm",
+  "scenarios": {
+    "S0": {
+      "csv": "S0/loop.csv"
+    },
+    "S1": {
+      "csv": "S1/loop.csv",
+      "rule_ns": 62992323
+    },
+    "S11a": {
+      "csv": "S11a/loop.csv",
+      "events": "S11a/events.log",
+      "rule_ns": 73993000
+    },
+    "S11b": {
+      "csv": "S11b/loop.csv",
+      "events": "S11b/events.log",
+      "rule_ns": 99993000
+    },
+    "S11c": {
+      "csv": "S11c/loop.csv",
+      "events": "S11c/events.log",
+      "rule_ns": 99993000
+    },
+    "S2": {
+      "csv": "S2/loop.csv",
+      "events": "S2/events.log",
+      "rule_ns": 94493000
+    },
+    "S2T": {
+      "csv": "S2T/loop.csv",
+      "events": "S2T/events.log",
+      "rule_ns": 62992323
+    },
+    "S4": {
+      "csv": "S4/loop.csv",
+      "events": "S4/events.log",
+      "rule_ns": 95993000
+    },
+    "S5": {
+      "csv": "S5/loop.csv",
+      "events": "S5/events.log",
+      "rule_ns": 95993000
+    },
+    "S6": {
+      "csv": "S6/loop.csv",
+      "events": "S6/events.log",
+      "rule_ns": 94493000
+    },
+    "S7": {
+      "csv": "S7/loop.csv",
+      "events": "S7/events.log",
+      "rule_ns": 109993000
+    },
+    "S9/1": {
+      "csv": "S9/1/loop.csv",
+      "events": "S9/1/events.log"
+    },
+    "S9/4": {
+      "csv": "S9/4/loop.csv",
+      "events": "S9/4/events.log"
+    }
+  },
+  "bound_ns": 62992323
+}

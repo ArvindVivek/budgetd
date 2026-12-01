@@ -302,7 +302,8 @@ S8)
     ;;
 S9)
     # budgetd's own CPU use with 1, 4 and 16 groups, one single-thread hog
-    # each. 5% per group keeps 16 groups under the admission limit.
+    # each. 2 ms in 100 ms per group: L = 3.5 ms, so 16 groups are 56% of a CPU
+    # and pass the admission check next to the loop.
     j0_load
     for ng in 1 4 16; do
         new_out "S9/$ng"
@@ -311,7 +312,7 @@ S9)
         k=1
         chs=
         while [ "$k" -le "$ng" ]; do
-            budget create "g$k" -w 100ms -b 5ms
+            budget create "g$k" -w 100ms -b 2ms
             hog_chain "g$k" 1 "$out/hog1.hog" &
             chs="$chs $!"
             k=$((k + 1))

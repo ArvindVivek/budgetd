@@ -1,162 +1,158 @@
 # Windows runbook
 
-The Windows phase only builds, runs and captures. If a step here needs a code
-change, make it, then confirm the Mac gate (`make test`, `make check-qnx`)
-still passes before going on. Every shim mismatch found here is fixed in
-`tests/qnx_shim/` too, so the Mac check gets stronger.
+How Budgetd is built and run on this project's Windows 11 PC. The target is
+a QNX 8.0 x86_64 guest under QEMU/KVM inside WSL2 (Ubuntu). It is not a
+VMware guest: with Hyper-V on, VMware did not boot QNX on this PC, and the
+plan was changed on 2026-11-30. KVM here is nested under Hyper-V, so a
+virtual CPU can be stopped by two layers of host scheduling. Section 4 is
+about what that means for the numbers.
 
 Never commit SDK headers, libraries, images or license files. `.gitignore`
 blocks the common names; check `git status` before every commit anyway.
 
-## 1. Host setup (once)
+## 1. What is on the machine (set up once)
 
-1. Install QNX Software Center and QNX SDP 8.0 with a free non-commercial
-   license, from myQNX.
-2. Install Git for Windows (Git Bash gives `make`, `sh` and `scp`) and
-   Python 3.11 or later.
-3. Clone this repo to `C:\qnx\budgetd`. Do not put it inside the SDP folder.
-4. Open Git Bash and load the SDP environment:
-   `source ~/qnx800/qnxsdp-env.sh` (on Windows this is `qnxsdp-env.bat` from
-   `cmd`; then run `bash` from that same window).
-5. Check: `qcc -V` lists `gcc_ntox86_64`.
+| Thing | Where |
+|-------|-------|
+| WSL2 Ubuntu with clang, gcc, python3, qemu-system-x86_64 10.2 | `wsl -d Ubuntu` |
+| QNX SDP 8.0 (free non-commercial license) | `~/qnx800`; load it with `source ~/qnx800/qnxsdp-env.sh` |
+| The working clone | `~/qnx/budgetd` (a Linux filesystem; do not build on `/mnt/c`) |
+| The guest launcher | `~/bin/qnx-guest.sh build\|start\|stop\|ssh\|status budgetd` |
+| The guest | `~/qnx-vm/budgetd`: `mkqnximage --type=qemu`, 2 vCPUs, 1 GB, ssh on `127.0.0.1:2302` with `~/.ssh/id_ed25519` |
 
-## 2. VM setup (once)
+The guest has a read-only root, `/data` is writable, and `/tmp` points into
+`/data`. Everything Budgetd needs is copied to `/tmp/budgetd` and every
+result is written to `/tmp/evidence`.
 
-1. From Software Center, create a QNX 8.0 x86_64 VMware target image.
-2. In VMware: 2 vCPUs, 2 GB RAM, "Reserve all guest memory", network NAT or
-   host-only.
-3. Host settings that cut down timing noise (design section 5.4):
-   - Windows power plan "High performance" or "Ultimate performance";
-   - close other VMs, browsers and games;
-   - pause the antivirus real-time scan for the test window, and turn it back
-     on after.
-4. Boot, log in as root, and note the IP address (`ifconfig`).
-5. Check: `uname -a` reports QNX 8.0; `pidin info` shows 2 CPUs.
-6. Record the procnto options (`pidin -p procnto arg` or the build file) in
-   `evidence/env.txt`: the tick (`-C`), `-U` if set, and `-P`.
+## 2. The gates
 
-## 3. Build
+    make test        # C suites (plain and ASan), simulator scenarios, Python suites, sh -n
+    make check-qnx   # QNX sources parsed against tests/qnx_shim
+    source ~/qnx800/qnxsdp-env.sh && make qnx    # qcc -Wall -Wextra -Werror, into build/qnx/
 
-From the repo root in the SDP shell:
+Every mismatch that qcc or the guest shows is also fixed in
+`tests/qnx_shim/`, so `check-qnx` gets stronger.
 
-    make qnx                  # probes, budgetd, budget, loop, hog and srv
-    make check-qnx            # same shim check as the Mac, as a sanity check
+## 3. The evidence run: one command
 
-Outputs go to `build/qnx/`.
+On a quiet machine (section 4), from `~/qnx/budgetd` in WSL:
 
-## 4. Day-1 probes
+    scripts/host/quiet_run.sh
 
-Copy the build and the scripts (step 6 repeats this after every rebuild),
-then run all three probes:
+That is all. It takes about 80 minutes and does the following, in order:
 
-    ssh root@<vm-ip> rm -rf /tmp/budgetd
-    ssh root@<vm-ip> mkdir -p /tmp/budgetd
-    scp -r build/qnx root@<vm-ip>:/tmp/budgetd/bin
-    scp -r scripts/qnx root@<vm-ip>:/tmp/budgetd/scripts
-    ssh root@<vm-ip> sh /tmp/budgetd/scripts/run_probes.sh
-    scp -r root@<vm-ip>:/tmp/evidence/day1 evidence/
+1. `make qnx`.
+2. Stops any running budgetd guest and boots a fresh one.
+3. Pins the guest's two vCPU threads to host CPUs 20 and 22 with `taskset`
+   (two different physical cores on this 24-thread PC; change with
+   `QUIET_CPUS="a b"`).
+4. Copies `build/qnx`, `scripts/qnx`, `tests/attacks` and the saved
+   2026-11-29 stress-test batch to the guest.
+5. Runs `scripts/qnx/full_run.sh` on the guest: S0 for 10 minutes first,
+   which measures J0 (the loop's own idle jitter) with the canary beside it;
+   then S1, S2 (10 minutes), S2T, S4 to S9, S11 (a), (b), (c); then every
+   attack program in `tests/attacks`, `model` and `random`, 60 s each.
+6. Copies `/tmp/evidence` to `evidence/final/`, and writes there
+   `summary.csv`, `summary.md` (one row per run, with the canary's worst
+   beside each result), `host.txt` (host load, QEMU version, the pinning as
+   it actually was, how many other guests ran, the commit) and `report.md`.
+   Chart files go to `media/final/`.
+7. Stops the guest.
 
-`run_probes.sh` writes each probe's output, `p1_overshoot.csv`, `env.txt`
-and `failing.txt` to `/tmp/evidence/day1/`, and prints every check that did
-not pass. Look each one up in
-`docs/day1-probes.md` and apply its fallback before step 5. Commit
-`evidence/day1/`.
+It refuses to start while another QEMU guest is running. `ALLOW_BUSY=1`
+overrides that for a development run, and `host.txt` records it.
 
-If `ssh` is not available on the image, use the VMware console, and copy
-files with `qconn` and the Momentics target view.
+After the run: read `evidence/final/summary.md`, put its numbers into the
+README table and `docs/submission-form.md` in place of the development
+numbers, and commit `evidence/final/` and `media/final/`.
 
-## 5. Calibrate the simulator (W3)
+The pieces, if one has to be run by hand:
 
-Put these three measured values into `host/sim/defaults.h`, then run `make test`:
+    scripts/host/guest.sh deploy          # copy the build to the guest
+    scripts/host/guest.sh pin 20 22       # taskset the two vCPU threads
+    scripts/host/guest.sh run             # start full_run.sh, detached
+    scripts/host/guest.sh wait            # until FULL_DONE
+    scripts/host/guest.sh fetch DIR       # copy back and summarize
+    scripts/host/guest.sh ssh sh /tmp/budgetd/scripts/run_scenario.sh S2
 
-- reaction cost: from D2 `reaction_walk` (fixed cost and cost per thread);
-- overshoot tail: the max from D1 `overshoot` (pinned);
-- J0: from S0 once it has run (step 6).
+## 4. What "quiet" means, and why it matters
 
-If J0 is above the pre-registered 0.2 ms, recompute B with
-`budget bound --loop 10ms,1ms,<J0>` and report both values. Do not edit
-section 5.3 of the design to hide the change.
+Budgetd's claim is a bound on how late a 100 Hz loop can start. Every
+term of that bound is fixed in advance except J0, the delay the loop sees
+with nothing else running, which S0 measures on each boot. On a real board
+J0 is tens of microseconds. In this guest, J0 is whatever the host did to
+the virtual CPU during S0's ten minutes.
 
-## 6. Scenarios
+On 2026-11-30, with three other QEMU guests running builds and tests on the
+same PC, S0 measured a J0 of 11.3 ms, and the canary (a priority-63 thread
+that does nothing but sleep to every 1 ms tick, `target/tools/canary.c`)
+was itself up to 8.1 ms late. The bound needs J0 of 2 ms or less to promise
+no missed deadline. So numbers taken on the shared machine are development
+numbers: they show that the mechanism works, and they cannot judge the
+bound.
 
-Each scenario is one script on the VM. It writes the loop CSV, the event
-log, the hog program it ran and a one-line `verdict.txt` into
-`/tmp/evidence/<scenario>/` (S9 into `S9/1`, `S9/4`, `S9/16`; S11 into
-`S11a`, `S11b`, `S11c`). After every rebuild, remove the old copy first so
-no stale binary (budgetd, budget, loop, hog, srv or a probe) survives:
+For the evidence run:
 
-    ssh root@<vm-ip> rm -rf /tmp/budgetd
-    ssh root@<vm-ip> mkdir -p /tmp/budgetd
-    scp -r build/qnx root@<vm-ip>:/tmp/budgetd/bin
-    scp -r scripts/qnx root@<vm-ip>:/tmp/budgetd/scripts
-    ssh root@<vm-ip> sh /tmp/budgetd/scripts/run_scenario.sh S0
-    ssh root@<vm-ip> sh /tmp/budgetd/scripts/run_scenario.sh S1
-    ssh root@<vm-ip> sh /tmp/budgetd/scripts/run_scenario.sh S2
-    ...
-    ssh root@<vm-ip> sh /tmp/budgetd/scripts/run_scenario.sh S11
-    ssh root@<vm-ip> sh /tmp/budgetd/scripts/collect.sh
-    scp -r root@<vm-ip>:/tmp/evidence evidence/<yyyy-mm-dd>/
+- stop every other guest (`~/bin/qnx-guest.sh status`, then `stop <name>`);
+- close browsers, games and builds on Windows; "High performance" power plan;
+- pause the antivirus real-time scan for the run, and turn it back on after;
+- leave the machine alone for the 80 minutes.
 
-`collect.sh` adds `env.txt` (OS, CPUs, procnto options) and `summary.txt`
-(releases, misses and longest start delay for every `loop.csv`) and prints
-every verdict. It never deletes anything. S10 is not a `run_scenario.sh`
-argument; it is step 7.
+Pinning helps only on a quiet host: it stops the Linux scheduler inside WSL
+from moving the vCPU threads, but it cannot stop Windows from descheduling
+the WSL virtual machine's own processors.
 
-Order and length:
+Every result carries the canary's numbers for the same seconds, in the same
+row. A late loop release in a 10 ms slot where the canary was also late by
+more than half a tick is counted separately from one where the canary was
+on time. The verdict never uses that split: a run passes or fails on the
+loop alone, and the split is there so a reader can see which failures the
+machine can account for.
 
-| Run | Length | Note |
-|-----|--------|------|
-| S0 | 10 min | first; sets J0 |
-| S1 | 30 s | proves the problem |
-| S2 | 10 min | the headline result |
-| S3 to S9 | 1 to 3 min each | S8 restarts budgetd; S9 runs 1, 4 and 16 groups |
-| S11 | 2 min per arm | (a), (b), (c) in that order |
+## 5. Day-1 probes
 
-Between runs, check that no budgetd is left running
-(`pidin -p budgetd`) and that `/dev/shmem/budgetd.journal` is gone.
+    scripts/host/guest.sh deploy
+    scripts/host/guest.sh ssh sh /tmp/budgetd/scripts/run_probes.sh     # D1 to D4
+    scripts/host/guest.sh ssh /tmp/budgetd/bin/p5_kill                  # D5
+    scripts/host/guest.sh ssh /tmp/budgetd/bin/p6_sporadic              # D6
 
-## 7. Red team (S10)
+Results and what was done about each are in `docs/day1-probes.md`; the
+outputs are in `evidence/day1/`. D5 can leave a process that cannot be
+killed; restart the guest after it.
 
-On the Windows host, with `ANTHROPIC_API_KEY` set in that shell only:
+## 6. Recording the demo clips
 
-    python -m host.redteam generate --live --rounds 5 --per-round 10
-    python -m host.redteam prescreen
-    scp -r build/redteam/queue root@<vm-ip>:/tmp/budgetd/queue
-    ssh root@<vm-ip> sh /tmp/budgetd/scripts/redteam_judge.sh /tmp/budgetd/queue
-    scp root@<vm-ip>:/tmp/evidence/redteam.csv evidence/<yyyy-mm-dd>/
-    python -m host.redteam ingest evidence/<yyyy-mm-dd>/redteam.csv
+`asciinema` is installed in WSL. With the guest up and S0 done on this boot:
 
-`redteam_judge.sh QUEUE_DIR` runs each `*.hog` in the folder for 60 s
-under a fresh budgetd (about an hour for 50 attacks) and writes
-`/tmp/evidence/redteam.csv` (`id,file,releases,misses,max_delay_ns,rule_ns,breach`)
-plus per-attack logs in `/tmp/evidence/redteam/<id>/`. An attack that uses
-`send` runs with the S11 arm (c) server setup.
+    asciinema rec -c "scripts/host/guest.sh ssh sh /tmp/budgetd/scripts/demo.sh cap" video/clips/cap.cast
+    asciinema rec -c "scripts/host/guest.sh ssh sh /tmp/budgetd/scripts/demo.sh flood" video/clips/flood.cast
 
-`ingest` writes each confirmed breach to `tests/attacks/NNN.hog`. Fix the
-cause on the Mac side if possible, rerun `make test`, rebuild, and run the
-final judge pass over all of `tests/attacks/`:
+`demo.sh` prints every command before it runs it. The same output as plain
+text is kept next to each `.cast` file.
 
-    scp -r tests/attacks root@<vm-ip>:/tmp/budgetd/attacks
-    ssh root@<vm-ip> sh /tmp/budgetd/scripts/redteam_judge.sh /tmp/budgetd/attacks Never commit the API key, and
-never commit raw model responses that contain it.
+## 7. Stress-test programs (S10)
 
-## 8. Report and video
+No API call is needed for the evidence run: it judges the 20 programs saved
+from the one live generation run of 2026-11-29
+(`tests/fixtures/live/2026-11-29/`) and the regression programs in
+`tests/attacks/`. A new generation run costs money and needs the owner's
+go-ahead; it also needs a version 2 of `prompts/redteam_v1.md`, which still
+describes the first registered mechanism.
 
-    python -m host.report evidence/ > evidence/report.md
+## 8. Things QNX 8.0 taught us that the scripts now depend on
 
-Screenshots for the README and the video, captured with the Windows snipping
-tool:
-
-1. S1: the loop's miss counter running away.
-2. S2: `budget show` and the loop's live delay staying under B.
-3. S11: the three arms side by side.
-4. `cat /dev/budget/hungry`.
-
-Record the video from `docs/video-script.md` with OBS (free), at 1080p.
+- A process whose first thread is READY behind a spinning FIFO thread of its
+  own priority does not act on SIGKILL. `end_proc` in `scripts/qnx/lib.sh`
+  lifts thread 1 with `slay -T 1 -P 62` after the kill (probe D5).
+- `exec` gives a process a new start time, so `budget run` spawns the
+  program held, joins it and then continues it.
+- A second budgetd on `/dev/budget` is refused, and the scripts end
+  everything they started on every exit path.
 
 ## 9. Before submitting
 
 - `git status` is clean, and no SDK files are tracked
-  (`git ls-files | grep -i -E 'qnx800|\.ifs$|license'` prints nothing).
-- `evidence/report.md` headline numbers match the README.
+  (`git ls-files | grep -i -E 'qnx800|\.ifs$|license'` prints nothing
+  except `LICENSE`).
+- The README and submission numbers match `evidence/final/summary.md`.
 - The repo is made public only when the owner decides.

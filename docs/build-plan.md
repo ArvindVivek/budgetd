@@ -1,5 +1,7 @@
 # Build plan
 
+**Resume from `docs/handoff-open-items.md` (2026-11-30): it has the state of the QNX phase, every open item and the next step for each. The status sections below predate it.**
+
 Deadline: 2026-12-15, 2:00 pm ET. One builder, no target hardware.
 
 Two phases:

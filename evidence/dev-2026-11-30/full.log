@@ -1,0 +1,20 @@
+S0 (J0 is the longest start delay): 60000 releases, 51 misses, longest start delay 55992323 ns (reported, no pass rule); canary: 598649 wakes, latest 61803352 ns, 3351 ticks slept through
+S1 (expected to fail): 3000 releases, 2909 misses, longest start delay 59994778298 ns (rule 62992323 ns): FAIL; canary: 31964 wakes, latest 3985757 ns, 36 ticks slept through
+S2: 60000 releases, 302 misses, longest start delay 176916432 ns (rule 94493000 ns): FAIL; canary: 597507 wakes, latest 23878247 ns, 4493 ticks slept through; NOTE: with J0 = 55992323 ns the response bound is above T, so the no-miss claim does not cover this boot
+S2T (kernel timer, judged by the first registration's B = J0 + 7 ms): 12000 releases, 7 misses, longest start delay 9747079 ns (rule 62992323 ns): FAIL; canary: 121777 wakes, latest 5175829 ns, 223 ticks slept through; NOTE: with J0 = 55992323 ns the response bound is above T, so the no-miss claim does not cover this boot
+S4: 6000 releases, 1 misses, longest start delay 8028789 ns (rule 95993000 ns): FAIL; canary: 61988 wakes, latest 2721479 ns, 12 ticks slept through; NOTE: with J0 = 55992323 ns the response bound is above T, so the no-miss claim does not cover this boot
+S5: 6000 releases, 0 misses, longest start delay 644014 ns (rule 95993000 ns): PASS; canary: 61999 wakes, latest 1754205 ns, 1 ticks slept through; NOTE: with J0 = 55992323 ns the response bound is above T, so the no-miss claim does not cover this boot
+S6: 6000 releases, 0 misses, longest start delay 1272776 ns (rule 94493000 ns): PASS; canary: 61989 wakes, latest 2501186 ns, 11 ticks slept through; NOTE: with J0 = 55992323 ns the response bound is above T, so the no-miss claim does not cover this boot
+S7: 5000 releases, 0 misses, longest start delay 1292524 ns (rule 109993000 ns): PASS; canary: 51996 wakes, latest 1632358 ns, 4 ticks slept through; NOTE: with J0 = 55992323 ns the response bound is above T, so the no-miss claim does not cover this boot
+cat: /dev/budget/events: No such process
+S8: hog threads at priority 5 after the kill 6, journal replay restored 6, at priority 5 after the restart 0: PASS
+S9 with 1 groups: 6000 releases, 0 misses, longest start delay 1108714 ns (reported, no pass rule); canary: 61992 wakes, latest 2657427 ns, 8 ticks slept through
+S9 with 4 groups: 6000 releases, 605 misses, longest start delay 19316009 ns (reported, no pass rule); canary: 61996 wakes, latest 2461493 ns, 4 ticks slept through
+budget: create refused: with this group, a protected loop could miss its deadline (run `budget bound` to see the numbers)
+run_scenario.sh: budget create g14 -w 100ms -b 5ms failed
+SCENARIO_ERROR S9
+S11a (expected to fail): 12000 releases, 11908 misses, longest start delay 59996869326 ns (rule 73993000 ns): FAIL; canary: 121990 wakes, latest 2235418 ns, 10 ticks slept through; NOTE: with J0 = 55992323 ns the response bound is above T, so the no-miss claim does not cover this boot
+S11b (expected to fail): 12000 releases, 11908 misses, longest start delay 59019282701 ns (rule 99993000 ns): FAIL; canary: 121994 wakes, latest 2439418 ns, 6 ticks slept through; NOTE: with J0 = 55992323 ns the response bound is above T, so the no-miss claim does not cover this boot
+S11c: 12000 releases, 0 misses, longest start delay 580314 ns (rule 99993000 ns): PASS; canary: 121999 wakes, latest 1165209 ns, 1 ticks slept through; NOTE: with J0 = 55992323 ns the response bound is above T, so the no-miss claim does not cover this boot
+cat: /dev/budget/events: No such process
+stopped by hand after S11 (handoff); attacks not run

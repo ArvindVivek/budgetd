@@ -1,0 +1,2 @@
+# S5: 10 child processes
+fork 10 { repeat forever { spin 10ms } }

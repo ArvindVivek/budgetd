@@ -1,0 +1,8 @@
+host: Linux 6.6.87.2-microsoft-standard-WSL2 x86_64, 24 CPUs, load 3.02 4.42 5.40
+QEMU emulator version 10.2.1 (Debian 1:10.2.1+ds-1ubuntu3.3)
+other qemu guests running on this host: 3
+qemu thread 397680: cpus 0-23, cpu ticks 82
+qemu thread 397681: cpus 0-23, cpu ticks 0
+qemu thread 397683: cpus 20, cpu ticks 24464
+qemu thread 397684: cpus 22, cpu ticks 163071
+qemu thread 447683: cpus 0-23, cpu ticks 16
