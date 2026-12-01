@@ -577,6 +577,8 @@ static void apply_bankrupt(budget_core_t *c, group_t *g, int64_t used)
          fmt_bankrupt_name(g->cfg.bankrupt));
 }
 
+static int64_t next_tick(const budget_core_t *c, int64_t t);
+
 static void go_demoted(budget_core_t *c, group_t *g, int64_t used, int64_t t0, int bankrupt)
 {
     int32_t tok = token(c, g);
@@ -594,7 +596,7 @@ static void go_demoted(budget_core_t *c, group_t *g, int64_t used, int64_t t0, i
         g->exhausted_now = 1;
     }
     c->p->wake_cancel(c->p->ctx, BUDGET_PULSE_POLL, tok);
-    c->p->wake_at(c->p->ctx, BUDGET_PULSE_RESCAN, tok, now(c) + g->cfg.window_ns / 2);
+    c->p->wake_at(c->p->ctx, BUDGET_PULSE_RESCAN, tok, next_tick(c, now(c)));
     emit(c, g->cfg.name, "exhausted", "used_us=%lld overshoot_us=%lld reaction_us=%lld threads=%d senders=%d",
          us(used), us(over > 0 ? over : 0), us(r), threads, senders);
     if (bankrupt)
@@ -760,7 +762,7 @@ static void on_rescan(budget_core_t *c, group_t *g)
     n += demote_senders(c, g, 1);
     if (n)
         reaction(c, g, t0);
-    c->p->wake_at(c->p->ctx, BUDGET_PULSE_RESCAN, token(c, g), now(c) + g->cfg.window_ns / 2);
+    c->p->wake_at(c->p->ctx, BUDGET_PULSE_RESCAN, token(c, g), next_tick(c, now(c)));
     reap_dead(c);
 }
 
@@ -968,7 +970,9 @@ static int admit(const budget_core_t *c, const budget_group_cfg_t *cand, int slo
         bg[n].extra_tick = c->o.kernel_timer != 0;
         n++;
     }
-    bound_sys_t s = { c->o.tick_ns, c->o.reaction_cap_ns, maxw / 2 };
+    /* A demoted group is rescanned on every tick (design 11, r29): S = 0. */
+    bound_sys_t s = { c->o.tick_ns, c->o.reaction_cap_ns, 0 };
+    (void)maxw;
     if (c->o.loop.period_ns == 0) {
         int64_t ppm = 0;
         for (int i = 0; i < n; i++) {
@@ -1013,7 +1017,9 @@ int core_create(budget_core_t *c, const budget_group_cfg_t *cfg)
     g->live = 1;
     g->cfg = *cfg;
     g->state = BUDGET_ST_ARMED;
-    g->planned = now(c) + cfg->window_ns;
+    /* On a tick, where the timer will expire anyway: then `late` in the window
+     * event is real lateness, not the distance to the next tick. */
+    g->planned = next_tick(c, now(c) + cfg->window_ns - 1);
     c->order[c->ngroups++] = slot;
     c->p->wake_at(c->p->ctx, BUDGET_PULSE_WINDOW, token(c, g), g->planned);
     emit(c, g->cfg.name, "create", "window_us=%lld budget_us=%lld critical_us=%lld bg=%d",
