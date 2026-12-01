@@ -4,7 +4,8 @@
  *   loop [-p PRIO] [-c CPU] [-T PERIOD] [-e WORK] [-s SECONDS] [-o CSV]
  *
  * A strictly periodic SCHED_FIFO job: release k is at r0 + k*T on
- * CLOCK_MONOTONIC, whether or not job k-1 finished on time, and each job
+ * CLOCK_MONOTONIC (r0 on a clock tick when T is a whole number of ticks),
+ * whether or not job k-1 finished on time, and each job
  * burns WORK of its own CPU time. Rows are kept in memory and written at
  * the end, so file I/O never lands inside the measurement.
  *
@@ -45,6 +46,14 @@ static int64_t now_ns(clockid_t clk)
     struct timespec ts;
     clock_gettime(clk, &ts);
     return (int64_t)ts.tv_sec * NS_PER_S + ts.tv_nsec;
+}
+
+static int64_t tick_ns(void)
+{
+    struct timespec res;
+    if (clock_getres(CLOCK_MONOTONIC, &res) != 0)
+        return 0;
+    return (int64_t)res.tv_sec * NS_PER_S + res.tv_nsec;
 }
 
 static void spin_cpu(int64_t ns)
@@ -152,7 +161,15 @@ int main(int argc, char **argv)
            (long long)n);
     fflush(stdout);
 
+    /* Releases sit on clock ticks. A sleep ends on the first tick at or
+     * after its time, so a first release between two ticks would add the
+     * same part of a tick to every start delay, a different part on every
+     * run (0.41 to 0.65 ms in three runs on the QNX guest, 2026-11-30), and
+     * J0 from one run would not carry over to the next. */
+    int64_t tick = tick_ns();
     int64_t r0 = now_ns(CLOCK_MONOTONIC) + SETTLE_NS;
+    if (tick > 0 && period % tick == 0)
+        r0 = (r0 / tick + 1) * tick;
     for (int64_t k = 0; k < n; k++) {
         int64_t rel = r0 + k * period;
         struct timespec ts;
