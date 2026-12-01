@@ -39,6 +39,7 @@ static void give(sim_t *s, sim_thread_t *srv, sim_thread_t *c)
     sim_block(s, c, PLAT_TS_REPLY);
     srv->client = c->idx;
     srv->boost = c->prio;
+    srv->floor = 0;
     if (srv->state == PLAT_TS_RECEIVE)
         sim_make_ready(s, srv);
     s->prio_dirty = 1;
@@ -104,6 +105,7 @@ void sim_msg_reply(sim_t *s, sim_thread_t *srv)
     }
     srv->client = -1;
     srv->boost = 0;
+    srv->floor = 0;
     s->prio_dirty = 1;
 }
 
@@ -127,12 +129,25 @@ void sim_msg_update_prios(sim_t *s)
             int32_t p;
             if (s->inherit_follow) {
                 const sim_thread_t *c = &s->th[t->client];
-                p = c->alive ? c->newp : t->newp;
+                int32_t served = c->alive ? c->newp : t->newp;
+                p = served;
                 for (int32_t j = 0; j < s->nlive; j++) {
                     const sim_thread_t *u = &s->th[s->live[j]];
-                    if (u->state == PLAT_TS_SEND && u->chan == t->chan && u->newp > p)
+                    if (u->state != PLAT_TS_SEND || u->chan != t->chan)
+                        continue;
+                    if (s->inherit_follow == 2) {
+                        /* measured on QNX 8.0 (probe D13): a sender queued
+                         * above the server raises it, and it stays raised
+                         * until the message ends, whatever the sender's
+                         * priority becomes */
+                        if (u->newp > served && u->newp > t->floor)
+                            t->floor = u->newp;
+                    } else if (u->newp > p) {
                         p = u->newp;
+                    }
                 }
+                if (s->inherit_follow == 2 && t->floor > p)
+                    p = t->floor;
             } else {
                 p = t->boost;
             }

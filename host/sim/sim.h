@@ -26,7 +26,11 @@
  *     pid. While a server thread serves a message on a normal channel its
  *     effective priority is max(client's effective priority, highest
  *     SEND-queued sender), even below its own priority, re-evaluated whenever
- *     those change (inherit_follow = 1). With inherit_follow = 0 it is fixed
+ *     those change (inherit_follow = 1). With inherit_follow = 2 (the default;
+ *     what QNX 8.0 does, probe D13) it follows the client it serves up and
+ *     down, but a sender that queues, or is raised while queued, above that
+ *     client lifts it to its own priority until the message ends and nothing
+ *     lowers it before, not even the sender being lowered. With inherit_follow = 0 it is fixed
  *     at receive time and only raised by new senders. fixed_priority channels
  *     never change it. set_prio changes real_prio only.
  *   - Processes: fork and exit queue BUDGET_PULSE_PROC (pid) to budgetd.
@@ -79,7 +83,7 @@
  *   loop = 1                    0 runs without the loop [1]
  *   loop_prio = 20, loop_cpus = 1, loop_period = 10ms, loop_work = 1ms,
  *   loop_first = 10ms           first release [loop_period]
- *   inherit_follow = 1          see the message model above [1]
+ *   inherit_follow = 2          see the message model above [2]
  *   phase = 0 | random          when the groups are created (their window
  *                               origin): 0, or seeded in [0, largest W) [0]
  *   replicate = N               copy every group and hog line N times; copy i
@@ -200,6 +204,7 @@ struct sim_thread {
     int64_t  msg_work;          /* sender: work asked for */
     int32_t  client;            /* server: idx of the client being served, -1 */
     int32_t  boost;             /* server: priority fixed at receive (inherit_follow 0) */
+    int32_t  floor;             /* server: highest priority a queued sender raised it to (inherit_follow 2) */
     uint64_t send_seq;
     int      send_err;          /* sender: the server went away before replying */
     int32_t  newp;              /* scratch for the priority pass */

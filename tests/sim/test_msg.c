@@ -123,6 +123,47 @@ static void test_inherit_follow(void)
     inherit_follow_case(0, 30);     /* fixed at receive time */
 }
 
+/* Probe D13 on QNX 8.0: a sender that queues behind a busy server, or is raised
+ * while queued, lifts the server to its own priority until the message ends;
+ * lowering the sender, the served client or the server does not undo it. */
+static void queued_boost_case(int follow, int32_t want_after_lowering)
+{
+    sim_t *s = sim_new(2, 1, SIM_MS(1));
+    s->inherit_follow = follow;
+    int32_t spid = sim_server_start(s, "srv", 10, 1U << 1, 0);
+    sim_run_until(s, SIM_US(10));
+    sim_thread_t *srv = server_thread(s, spid);
+    int ch = sim_chan_find(s, "srv");
+    client_t a = { ch, SIM_MS(8), -1, 0 }, b = { ch, SIM_MS(1), -1, 0 };
+    sim_thread_t *ca = client(s, 30, &a);
+    sim_run_until(s, SIM_US(100));
+    CHECK_I64(srv->prio, 30);
+    sim_set_prio(s, ca, 5, 1);                  /* budgetd lowers the served client */
+    sim_run_until(s, SIM_US(200));
+    CHECK_I64(srv->prio, 5);                    /* alone, the server follows it down */
+    int32_t pid = sim_proc_new(s, 0, "cli", 1);
+    sim_thread_t *cb = sim_thread_new(s, pid, 5, 1, SIM_TK_PLAIN, client_step, &b);
+    sim_run_until(s, SIM_US(300));
+    CHECK_I64(cb->state, PLAT_TS_SEND);
+    CHECK_I64(srv->prio, 5);
+    sim_set_prio(s, cb, 30, 1);                 /* the window restore */
+    sim_run_until(s, SIM_US(400));
+    CHECK_I64(srv->prio, 30);
+    sim_set_prio(s, cb, 5, 1);                  /* the next poll */
+    sim_set_prio(s, ca, 5, 1);
+    sim_run_until(s, SIM_US(500));
+    CHECK_I64(srv->prio, want_after_lowering);
+    sim_run_until(s, SIM_MS(10));               /* the message is over */
+    CHECK_I64(srv->prio, 10);                   /* idle again: its own priority */
+    sim_free(s);
+}
+
+static void test_queued_boost_sticks(void)
+{
+    queued_boost_case(2, 30);       /* QNX 8.0 */
+    queued_boost_case(1, 5);        /* the earlier model: follows the queue */
+}
+
 static void test_fixed_channel_no_inheritance(void)
 {
     sim_t *s = sim_new(2, 1, SIM_MS(1));
@@ -181,6 +222,7 @@ const tt_case_t msg_cases[] = {
     { "msg/roundtrip_and_inheritance", test_roundtrip_and_inheritance },
     { "msg/queued_sender_raises_server", test_queued_sender_raises_server },
     { "msg/inherit_follow", test_inherit_follow },
+    { "msg/queued_boost_sticks", test_queued_boost_sticks },
     { "msg/fixed_channel_no_inheritance", test_fixed_channel_no_inheritance },
     { "msg/server_inherits_above_spinner", test_server_inherits_above_spinner },
     { "msg/server_gone", test_server_gone },

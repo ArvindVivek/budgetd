@@ -34,7 +34,7 @@ sim_t *sim_new(int ncpus, uint32_t seed, int64_t tick_ns)
     s->ncpus = ncpus;
     s->tick_ns = tick_ns;
     s->next_tick = tick_ns;
-    s->inherit_follow = 1;
+    s->inherit_follow = 2;
     /* xorshift64 must not start at 0 */
     s->rng = 0x9e3779b97f4a7c15ULL ^ ((uint64_t)seed * 0x2545f4914f6cdd1dULL);
     if (!s->rng)

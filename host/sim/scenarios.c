@@ -250,7 +250,7 @@ static void cfg_defaults(sim_cfg_t *c)
     c->ncpus = 2;
     c->budgetd = 1;
     c->loop = 1;
-    c->inherit_follow = 1;
+    c->inherit_follow = 2;
     c->replicate = 1;
     c->bd_prio = 60;
     c->bd_mask = 1U << 0;
@@ -474,7 +474,7 @@ static int apply(sim_cfg_t *c, const char *k, char *v, const char **why)
     else if (!strcmp(k, "loop_period")) rc = parse_dur(v, 0, &c->loop_period_ns);
     else if (!strcmp(k, "loop_work")) rc = parse_dur(v, 0, &c->loop_work_ns);
     else if (!strcmp(k, "loop_first")) rc = parse_dur(v, 0, &c->loop_first_ns);
-    else if (!strcmp(k, "inherit_follow")) { rc = parse_int(v, &n); c->inherit_follow = n != 0; }
+    else if (!strcmp(k, "inherit_follow")) { rc = parse_int(v, &n); c->inherit_follow = n < 0 ? 0 : n > 2 ? 2 : (int)n; }
     else if (!strcmp(k, "phase")) {
         if (!strcmp(v, "random")) c->phase_random = 1;
         else if (!strcmp(v, "0")) c->phase_random = 0;
