@@ -1,7 +1,7 @@
 # Voice-over script
 
 One narration for the owner to read aloud at a natural pace, about 150 words a
-minute: 417 words, under three minutes. The picture for each scene is in
+minute: 418 words, under three minutes. The picture for each scene is in
 [video-script.md](video-script.md). Every number spoken here comes from
 `evidence/final/`, the run of 2026-12-01 on a quiet machine, and is in the
 source table at the end.
@@ -19,9 +19,8 @@ voice, and checks the length: see `video/README.md`, "Record and rebuild on the 
 
 > On a packaging line, a robot arm is steered by a control task that must run once every ten
 > milliseconds, and for months it does so without a late cycle. Then a vision package,
-> supplied by another company as a binary, is installed on the same controller. During the
-> first busy shift its image search consumes every processor cycle it can obtain, and the
-> arm begins to hesitate. QNX 7 could confine a program to a fixed share of the processor
+> supplied by another company as a binary, is installed on the same controller. Its image
+> search consumes every processor cycle it can obtain, and the arm begins to hesitate. QNX 7 could confine a program to a fixed share of the processor
 > with adaptive partitioning; QNX 8.0 removed that facility, and the controls that remain
 > affect only threads that agree to be limited. This package will not agree.
 
@@ -56,13 +55,13 @@ voice, and checks the length: see `video/README.md`, "Record and rebuild on the 
 > now reads the clock on every tick.
 
 
-### Scene 5. The measured numbers (2:25 to 2:55)
+### Scene 5. The measured numbers (2:25 to 2:49)
 
 > These figures come from a virtual machine, QEMU with KVM inside Windows 11, with no other
 > guest running. Budgetd used 1.4 percent of one processor for a single group and 4.75
-> percent for sixteen. Of ten programs written by an AI model, none succeeded, and neither
-> did any of ten random programs. Late releases examined in the kernel's trace came from the
-> host's timer delivery or the guest's network stack, not from Budgetd.
+> percent for sixteen. Ten programs written by an AI model to break out of the cap all
+> failed to do so, and so did ten random programs. Late releases examined in the kernel's
+> trace came from the host's timer delivery or the guest's network stack, not from Budgetd.
 
 
 ## Source of every number
@@ -79,8 +78,8 @@ voice, and checks the length: see `video/README.md`, "Record and rebuild on the 
 | a journal restores every lowered thread | threads at priority 5 after the kill 3, restored 3, after the restart 0 | `evidence/final/S8/verdict.txt` |
 | 2.58 milliseconds late | 2.58 ms worst (max_ns=2577656), process timer, 2 ms budget | `evidence/day1/p4_timergrid.txt` (`overshoot method=process_timer`) |
 | 1.4 percent, 4.75 percent | 1.40% for 1 group, 4.75% for 16 | rows S9/1 and S9/16 (`budgetd_cpu_percent`) |
-| ten programs written by an AI model, none succeeded | 10 judged, 0 breaches | `evidence/final/model.csv` (column `breach`) |
-| ten random programs, none succeeded | 10 judged, 0 breaches | `evidence/final/random.csv` |
+| ten programs written by an AI model to break out of the cap all failed to do so | 10 judged, 0 breaches | `evidence/final/model.csv` (column `breach`) |
+| ten random programs, all failed to do so | 10 judged, 0 breaches | `evidence/final/random.csv` |
 | no other guest running | 0 other QEMU guests | `evidence/final/host.txt` |
 | late releases examined in the trace, none from Budgetd | 3 of 112528 releases over 3 ms in 20 traced runs, all the machine's; 6 of 6 runs of the loop alone had one too | `evidence/defects/residual_after_hold.txt` |
 

@@ -27,7 +27,7 @@ const baseScenes: SceneSpec[] = [
     start: 0,
     end: 35,
     narration:
-      "On a packaging line, a robot arm is steered by a control task that must run once every ten milliseconds, and for months it does so without a late cycle. Then a vision package, supplied by another company as a binary, is installed on the same controller. During the first busy shift its image search consumes every processor cycle it can obtain, and the arm begins to hesitate. QNX 7 could confine a program to a fixed share of the processor with adaptive partitioning; QNX 8.0 removed that facility, and the controls that remain affect only threads that agree to be limited. This package will not agree.",
+      "On a packaging line, a robot arm is steered by a control task that must run once every ten milliseconds, and for months it does so without a late cycle. Then a vision package, supplied by another company as a binary, is installed on the same controller. Its image search consumes every processor cycle it can obtain, and the arm begins to hesitate. QNX 7 could confine a program to a fixed share of the processor with adaptive partitioning; QNX 8.0 removed that facility, and the controls that remain affect only threads that agree to be limited. This package will not agree.",
   },
   {
     id: "live",
@@ -57,10 +57,12 @@ const baseScenes: SceneSpec[] = [
     id: "numbers",
     label: "The measured numbers",
     start: 145,
-    end: 175,
+    end: 169,
     narration:
-      "These figures come from a virtual machine, QEMU with KVM inside Windows 11, with no other guest running. Budgetd used 1.4 percent of one processor for a single group and 4.75 percent for sixteen. Of ten programs written by an AI model, none succeeded, and neither did any of ten random programs. Late releases examined in the kernel's trace came from the host's timer delivery or the guest's network stack, not from Budgetd.",
+      "These figures come from a virtual machine, QEMU with KVM inside Windows 11, with no other guest running. Budgetd used 1.4 percent of one processor for a single group and 4.75 percent for sixteen. Ten programs written by an AI model to break out of the cap all failed to do so, and so did ten random programs. Late releases examined in the kernel's trace came from the host's timer delivery or the guest's network stack, not from Budgetd.",
   },
+  // Silent end card after the last word.
+  { id: "outro", label: "", start: 169, end: 175, narration: "" },
 ];
 
 // With a recording (npm run voice), every scene's start and end follow its real voice: see video/README.md.
@@ -71,9 +73,6 @@ export const scene = (id: string): SceneSpec => {
   if (!s) throw new Error(`no scene "${id}"`);
   return s;
 };
-
-/** How long the end card holds at the end of the last scene, in seconds (the scene length follows the voice). */
-export const END_CARD_HOLD = 6;
 
 // ---- numbers -----------------------------------------------------------------------------------
 export const numbers = {
