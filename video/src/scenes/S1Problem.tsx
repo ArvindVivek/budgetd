@@ -12,15 +12,15 @@ import { Cap, Show, panel } from './parts';
 
 const s = scene('problem');
 const cVision = onTick(cue(s, 'Then a vision'));
-const cShift = cue(s, 'During the first');
+const cShift = cue(s, 'Its image search');
 const cQ7 = onTick(cue(s, 'QNX 7 could'));
 const cQ8 = cue(s, 'QNX 8.0 removed');
 const cWont = cue(s, 'This package will');
 
 const LINES = [
-  { at: -20, text: 'A robot arm on a packaging line, steered by one control task.', tone: color.ink },
-  { at: cVision, text: "A vision package, another company's binary, is installed on the same controller.", tone: color.accent },
-  { at: cShift, text: 'Its image search takes every processor cycle it can get.', tone: color.accent },
+  { at: -20, text: 'one task steers the robot arm', tone: color.ink },
+  { at: cVision, text: 'a vision package arrives', tone: color.accent },
+  { at: cShift, text: 'it takes every cycle', tone: color.accent },
 ];
 
 export const S1Problem: React.FC = () => {
@@ -34,14 +34,14 @@ export const S1Problem: React.FC = () => {
         <WindowStrip width={contentW} start={0} w0={5.0} hogFrom={cVision} />
       </div>
 
-      {/* the story, in three lines, until the QNX 7 / QNX 8.0 card replaces it */}
-      <Show from={-20} to={cQ7 - 6} style={{ left: space.margin, top: 640, width: contentW }}>
+      {/* the story, in three short labels, until the QNX 7 / QNX 8.0 card replaces it */}
+      <Show from={-20} to={cQ7 - 6} style={{ left: space.margin, top: 628, width: contentW }}>
         {LINES.map((l, i) => (
           <Rise key={i} start={l.at} style={{ marginBottom: 14 }}>
-            <Cap size={type.lead} tone={l.tone} weight={600} style={{ whiteSpace: 'nowrap' }}>
+            <Cap size={56} tone={l.tone} weight={700} style={{ whiteSpace: 'nowrap' }}>
               {l.text}
             </Cap>
-            <FitCheck text={l.text} width={contentW} size={type.lead} weight={600} />
+            <FitCheck text={l.text} width={contentW} size={56} weight={700} />
           </Rise>
         ))}
       </Show>
