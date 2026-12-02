@@ -76,7 +76,18 @@ function wrapStream(raw, cols) {
 }
 
 async function convertCast(spec) {
-  const raw0 = fs.readFileSync(path.join(root, spec.file), 'utf8').split('\n').filter((l) => l.trim());
+  let raw0 = fs.readFileSync(path.join(root, spec.file), 'utf8').split('\n').filter((l) => l.trim());
+  // Optional trim of the replay (the .cast file itself is never changed): `cutFrom` drops the first output event
+  // that contains the text and everything after it; `rename` rewrites the text of a recorded comment line.
+  if (spec.cutFrom) {
+    const k = raw0.findIndex((l, i) => i > 0 && JSON.parse(l)[2].includes(spec.cutFrom));
+    if (k < 0) throw new Error(`${spec.file}: cutFrom "${spec.cutFrom}" not found`);
+    raw0 = raw0.slice(0, k);
+  }
+  for (const [from, to] of spec.rename ?? []) {
+    if (!raw0.some((l, i) => i > 0 && JSON.parse(l)[2].includes(from))) throw new Error(`${spec.file}: rename "${from}" not found`);
+    raw0 = raw0.map((l, i) => (i === 0 ? l : JSON.stringify(JSON.parse(l).map((v, j) => (j === 2 ? v.replace(from, to) : v)))));
+  }
   const header = JSON.parse(raw0[0]);
   const cols = spec.cols ?? header.width;
   const raw = wrapStream(raw0, cols);

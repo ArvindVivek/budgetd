@@ -159,16 +159,18 @@ signature visual is `WindowStrip` (`src/kit/WindowStrip.tsx`): it opens the vide
 neighbour hogging the processor and the loop's ticks sliding late, then the capped strip, and it is the
 thumbnail.
 
-## The bound, explained
+## The worst-case bound is not in the video
 
-In scene 2 the clip prints `response bound = 16.039 ms -> MISSES the deadline`. That is the worst-case
-promise of the formula, fixed before any run (commit 8751de4), not a measurement. `BoundLedger`
-(`src/scenes/BoundLedger.tsx`) draws it to scale against the 10 ms deadline: 4.54 ms of the machine's own
-timer jitter (measured with budgetd absent), three windows of the 3.5 ms leak, and 1 ms of loop
-work (4.539 + 3 x 3.5 + 1 = 16.039). Directly beneath, on the same scale, is the measured result with the
-cap: longest delay 1.39 ms, 0 of 60,000 missed. The on-screen caption is the short label "Worst-case formula · largest term is the VM's own jitter · the cap held". The design note's draft said "two leak segments"; the
-printed formula (wakeup bound B = J0 + (ceil(x/W) + 1) x L, with x = 15.039 ms) has three, so the ledger
-shows three.
+The clip of scene 2 originally ran on to `budget bound`, which prints `response bound = 16.039 ms -> MISSES the
+deadline`: a worst case fixed before any run (commit 8751de4), not a measurement. The final review (docs/14 in
+the planning repo) found that a ledger drawn for it appeared while the voice was describing how budgetd lowers
+threads, so "exceeds the 10 ms deadline" sat on screen with no explanation. The choice was between cutting the
+ledger and adding a spoken sentence for it. The ledger is cut, for two reasons: the narration is held to 390 to
+420 words, and a sentence about a bound that is not met would take the end of scene 2 away from what the scene
+is for (the cap working live). The picture therefore never shows the bound. `prep.mjs` replays `cap.cast` only up
+to the `$ budget bound` line (`cutFrom` in `kit.config.json`; the `.cast` file itself is unchanged) and shortens
+the recorded comment above `cat /dev/budget/hungry` to "What budgetd did." The bound, the formula and its
+inputs stay in `docs/design.md` (5.3), the README and `evidence/`.
 
 ## Rules the kit enforces
 
@@ -179,7 +181,7 @@ shows three.
 - Label slots: `src/scenes/layout.ts` holds the slot table; two slots in a scene may not overlap or sit
   closer than 24 px, checked when the scene loads.
 - Minimum holds: a label, chip, highlight box or lower third stays at least 1.8 s (`holdTo` in
-  `src/kit/theme.ts`); counters finish at least 1 s before their card leaves.
+  `src/kit/theme.ts`); every counter counts from 0 and lands on its true value by the cue of the word that speaks it.
 - Nothing is smaller than 28 px; content stays between y 116 and 900 and captions between y 916 and 1056.
 - Frame 0 already shows the header, the badge and the running window strip.
 
@@ -217,7 +219,7 @@ scripts/frames.mjs  review frames from the MP4
 src/kit/            reusable: theme, timing, Terminal, Charts (StackedBar with markers), WindowStrip,
                     TimeAxis, ArchDiagram, UI, fit
 src/data.ts         entry-specific: scenes, narration, numbers, sources
-src/scenes/         entry-specific: one file per scene, the ledger and the thumbnail
+src/scenes/         entry-specific: one file per scene, the end card and the thumbnail
 src/voice-timing.json  written by the voice step; committed
 src/Video.tsx       scenes in order, header, captions or voiceover
 ```

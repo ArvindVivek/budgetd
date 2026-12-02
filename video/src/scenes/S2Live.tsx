@@ -1,5 +1,5 @@
 // Scene 2, live on QNX. The loop next to eight busy threads (hog.cast), then the cap (cap.cast) with the strip
-// beside it, the /dev/budget file, and at the `budget bound` line the ledger that explains it.
+// beside it and the /dev/budget file. (The written worst-case bound is not shown: see video/README.md.)
 import React from 'react';
 import { AbsoluteFill, useCurrentFrame } from 'remotion';
 import { clips, numbers, scene, targetCaption } from '../data';
@@ -9,19 +9,15 @@ import { color, contentW, onTick, space, tw, type } from '../kit/theme';
 import { cue } from '../kit/timing';
 import { Chip } from '../kit/UI';
 import { WindowStrip } from '../kit/WindowStrip';
-import { BoundLedger } from './BoundLedger';
 import { CHIP_Y, S2 } from './layout';
 import { BigNumber, Cap, Show, panel } from './parts';
 
 const s = scene('live');
 const TERM_TITLE = 'host terminal, driving the QNX 8.0 guest over ssh';
 const cEight = cue(s, 'when eight busy');
-const cMiss = cue(s, 'it misses');
 const cGrant = onTick(cue(s, 'An operator then'));
 const cReads = cue(s, 'Budgetd reads');
-const LEDGER = onTick(32 * 30 - 12) + 0; // 32 s: the bound lines have been in view for 2 s
-const PAN = LEDGER - 78; // the camera reaches the `budget bound` lines
-const TERM_OUT = LEDGER + 6;
+const c2909 = cue(s, '2909');
 
 export const S2Live: React.FC = () => {
   const frame = useCurrentFrame();
@@ -29,7 +25,7 @@ export const S2Live: React.FC = () => {
   const capA = frame >= cGrant ? 1 : 0;
   return (
     <AbsoluteFill>
-      <Show from={-30} to={LEDGER + 4} d={4} style={{ left: space.margin, top: S2.term.y }}>
+      <Show from={-30} d={4} style={{ left: space.margin, top: S2.term.y }}>
         {/* hog.cast: the loop alone, then the neighbour arrives */}
         <div style={{ position: 'absolute', opacity: hogA }}>
           <Terminal
@@ -68,26 +64,39 @@ export const S2Live: React.FC = () => {
             camera={[
               { at: 0, top: 'follow', fontSize: 28 },
               { at: cReads + 8, top: 'loop: 1000 jobs, 0 missed', lead: 2, fontSize: 28, ease: 14 },
-              { at: PAN, top: 'tick P', lead: 1, fontSize: 28, ease: 24 },
             ]}
             highlights={[
               { from: cGrant + 64, to: cGrant + 140, match: 'budget create hungry -w 10ms -b 2ms', dim: false, label: '2 ms of CPU in every 10 ms' },
-              { from: cReads + 30, to: PAN - 10, match: '0 missed the deadline', tone: 'pass', label: 'the loop, next to the capped neighbour', labelPos: 'below' },
-              { from: PAN + 30, to: TERM_OUT, match: 'MISSES the deadline', dim: false, label: 'a worst case, not a measurement', labelPos: 'right' },
+              { from: cReads + 30, to: cReads + 400, match: '0 missed the deadline', tone: 'pass', label: 'the loop, next to the capped neighbour', labelPos: 'below' },
             ]}
           />
         </div>
       </Show>
 
       {/* the strip beside the file card */}
-      <Show from={-30} to={LEDGER + 4} d={4} style={{ left: S2.strip.x, top: S2.strip.y }}>
+      <Show from={-30} d={4} style={{ left: S2.strip.x, top: S2.strip.y }}>
         <WindowStrip width={S2.strip.w} start={0} w0={4.0} windows={4} hogFrom={onTick(cEight)} capFrom={cGrant} legend={false} />
       </Show>
 
-      <Show from={cMiss} to={cGrant + 16} style={{ left: S2.card.x, top: S2.card.y }}>
+      {/* the card beside the strip: the loop alone, then next to the neighbour, then with the cap, then the file */}
+      <Show from={-30} to={onTick(cEight)} d={4} style={{ left: S2.card.x, top: S2.card.y }}>
+        <div style={panel({ width: S2.card.w, height: S2.card.h, borderColor: color.pass })}>
+          <BigNumber tone={color.pass}>
+            0 missed
+          </BigNumber>
+          <Cap size={type.body} weight={600}>of 500 deadlines · the loop alone</Cap>
+        </div>
+      </Show>
+      <Show from={onTick(cEight)} to={c2909 - 30} d={4} style={{ left: S2.card.x, top: S2.card.y }}>
+        <div style={panel({ width: S2.card.w, height: S2.card.h, borderColor: color.accent })}>
+          <BigNumber tone={color.accent} size={72}>8 busy threads</BigNumber>
+          <Cap size={type.body} weight={600}>no limit on them · priority 30</Cap>
+        </div>
+      </Show>
+      <Show from={c2909 - 30} to={cGrant + 16} style={{ left: S2.card.x, top: S2.card.y }}>
         <div style={panel({ width: S2.card.w, height: S2.card.h })}>
           <BigNumber tone={color.fail}>
-            <Counter value={numbers.hog.missed} start={cMiss} dur={30} />
+            <Counter value={numbers.hog.missed} start={0} by={c2909} dur={28} />
           </BigNumber>
           <Cap size={type.body} weight={600}>of {numbers.hog.releases.toLocaleString('en-US')} deadlines missed</Cap>
         </div>
@@ -101,19 +110,22 @@ export const S2Live: React.FC = () => {
           <Cap size={type.body} weight={600}>missed, with the cap</Cap>
         </div>
       </Show>
-      <Show from={cReads + 16} to={LEDGER + 4} d={4} style={{ left: S2.card.x, top: S2.card.y }}>
+      <Show from={cReads + 16} d={4} style={{ left: S2.card.x, top: S2.card.y }}>
         <div style={panel({ width: S2.card.w, height: S2.card.h })}>
           <Cap size={type.small} tone={color.accent} weight={700}>the cap, as budgetd holds it</Cap>
-          {['window: 10 ms', 'budget: 2 ms', 'background priority: 5', 'times lowered: 10,579'].map((l, i) => (
-            <Cap key={l} size={type.small} weight={500} style={{ opacity: tw(frame, cReads + 24 + i * 6, 10) }}>
-              {l}
+          {[
+            ['window', '10 ms'],
+            ['budget', '2 ms'],
+            ['background priority', '5'],
+          ].map(([k, v], i) => (
+            <Cap key={k} size={type.body} weight={500} style={{ opacity: tw(frame, cReads + 24 + i * 6, 10) }}>
+              {k}: {v}
             </Cap>
           ))}
+          <Cap size={type.body} weight={700} tone={color.accent} style={{ opacity: tw(frame, cReads + 42, 10) }}>
+            times lowered: <Counter value={10579} start={cReads + 30} dur={30} />
+          </Cap>
         </div>
-      </Show>
-
-      <Show from={LEDGER} d={4} style={{ left: space.margin, top: S2.term.y, background: color.bg, width: contentW, height: 704 }}>
-        <BoundLedger start={LEDGER} />
       </Show>
 
       <div style={{ position: 'absolute', left: space.margin, top: CHIP_Y }}>
