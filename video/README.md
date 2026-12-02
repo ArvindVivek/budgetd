@@ -5,7 +5,8 @@ inputs in this repo, and one command renders the MP4. Nothing is edited by hand.
 
 - `clips/*.cast`: terminal recordings made against the QNX 8.0 guest. They are replayed as text.
 - `src/data.ts`: the timeline, the narration (copied exactly from `../docs/voiceover-script.md`) and every
-  number on screen, each with the evidence file it came from.
+  number on screen, each mapped to its evidence file in a comment. No file name, path, commit hash or source
+  caption is drawn in the picture (owner rule, 2026-12-01).
 - `src/scenes/`: one component per scene; `src/kit/`: the reusable pieces (terminal replay, window strip,
   stacked bar with markers, time axis, text-fit checks).
 
@@ -55,9 +56,9 @@ thumbnail.
 In scene 2 the clip prints `response bound = 16.039 ms -> MISSES the deadline`. That is the worst-case
 promise of the formula, fixed before any run (commit 8751de4), not a measurement. `BoundLedger`
 (`src/scenes/BoundLedger.tsx`) draws it to scale against the 10 ms deadline: 4.54 ms of the machine's own
-timer jitter (measured with budgetd absent, row S0), three windows of the 3.5 ms leak, and 1 ms of loop
+timer jitter (measured with budgetd absent), three windows of the 3.5 ms leak, and 1 ms of loop
 work (4.539 + 3 x 3.5 + 1 = 16.039). Directly beneath, on the same scale, is the measured result with the
-cap: longest delay 1.39 ms, 0 of 60,000 missed. The design note's draft said "two leak segments"; the
+cap: longest delay 1.39 ms, 0 of 60,000 missed. The on-screen caption is the short label "Worst-case formula · largest term is the VM's own jitter · the cap held". The design note's draft said "two leak segments"; the
 printed formula (wakeup bound B = J0 + (ceil(x/W) + 1) x L, with x = 15.039 ms) has three, so the ledger
 shows three.
 
@@ -84,8 +85,8 @@ longer in the narration stops the render with a message naming it.
 ## Change a number
 
 Every number on screen is in `src/data.ts` under `numbers`, with its evidence file. The terminal clips show
-their own live values (for example `demotions=10579` in `/dev/budget/hungry`); they are labelled as live
-re-runs next to the graded numbers.
+their own live values; the card beside them ("times lowered: 10,579") is labelled "the cap, as budgetd holds it",
+in plain words, and no device path is drawn.
 
 ## Brand art
 

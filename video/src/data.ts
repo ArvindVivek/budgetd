@@ -113,4 +113,4 @@ export const numbers = {
   otherGuests: { value: 0, source: 'evidence/final/host.txt' },
 };
 
-export const targetCaption = 'QNX 8.0 x86_64 guest · QEMU 10.2.1/KVM under WSL2 · not device hardware';
+export const targetCaption = 'QNX 8.0 in a QEMU/KVM virtual machine, not device hardware';

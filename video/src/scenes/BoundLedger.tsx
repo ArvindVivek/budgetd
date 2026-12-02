@@ -6,14 +6,12 @@ import { useCurrentFrame } from 'remotion';
 import { numbers } from '../data';
 import { StackedBar } from '../kit/Charts';
 import { FitCheck } from '../kit/fit';
-import { color, font, tw, type } from '../kit/theme';
+import { color, tw, type } from '../kit/theme';
 import { Rise, SceneTitle } from '../kit/UI';
-import { Cap, Source } from './parts';
+import { Cap } from './parts';
 
 const B = numbers.bound;
-const SRC = 'evidence/final/summary.csv rows S0, S2 · clips/cap.cast · docs/design.md';
-
-export const LEDGER_CAPTION = `The formula is a worst-case promise and was fixed before any run (commit ${B.commit}); its largest term is the virtual machine's own timer jitter, measured with budgetd absent. The cap itself held.`;
+export const LEDGER_CAPTION = `Worst-case formula · largest term is the VM's own jitter · the cap held`;
 
 export const BoundLedger: React.FC<{ start: number }> = ({ start }) => {
   const frame = useCurrentFrame();
@@ -32,10 +30,10 @@ export const BoundLedger: React.FC<{ start: number }> = ({ start }) => {
       <SceneTitle title="What the worst case could add up to" start={start} size={60} ruleW={520} />
       <Rise start={start + 8} style={{ position: 'absolute', top: 122 }}>
         <Cap mono weight={400} size={type.small} tone={color.muted} style={{ whiteSpace: 'nowrap' }}>
-          budget bound: response bound = 16.039 ms → <span style={{ color: color.accent, fontWeight: 700 }}>MISSES the deadline</span>
+          worst case on paper: {B.totalMs.toFixed(2)} ms → <span style={{ color: color.accent, fontWeight: 700 }}>exceeds the {B.deadlineMs} ms deadline</span>
         </Cap>
         <Cap mono weight={400} size={type.small} tone={color.muted} style={{ whiteSpace: 'nowrap', marginTop: 4 }}>
-          J0 {B.j0Ms.toFixed(2)} + {B.leaks} × {B.leakMs.toFixed(1)} + e {B.eMs.toFixed(0)} = {B.totalMs.toFixed(2)} ms, drawn to scale below
+          {B.j0Ms.toFixed(2)} + {B.leaks} × {B.leakMs.toFixed(1)} + {B.eMs.toFixed(0)} ms, drawn to scale
         </Cap>
       </Rise>
 
@@ -64,23 +62,20 @@ export const BoundLedger: React.FC<{ start: number }> = ({ start }) => {
       {/* labels, in fixed columns under the bars */}
       <div style={{ position: 'absolute', top: labelsTop, left: 0, width: px(B.j0Ms) - 20, opacity: lab(30) }}>
         <Cap size={type.small} tone={color.accent2} weight={700}>{B.j0Ms.toFixed(2)} ms · the machine's own jitter</Cap>
-        <Cap size={type.small} tone={color.muted} weight={500}>the loop alone, no budgetd (S0), {numbers.cap.releases.toLocaleString('en-US')} releases</Cap>
+        <Cap size={type.small} tone={color.muted} weight={500}>the loop alone, no budgetd</Cap>
       </div>
       <div style={{ position: 'absolute', top: labelsTop, left: leakX, width: leakW - 20, opacity: lab(40) }}>
         <Cap size={type.small} tone={color.accent} weight={700}>3 × {B.leakMs.toFixed(1)} ms · budgetd's worst case per window</Cap>
-        <Cap size={type.small} tone={color.muted} weight={500}>what one window of the cap can leak, counted three times</Cap>
+        <Cap size={type.small} tone={color.muted} weight={500}>one window's leak, counted three times</Cap>
       </div>
-      <div style={{ position: 'absolute', top: labelsTop, left: eX + 8, width: w - eX - 8, opacity: lab(48) }}>
-        <Cap size={type.small} tone={color.muted} weight={700}>e {B.eMs.toFixed(0)} ms</Cap>
-        <Cap size={type.small} tone={color.muted} weight={500}>loop work</Cap>
+      <div style={{ position: 'absolute', top: labelsTop, left: w - 520, width: 520, textAlign: 'right', opacity: lab(48) }}>
+        <Cap size={type.small} tone={color.muted} weight={700}>{B.eMs.toFixed(0)} ms · the loop's own work</Cap>
       </div>
       <FitCheck text={`${B.j0Ms.toFixed(2)} ms · the machine's own jitter`} width={px(B.j0Ms) - 20} size={type.small} weight={700} />
       <FitCheck text="3 × 3.5 ms · budgetd's worst case per window" width={leakW - 20} size={type.small} weight={700} />
 
-      <Rise start={start + 80} style={{ position: 'absolute', top: labelsTop + 140, left: 0, width: w }}>
+      <Rise start={start + 80} style={{ position: 'absolute', top: labelsTop + 110, left: 0, width: w }}>
         <Cap size={type.body} weight={500} tone={color.ink} style={{ lineHeight: '48px', textWrap: 'balance' } as React.CSSProperties}>{LEDGER_CAPTION}</Cap>
-        <Source style={{ marginTop: 6 }}>{SRC}</Source>
-        <FitCheck text={SRC} width={w} size={type.small} family={font.mono} />
       </Rise>
     </div>
   );

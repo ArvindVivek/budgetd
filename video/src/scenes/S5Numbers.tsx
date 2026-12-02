@@ -7,7 +7,7 @@ import { FitCheck } from '../kit/fit';
 import { color, contentW, font, onTick, space, tw, type } from '../kit/theme';
 import { cue } from '../kit/timing';
 import { Chip, QnxLogo, SceneTitle } from '../kit/UI';
-import { BigNumber, Cap, Show, Source, panel } from './parts';
+import { BigNumber, Cap, Show, panel } from './parts';
 
 const s = scene('numbers');
 const cOne = cue(s, 'Budgetd used');
@@ -35,7 +35,7 @@ export const S5Numbers: React.FC = () => {
   const frame = useCurrentFrame();
   const cardW = (contentW - 40) / 2;
   const T = numbers.trace;
-  const traceText = `${T.late} of ${T.releases.toLocaleString('en-US')} late releases over 3 ms in ${T.runs} traced runs: the host's timer delivery or the guest's network stack, not budgetd`;
+  const traceText = `${T.late} of ${T.releases.toLocaleString('en-US')} releases ran over 3 ms late, in ${T.runs} traced runs. Cause: the host's timer or the guest's network stack, not budgetd.`;
   const endA = tw(frame, END, 14);
   return (
     <AbsoluteFill>
@@ -44,7 +44,6 @@ export const S5Numbers: React.FC = () => {
       </div>
       <div style={{ position: 'absolute', right: space.margin, top: 130 }}>
         <Chip start={-10} mono tone={color.muted}>QEMU/KVM · no other guest running</Chip>
-        <Source style={{ marginTop: 6, textAlign: 'right' }}>{numbers.otherGuests.source}</Source>
       </div>
 
       {/* budgetd's own cost */}
@@ -55,7 +54,6 @@ export const S5Numbers: React.FC = () => {
               <Counter value={numbers.cpu.one.percent} decimals={2} suffix=" %" start={cOne} dur={30} />
             </BigNumber>
             <Cap>of one processor, one group</Cap>
-            <Source style={{ marginTop: 10 }}>evidence/final/summary.csv, row S9/1</Source>
           </div>
           <Show from={cSixteen} style={{ position: 'relative' }}>
             <div style={panel({ width: cardW, height: 300 })}>
@@ -63,24 +61,21 @@ export const S5Numbers: React.FC = () => {
                 <Counter value={numbers.cpu.sixteen.percent} decimals={2} suffix=" %" start={cSixteen} dur={30} />
               </BigNumber>
               <Cap>of one processor, sixteen groups</Cap>
-              <Source style={{ marginTop: 10 }}>evidence/final/summary.csv, row S9/16</Source>
             </div>
           </Show>
         </div>
-        <FitCheck text="evidence/final/summary.csv, row S9/16" width={cardW - 56} size={type.small} family={font.mono} />
       </Show>
 
       {/* ten and ten */}
       <Show from={cTen} to={cLate - 6} style={{ left: space.margin, top: 260, width: contentW }}>
         {[
-          { at: cTen, label: '10 programs written by an AI model', src: J.model.source, n: J.model.programs },
-          { at: cRandom, label: '10 random programs', src: J.random.source, n: J.random.programs },
+          { at: cTen, label: '10 programs written by an AI model', n: J.model.programs },
+          { at: cRandom, label: '10 random programs', n: J.random.programs },
         ].map((r, i) => (
           <Show key={i} from={r.at} style={{ position: 'relative', marginBottom: 24 }}>
             <div style={panel({ width: contentW, height: 190, display: 'flex', alignItems: 'center', gap: 48 })}>
               <div style={{ width: 760 }}>
                 <Cap size={type.lead} weight={700}>{r.label}</Cap>
-                <Source>{r.src}</Source>
               </div>
               <Pips n={r.n} start={r.at + 6} />
               <BigNumber tone={color.pass} size={84}>
@@ -96,9 +91,8 @@ export const S5Numbers: React.FC = () => {
       <Show from={cLate} style={{ left: space.margin, top: 260, width: contentW }}>
         <div style={panel({ width: contentW, height: 270, borderColor: color.accent })}>
           <Cap size={type.lead} weight={700} style={{ textWrap: 'balance' } as React.CSSProperties}>{traceText}</Cap>
-          <Source style={{ marginTop: 14 }}>{T.source}</Source>
-          <Source style={{ marginTop: -6 }}>{ALONE}</Source>
-          <FitCheck text={ALONE} width={contentW - 56} size={type.small} family={font.mono} />
+          <Cap size={type.body} weight={500} tone={color.muted} style={{ marginTop: 14 }}>{ALONE}</Cap>
+          <FitCheck text={ALONE} width={contentW - 56} size={type.body} weight={500} />
         </div>
       </Show>
 
@@ -110,7 +104,7 @@ export const S5Numbers: React.FC = () => {
             <Cap size={type.body} weight={500} tone={color.ink} style={{ marginTop: 6 }}>
               {product.license} · {product.category} · {product.event}
             </Cap>
-            <Cap size={type.body} weight={600} tone={color.muted} style={{ marginTop: 4 }}>every number is in evidence/</Cap>
+            <Cap size={type.body} weight={600} tone={color.muted} style={{ marginTop: 4 }}>every number comes from a real run</Cap>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 20 }}>
             <QnxLogo height={60} />

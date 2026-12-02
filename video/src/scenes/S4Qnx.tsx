@@ -71,12 +71,8 @@ export const S4Qnx: React.FC = () => {
             cursor={{ fromFrame: cLate, toFrame: cLate + 36, to: T.lateMs, tone: color.fail }}
           />
         </div>
-        <Rise start={cLate + 20} style={{ marginTop: 16 }}>
-          <Source>{T.source}</Source>
-        </Rise>
         <FitCheck text={`the kernel timer: fired ${T.lateMs.toFixed(2)} ms late, worst of 300`} width={1300} size={type.body} weight={700} />
         <FitCheck text={`budgetd now: reads the clock on every ${T.tickMs.toFixed(0)} ms tick, reacts within ${T.reactionCapMs.toFixed(1)} ms`} width={1300} size={type.body} weight={700} />
-        <FitCheck text={T.source} width={contentW} size={type.small} family={font.mono} />
       </Show>
     </AbsoluteFill>
   );

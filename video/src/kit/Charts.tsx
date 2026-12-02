@@ -29,12 +29,11 @@ export const StatCard: React.FC<{
   suffix?: string;
   label: string;
   detail?: string;
-  source?: string;
   start: number;
   width: number;
   height?: number;
   tone?: string;
-}> = ({ value, decimals = 0, suffix = '', label, detail, source, start, width, height, tone = color.accent }) => {
+}> = ({ value, decimals = 0, suffix = '', label, detail, start, width, height, tone = color.accent }) => {
   const frame = useCurrentFrame();
   const a = tw(frame, start, 16);
   return (
@@ -44,7 +43,6 @@ export const StatCard: React.FC<{
       </div>
       <div style={{ fontSize: type.body, fontWeight: 600, color: color.ink, marginTop: 12, lineHeight: '42px' }}>{label}</div>
       {detail ? <div style={{ fontSize: type.small, color: color.muted, marginTop: 6, lineHeight: '38px' }}>{detail}</div> : null}
-      {source ? <div style={{ fontFamily: font.mono, fontSize: type.small, color: color.faint, marginTop: 10, lineHeight: '36px' }}>{source}</div> : null}
     </div>
   );
 };

@@ -12,7 +12,7 @@ import { cue } from '../kit/timing';
 import { Chip, SceneTitle } from '../kit/UI';
 import { WindowStrip } from '../kit/WindowStrip';
 import { CHIP_Y, S3, TOP } from './layout';
-import { BigNumber, Cap, Show, Source, panel } from './parts';
+import { BigNumber, Cap, Show, panel } from './parts';
 
 const s = scene('result');
 const TERM_TITLE = 'host terminal, driving the QNX 8.0 guest over ssh';
@@ -34,10 +34,10 @@ const TERM_Y = S3.term.y;
 
 const R = numbers.restore;
 const STEPS = [
-  { head: 'A program spends its budget', big: '5f', sub: `${R.before} threads at priority 5f` },
-  { head: 'kill -9 budgetd', big: '5f', sub: `still ${R.afterKill} threads at 5f: nobody is left to restore them` },
-  { head: 'budgetd starts again', big: `restored=${R.restored}`, sub: 'event=replay, read from the journal in /dev/shmem' },
-  { head: 'after the replay', big: '30f', sub: `${R.restored} threads back at their saved priority 30f` },
+  { head: 'A program spends its budget', big: `${R.before} lowered`, sub: 'its threads sit at the background priority' },
+  { head: 'budgetd is killed', big: `${R.afterKill} lowered`, sub: 'still lowered: nobody is left to restore them' },
+  { head: 'budgetd starts again', big: `${R.restored} restored`, sub: 'read back from the journal' },
+  { head: 'after the restart', big: `${R.restored} of ${R.before}`, sub: 'threads back at their saved priority' },
 ];
 
 export const S3Result: React.FC = () => {
@@ -68,7 +68,6 @@ export const S3Result: React.FC = () => {
             <Cap>longest start delay</Cap>
           </div>
         </div>
-        <Source style={{ marginTop: 14 }}>evidence/final/summary.csv, row S2 (max_delay_ns {numbers.cap.maxDelayNs.toLocaleString('en-US')})</Source>
         <div style={{ marginTop: 14 }}>
           <WindowStrip width={contentW} start={0} w0={5.0} capFrom={0} legend={false} counterLabel="deadlines met, with the cap" />
         </div>
@@ -81,7 +80,7 @@ export const S3Result: React.FC = () => {
           height={DIAG_H}
           nodes={[
             { id: 'n', x: 0, y: 90, w: 460, h: 140, title: 'the neighbour', sub: 'two threads, no work itself', tone: 'accent', at: cHardest },
-            { id: 'srv', x: 650, y: 90, w: 460, h: 140, title: 'budsrv', sub: 'does the work for it', mono: true, at: cHardest + 16 },
+            { id: 'srv', x: 650, y: 90, w: 460, h: 140, title: 'the shared server', sub: 'does the work for it', at: cHardest + 16 },
             { id: 'loop', x: 1300, y: 90, w: 460, h: 140, title: 'the control loop', sub: 'every 10 ms', tone: 'wait', at: cHardest + 32 },
           ]}
           edges={[
@@ -148,14 +147,12 @@ export const S3Result: React.FC = () => {
             stagger={18}
             rows={A.rows.map((r) => ({
               label: r.label,
-              sub: r.id,
               value: r.missed,
               tone: r.missed ? color.fail : color.pass,
               tag: `of ${A.releases.toLocaleString('en-US')}`,
             }))}
           />
         </div>
-        <Source style={{ marginTop: 10 }}>{A.source}</Source>
       </Show>
 
       {/* 4. the journal */}
@@ -175,9 +172,8 @@ export const S3Result: React.FC = () => {
             );
           })}
         </div>
-        <FitCheck text="restored=3" width={(contentW - 120) / 4 - 60} size={48} weight={700} family={font.mono} />
+        <FitCheck text="3 restored" width={(contentW - 120) / 4 - 60} size={48} weight={700} family={font.mono} />
         <FitCheck text="A program spends its budget" width={(contentW - 120) / 4 - 60} size={type.small} weight={700} wrap />
-        <Source style={{ marginTop: 14 }}>{R.source}</Source>
       </Show>
 
       <div style={{ position: 'absolute', left: space.margin, top: CHIP_Y }}>

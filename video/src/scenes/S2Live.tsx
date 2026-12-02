@@ -11,7 +11,7 @@ import { Chip } from '../kit/UI';
 import { WindowStrip } from '../kit/WindowStrip';
 import { BoundLedger } from './BoundLedger';
 import { CHIP_Y, S2 } from './layout';
-import { BigNumber, Cap, Show, Source, panel } from './parts';
+import { BigNumber, Cap, Show, panel } from './parts';
 
 const s = scene('live');
 const TERM_TITLE = 'host terminal, driving the QNX 8.0 guest over ssh';
@@ -90,8 +90,6 @@ export const S2Live: React.FC = () => {
             <Counter value={numbers.hog.missed} start={cMiss} dur={30} />
           </BigNumber>
           <Cap size={type.body} weight={600}>of {numbers.hog.releases.toLocaleString('en-US')} deadlines missed</Cap>
-          <Source>evidence/final/summary.csv</Source>
-          <Source style={{ marginTop: -6 }}>row S1</Source>
         </div>
       </Show>
       <Show from={cGrant + 40} to={cReads} style={{ left: S2.card.x, top: S2.card.y }}>
@@ -101,19 +99,16 @@ export const S2Live: React.FC = () => {
             <span style={{ fontSize: 48 }}> of {numbers.cap.releases.toLocaleString('en-US')}</span>
           </BigNumber>
           <Cap size={type.body} weight={600}>missed, with the cap</Cap>
-          <Source>evidence/final/summary.csv</Source>
-          <Source style={{ marginTop: -6 }}>row S2</Source>
         </div>
       </Show>
       <Show from={cReads + 16} to={LEDGER + 4} d={4} style={{ left: S2.card.x, top: S2.card.y }}>
         <div style={panel({ width: S2.card.w, height: S2.card.h })}>
-          <Cap mono size={type.small} tone={color.accent} weight={700}>/dev/budget/hungry</Cap>
-          {['window_us=10000', 'budget_us=2000', 'bg_prio=5', 'demotions=10579'].map((l, i) => (
-            <Cap key={l} mono size={type.small} weight={400} style={{ opacity: tw(frame, cReads + 24 + i * 6, 10) }}>
+          <Cap size={type.small} tone={color.accent} weight={700}>the cap, as budgetd holds it</Cap>
+          {['window: 10 ms', 'budget: 2 ms', 'background priority: 5', 'times lowered: 10,579'].map((l, i) => (
+            <Cap key={l} size={type.small} weight={500} style={{ opacity: tw(frame, cReads + 24 + i * 6, 10) }}>
               {l}
             </Cap>
           ))}
-          <Source style={{ marginTop: 6 }}>clips/cap.cast, a live re-run</Source>
         </div>
       </Show>
 

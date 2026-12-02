@@ -8,7 +8,7 @@ import { color, contentW, font, onTick, space, type } from '../kit/theme';
 import { cue } from '../kit/timing';
 import { Chip, HazardRule, Rise, SceneTitle } from '../kit/UI';
 import { WindowStrip } from '../kit/WindowStrip';
-import { Cap, Show, Source, panel } from './parts';
+import { Cap, Show, panel } from './parts';
 
 const s = scene('problem');
 const cVision = onTick(cue(s, 'Then a vision'));
@@ -64,7 +64,6 @@ export const S1Problem: React.FC = () => {
       </Show>
       <Show from={cWont} style={{ right: space.margin, top: 124, textAlign: 'right' }}>
         <Chip filled start={cWont}>this package will not agree</Chip>
-        <Source style={{ marginTop: 14 }}>docs/research.md section 1</Source>
       </Show>
     </AbsoluteFill>
   );
