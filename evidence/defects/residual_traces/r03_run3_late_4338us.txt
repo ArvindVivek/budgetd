@@ -1,0 +1,71 @@
+user event: STR:"LATE rel 5442 delay_us 4338", d0:0x4554414c d1:0x6c657220 d2:0x34343520 d3:0x65642032 d4:0x5f79616c d5:0x34207375 d
+stop event 4338 us after the release (delay 4338 us); times are us after the release
+focus: budgetd=2568215, srv=2609177, budget=2678812, hog=2682909, hog=2682910, hog=2682911, hog=2682912, hog=2682913, hog=2682914, hog=2682915, hog=2682916, hog=2682917, hog=2682918, hog=2682919, hog=
+CPUs each focus process ran on in the window below (the runmasks): budget on CPU -, budgetd on CPU 0, hog on CPU 1, srv on CPU 1
+
+== who ran, per CPU (same thread merged; short non-focus runs hidden) ==
+CPU 0:
+     -30000 ..    -29861  (     139 us)  procnto-smp-instr[1:1] prio 0
+     -29724 ..    -28904  (     820 us)  procnto-smp-instr[1:1] prio 0
+     -28768 ..    -27863  (     905 us)  procnto-smp-instr[1:1] prio 0
+     -27726 ..    -26862  (     864 us)  procnto-smp-instr[1:1] prio 0
+     -26725 ..    -25862  (     864 us)  procnto-smp-instr[1:1] prio 0
+     -25699 ..    -24863  (     836 us)  procnto-smp-instr[1:1] prio 0
+     -24726 ..    -23863  (     863 us)  procnto-smp-instr[1:1] prio 0
+     -23724 ..    -22861  (     864 us)  procnto-smp-instr[1:1] prio 0
+     -22699 ..    -21863  (     835 us)  procnto-smp-instr[1:1] prio 0
+     -21598 ..    -20864  (     735 us)  procnto-smp-instr[1:1] prio 0
+     -20711 ..    -19903  (     808 us)  procnto-smp-instr[1:1] prio 0
+     -19759 ..    -18930  (     829 us)  procnto-smp-instr[1:1] prio 0
+     -18769 ..    -17932  (     837 us)  procnto-smp-instr[1:1] prio 0
+     -17799 ..    -16918  (     881 us)  procnto-smp-instr[1:1] prio 0
+     -16778 ..    -15931  (     847 us)  procnto-smp-instr[1:1] prio 0
+     -15780 ..    -14929  (     852 us)  procnto-smp-instr[1:1] prio 0
+     -14781 ..    -13932  (     848 us)  procnto-smp-instr[1:1] prio 0
+     -13799 ..    -12933  (     866 us)  procnto-smp-instr[1:1] prio 0
+     -12789 ..    -11930  (     858 us)  procnto-smp-instr[1:1] prio 0
+     -11681 ..    -10930  (     751 us)  procnto-smp-instr[1:1] prio 0
+     -10773 ..     -9924  (     848 us)  procnto-smp-instr[1:1] prio 0
+      -9787 ..     -8932  (     855 us)  procnto-smp-instr[1:1] prio 0
+      -8797 ..     -7933  (     864 us)  procnto-smp-instr[1:1] prio 0
+      -7801 ..     -6933  (     868 us)  procnto-smp-instr[1:1] prio 0
+      -6782 ..     -5933  (     848 us)  procnto-smp-instr[1:1] prio 0
+      -5788 ..     -4930  (     857 us)  procnto-smp-instr[1:1] prio 0
+      -4784 ..      -311  (    4473 us)  procnto-smp-instr[1:1] prio 0
+        -78 ..      4307  (    4385 us)  procnto-smp-instr[1:16] prio 60
+CPU 1:
+     -30000 ..    -29929  (      71 us)  srv[2609177:1] prio 5
+     -29921 ..    -28910  (    1011 us)  ?[2666522:1] prio 20
+     -28910 ..    -28548  (     363 us)  srv[2609177:1] prio 5
+     -28548 ..    -28546  (       2 us)  hog[2682909:4] prio 5
+     -28546 ..    -19930  (    8616 us)  srv[2609177:1] prio 5
+     -19922 ..    -18913  (    1009 us)  ?[2666522:1] prio 20
+     -18913 ..    -11518  (    7396 us)  srv[2609177:1] prio 5
+     -11518 ..    -11516  (       1 us)  hog[2682909:4] prio 5
+     -11516 ..     -9933  (    1584 us)  srv[2609177:1] prio 5
+      -9917 ..     -8908  (    1009 us)  ?[2666522:1] prio 20
+      -8908 ..      4321  (   13228 us)  srv[2609177:1] prio 5
+
+== SchedSet calls, thread states, messages of the focus processes ==
+   -29940 CPU1 THREADY    srv[2609177:1] prio 5
+   -28548 CPU1 REPLY_MESSAGE by srv[2609177:1] peer hog[2682909]
+   -28548 CPU1 THREADY    hog[2682909:4] prio 5
+   -28548 CPU1 THRECEIVE  srv[2609177:1] prio 5
+   -28546 CPU1 SND_MESSAGE   by hog[2682909:4] peer srv[2609177]
+   -28546 CPU1 THREPLY    hog[2682909:4] prio 5
+   -28546 CPU1 REC_MESSAGE   by srv[2609177:1] peer srv[2609177]
+   -19940 CPU1 THREADY    srv[2609177:1] prio 5
+   -11518 CPU1 REPLY_MESSAGE by srv[2609177:1] peer hog[2682909]
+   -11518 CPU1 THREADY    hog[2682909:4] prio 5
+   -11518 CPU1 THRECEIVE  srv[2609177:1] prio 5
+   -11517 CPU1 SND_MESSAGE   by hog[2682909:4] peer srv[2609177]
+   -11516 CPU1 THREPLY    hog[2682909:4] prio 5
+   -11516 CPU1 REC_MESSAGE   by srv[2609177:1] peer srv[2609177]
+    -9941 CPU1 THREADY    srv[2609177:1] prio 5
+     4303 CPU1 THREADY    srv[2609177:1] prio 5
+
+clock interrupts (INT_DELIVER intr_id 0x80010000) per CPU in the 40 ms before the late start; times in us after the release the loop was waiting for
+CPU0: 38 interrupts; gaps over 1.5 ms: [(-4939, 4617), (-322, 4620)]; median gap 1000 us
+   last 12 interrupt times: [-13941, -12941, -11939, -10939, -9937, -8941, -7941, -6941, -5942, -4939, -322, 4298]
+CPU1: 5 interrupts; gaps over 1.5 ms: [(-39944, 10004), (-29940, 10000), (-19940, 9998), (-9942, 14245)]; median gap 10004 us
+   last 12 interrupt times: [-39944, -29940, -19940, -9942, 4303]

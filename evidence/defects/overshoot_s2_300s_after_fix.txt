@@ -1,0 +1,47 @@
+Defect 2, after the wake-timer fix (31d5de9): 300 s run of S2 on one boot, 2026-12-01 (19:43 PST)
+S2 on the QNX guest (QEMU/KVM, 2 vCPUs, nested under Hyper-V; every number carries that): group hungry, C = 2 ms, W = 10 ms, 8 spinning threads, poll mode;
+a second canary (priority 61, CPU 0, 1 ms buckets) runs on budgetd's CPU. poll_late = lateness of the poll pulse that found the exhaustion.
+
+30003 exhaustions
+overshoot us: median 920 p90 933 p99 1015 p999 1524 max 6273; over 1500 us: 36 (0.12%)
+poll_late us: median 67 p99 246 max 6560; reaction us: median 54 max 899
+
+windows over 1500 us (overshoot_us, poll_late_us, reaction_us, worst CPU-0 canary lateness in the interval, us):
+   2039  2921   75  canary  3138  explained by the late canary
+   1837  1072   56  canary  1166  explained by the late canary
+   1526   645  103  canary   586  explained by the late canary
+   1574   697  425  canary   636  explained by the late canary
+   1963  1113   55  canary  1076  explained by the late canary
+   1669   756  233  canary   614  explained by the late canary
+   1600   721   71  canary   674  explained by the late canary
+   1579   705  198  canary   642  explained by the late canary
+   1712   841   61  canary   786  explained by the late canary
+   1524   650   54  canary   557  explained by the late canary
+   1763   895  349  canary   779  explained by the late canary
+   1615   778  253  canary   709  explained by the late canary
+   1699   829   96  canary   733  explained by the late canary
+   1519   655  189  canary   592  explained by the late canary
+   1630   757  329  canary   689  explained by the late canary
+   1519   605  158  canary   529  explained by the late canary
+   1504   652  104  canary   520  explained by the late canary
+   1535   667  215  canary   595  explained by the late canary
+   1512   641  112  canary   525  explained by the late canary
+   1650  1852   57  canary  1788  explained by the late canary
+   3024  2203   75  canary  2131  explained by the late canary
+   4522  3901   61  canary  3803  explained by the late canary
+   1648   788  104  canary   713  explained by the late canary
+   1639   738   95  canary   549  explained by the late canary
+   1543   753  130  canary   610  explained by the late canary
+   1913  1039  124  canary   880  explained by the late canary
+   1575   795  105  canary   644  explained by the late canary
+   1564   707  106  canary   627  explained by the late canary
+   1512   660  105  canary   582  explained by the late canary
+   1532   673  121  canary   592  explained by the late canary
+   1536   667  214  canary   571  explained by the late canary
+   1720   871   63  canary   791  explained by the late canary
+   1572   716  148  canary   469  explained by the late canary
+   6273  6560  197  canary  6487  explained by the late canary
+   2540  2210   55  canary  2058  explained by the late canary
+   1620   777  189  canary   684  explained by the late canary
+over 1500 us and not explained by a late CPU-0 canary: 0
+CPU-0 canary buckets: 302000, late >= 0.3 ms: 1459, worst 9539 us

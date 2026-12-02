@@ -1,0 +1,56 @@
+Defect 3: the two io-sock "crashes" of the first heavy attack runs (2026-12-01): root cause, 2026-12-01 evening.
+
+What was seen then: the guest's network stopped (ssh unreachable), one virtual CPU at 100%, and a core file of io-sock of about
+55 MB on the guest's 64 MB disk. No pid of io-sock, no console log and no core file was kept, so those two events themselves can
+no longer be examined. The 72 heavy runs of io_sock_attempts.txt (the same programs, both settings of the sysctl) did not
+reproduce them, and the attack programs are not what stops the network: see below.
+
+Cause, reproduced on budgetd's own guest (QEMU/KVM, 2 vCPUs, 1 GB, nested under Hyper-V; a virtual machine, not hardware):
+
+  io-sock, QNX's network stack, deadlocks inside itself on a two-vCPU guest when net.inet.tcp.per_cpu_timers has its default
+  value 1, under sustained loopback TCP load. Budgetd's code and the attack programs take no part in it. The same deadlock
+  was proven for the valkey-qnx entry (/home/arvind/qnx/valkey-qnx/evidence/vm/hang/README.md: four hangs of the default
+  setting, 1000 of 1000 iterations without a hang with the setting at 0) and that entry's scripts set it to 0.
+
+Reproduction here (probe iosock_soak.c of valkey-qnx, no Valkey and no budgetd: 3000 idle and 50 busy loopback connections per
+iteration, blocking read and write only, `./iosock_soak 300 3000 50 2000`):
+
+  per_cpu_timers=1 (default)  hung at iteration 35 of 300 (first run; its log was overwritten) and at iteration 37 of 300
+                              (second run, io_sock_hang_soak_default.txt, 74 s after the start). Both vCPUs of the guest
+                              at 100% in the host's top (QEMU at 175 to 200%), ssh dead, no recovery in 7 minutes,
+                              no core file written, io-sock still the same process.
+  per_cpu_timers=0            300 of 300 iterations, no hang, 10 minutes (io_sock_hang_soak_sysctl0.txt).
+
+What io-sock was doing when it stopped: a watchdog thread at priority 60 (above io-sock's 21, so that it still runs while
+io-sock spins) saw the soak stop advancing and wrote the thread table of io-sock (io_sock_hang_threads.txt) and took a core
+with `dumper -d /dev/shmem -p <pid>` (84 MB, 0.3 s; read on the host with ntox86_64-gdb and io-sock.sym,
+io_sock_hang_backtraces.txt):
+
+  tid 120  READY, in SchedYield called from __critical_enter (sys/qnx/stubs.c:588) <- spinlock_enter <- callout_cpu_switch
+           (kern_timeout.c:379) <- callout_reset_sbt_on <- tcp_timer_activate <- tcp_default_output <- tcp_usr_send
+           <- sosend_generic <- fo_write: it holds the mutex at 0x1d443f20d8 and spins, calling sched_yield.
+  tid 16   READY, in __critical_enter <- epoch_critical_enter <- tcp_timer_delack <- softclock_call_cc <- callout_process
+           <- qt_clock_thread: the clock thread, spinning in the same way.
+  tids 14, 15 and 129  MUTEX on 0x1d443f20d8, owner tid 120 (pidin: "MUTEX sync_mutex_lock (0x1d443f20d8) 163853-120"),
+           in __mtx_lock_spin <- callout_cpu_switch <- callout_reset_sbt_on <- tcp_timer_activate.
+  The other 130 threads are idle in RECEIVE, SEM or CONDVAR.
+
+That is the stack of the valkey-qnx captures (callout_cpu_switch, a callout lock, a spinning __critical_enter that yields to
+equal priority only), and callout_cpu_switch is the function that per_cpu_timers=1 makes reachable. With the sysctl at 0 the
+same load did not stop in 300 iterations here or in 1000 there.
+
+Why budgetd's own runs rarely met it (inferred, not measured): its runs carry little socket traffic (ssh and the scp of the
+evidence), far from the soak's 3000 connections, and the saved 23 heavy programs ran at the default setting (h1) and the full run
+of 10:21 ran at the default without the stop.
+
+The fix, in budgetd's own scripts: net.inet.tcp.per_cpu_timers=0 is set at every deploy (scripts/host/guest.sh deploy) and at
+the start of every full run (scripts/qnx/full_run.sh), and the run records the setting, the pid of io-sock at the start and
+the end and the files in /data/var/dumper (iosock.txt, host.txt). The sysctl is not persistent: it is lost at every boot,
+which is why it sits in the scripts and not in the guest image.
+
+What is not established, and exactly why: how the two core files of the first runs were written. Cores are written by
+`dumper` when a process takes a fatal signal or is asked for one (`dumper -p`, as here); a hung io-sock takes no fatal signal on
+its own (a core was not written in 7 minutes of hang), so a signal or a dumper request came from outside while the network was
+already down. The files were deleted to free the disk and the console log of that boot was overwritten by the next boot, so
+neither the signal nor its sender can be recovered; nothing budgetd or its attack programs run can send a signal to io-sock
+(they signal only their own children, by pid, and `slay -p hog`).

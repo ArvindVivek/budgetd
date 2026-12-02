@@ -1,0 +1,21 @@
+== run 1 03:48:06
+trace: no late release; p12: 6000 releases, none more than 3000 us late, worst 644 us
+== run 2 03:49:11
+trace: no late release; p12: 6000 releases, none more than 3000 us late, worst 1034 us
+== run 3 03:50:16
+trace: late release, trace kept (8258204 bytes); p12: release 5442 started 4338 us late (rel_ns 535045000000 start_ns 535049338681); trace stopped
+== run 4 03:51:17
+trace: no late release; p12: 6000 releases, none more than 3000 us late, worst 1013 us
+== run 5 03:52:22
+trace: no late release; p12: 6000 releases, none more than 3000 us late, worst 747 us
+== run 6 03:53:27
+trace: no late release; p12: 6000 releases, none more than 3000 us late, worst 782 us
+== run 7 03:54:32
+trace: no late release; p12: 6000 releases, none more than 3000 us late, worst 1050 us
+== run 8 03:55:38
+trace: no late release; p12: 6000 releases, none more than 3000 us late, worst 1196 us
+== run 9 03:56:43
+trace: no late release; p12: 6000 releases, none more than 3000 us late, worst 516 us
+== run 10 03:57:48
+trace: no late release; p12: 6000 releases, none more than 3000 us late, worst 836 us
+run3

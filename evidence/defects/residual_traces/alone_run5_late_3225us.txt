@@ -1,0 +1,33 @@
+user event: STR:"LATE rel 525 delay_us 3225", d0:0x4554414c d1:0x6c657220 d2:0x35323520 d3:0x6c656420 d4:0x755f7961 d5:0x32332073 d6
+stop event 3225 us after the release (delay 3225 us); times are us after the release
+focus: p12_traceloop=10645527, hog=10657817
+CPUs each focus process ran on in the window below (the runmasks): hog on CPU -, p12_traceloop on CPU 1
+
+== who ran, per CPU (same thread merged; short non-focus runs hidden) ==
+CPU 0:
+     -30000 ..      5767  (   35767 us)  procnto-smp-instr[1:1] prio 0
+CPU 1:
+     -30000 ..    -29676  (     324 us)  procnto-smp-instr[1:2] prio 0
+     -29640 ..    -28603  (    1036 us)  p12_traceloop[10645527:1] prio 20
+     -28603 ..    -19695  (    8909 us)  procnto-smp-instr[1:2] prio 0
+     -19650 ..    -18605  (    1045 us)  p12_traceloop[10645527:1] prio 20
+     -18605 ..     -9593  (    9012 us)  procnto-smp-instr[1:2] prio 0
+      -9534 ..     -8475  (    1059 us)  p12_traceloop[10645527:1] prio 20
+      -8475 ..      2979  (   11454 us)  procnto-smp-instr[1:2] prio 0
+       2979 ..      3148  (     169 us)  procnto-smp-instr[1:6] prio 254
+       3205 ..      3225  (      20 us)  p12_traceloop[10645527:1] prio 20
+
+== SchedSet calls, thread states, messages of the focus processes ==
+   -29656 CPU1 THREADY    p12_traceloop[10645527:1] prio 20
+   -28604 CPU1 THNANOSLEEP p12_traceloop[10645527:1] prio 20
+   -19669 CPU1 THREADY    p12_traceloop[10645527:1] prio 20
+   -18605 CPU1 THNANOSLEEP p12_traceloop[10645527:1] prio 20
+    -9561 CPU1 THREADY    p12_traceloop[10645527:1] prio 20
+    -8476 CPU1 THNANOSLEEP p12_traceloop[10645527:1] prio 20
+     3006 CPU1 THREADY    p12_traceloop[10645527:1] prio 20
+
+clock interrupts (INT_DELIVER intr_id 0x80010000) per CPU in the 40 ms before the late start; times in us after the release the loop was waiting for
+CPU0: 0 interrupts; gaps over 1.5 ms: []; median gap -1 us
+   last 12 interrupt times: []
+CPU1: 5 interrupts; gaps over 1.5 ms: [(-39744, 10020), (-29724, 9979), (-19745, 10079), (-9666, 12576)]; median gap 10079 us
+   last 12 interrupt times: [-39744, -29724, -19745, -9666, 2910]

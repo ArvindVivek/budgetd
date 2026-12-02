@@ -1,0 +1,287 @@
+Wed Dec  2 03:10:02 UTC 2026
+soak lines: 39
+     pid tid name                         prio STATE          Blocked                     
+  163853   1 system/bin/io-sock            21r SIGWAITINFO                                
+  163853   2 system/bin/io-sock            21r SIGWAITINFO                                
+  163853   3 system/bin/io-sock            21r SEM            1d445801d8                  
+  163853   4 system/bin/io-sock            21r SEM            1d445800d8                  
+  163853   5 system/bin/io-sock            21r SEM            1d4457fed8                  
+  163853   6 system/bin/io-sock            21r SEM            1d4457fdd8                  
+  163853   7 system/bin/io-sock            21r SEM            1d4457fcd8                  
+  163853   8 system/bin/io-sock            21r SEM            1d4457fbd8                  
+  163853   9 system/bin/io-sock            21r SEM            1d4457fad8                  
+  163853  10 system/bin/io-sock            21r SEM            1d4457f9d8                  
+  163853  11 system/bin/io-sock            21r SEM            1d4457f8d8                  
+  163853  12 system/bin/io-sock            21r RECEIVE        3                           
+  163853  13 system/bin/io-sock            21r RECEIVE        4                           
+  163853  14 system/bin/io-sock            21r MUTEX          (0x1d443f20d8) 163853-120 #0
+  163853  15 system/bin/io-sock            21r MUTEX          (0x1d443f20d8) 163853-120 #0
+  163853  16 system/bin/io-sock            21r READY                                      
+  163853  17 system/bin/io-sock            21r SEM            1d4457e8d8                  
+  163853  18 system/bin/io-sock            21r SEM            1d4457dad8                  
+  163853  19 system/bin/io-sock            21r CONDVAR        (0x1d4442334c)              
+  163853  20 system/bin/io-sock            21r CONDVAR        (0x1d444233cc)              
+  163853  21 system/bin/io-sock            21r RECEIVE        8                           
+  163853  22 system/bin/io-sock            21r RECEIVE        9                           
+  163853  23 system/bin/io-sock            21r CONDVAR        (0x1d45201b4c)              
+  163853  24 system/bin/io-sock            21r RECEIVE        10                          
+  163853  25 system/bin/io-sock            21r RECEIVE        2                           
+  163853  26 system/bin/io-sock            21r RECEIVE        1                           
+  163853  27 system/bin/io-sock            21r RECEIVE        1                           
+  163853  28 system/bin/io-sock            21r RECEIVE        2                           
+  163853  29 system/bin/io-sock            21r RECEIVE        2                           
+  163853  30 system/bin/io-sock            21r RECEIVE        1                           
+  163853  31 system/bin/io-sock            21r SEM            1d4457d3d8                  
+  163853  32 system/bin/io-sock            21r SEM            1d4457d2d8                  
+  163853  33 system/bin/io-sock            21r SEM            1d4457d1d8                  
+  163853  34 system/bin/io-sock            21r SEM            1d4457ccd8                  
+  163853  35 system/bin/io-sock            21r INTR                                       
+  163853  36 system/bin/io-sock            21r INTR                                       
+  163853  37 system/bin/io-sock            21r INTR                                       
+  163853  38 system/bin/io-sock            21r SEM            1d4457c6d8                  
+  163853  39 system/bin/io-sock            21r SEM            1d4457c5d8                  
+  163853  40 system/bin/io-sock            21r RECEIVE        2                           
+  163853  41 system/bin/io-sock            21r CONDVAR        (0x1d4520174c)              
+  163853  42 system/bin/io-sock            21r RECEIVE        1                           
+  163853  43 system/bin/io-sock            21r RECEIVE        2                           
+  163853  44 system/bin/io-sock            21r RECEIVE        1                           
+  163853  45 system/bin/io-sock            21r RECEIVE        1                           
+  163853  46 system/bin/io-sock            21r RECEIVE        2                           
+  163853  47 system/bin/io-sock            21r RECEIVE        1                           
+  163853  48 system/bin/io-sock            21r RECEIVE        1                           
+  163853  49 system/bin/io-sock            21r RECEIVE        1                           
+  163853  50 system/bin/io-sock            21r RECEIVE        1                           
+  163853  51 system/bin/io-sock            21r RECEIVE        1                           
+  163853  52 system/bin/io-sock            21r RECEIVE        1                           
+  163853  53 system/bin/io-sock            21r RECEIVE        1                           
+  163853  54 system/bin/io-sock            21r RECEIVE        1                           
+  163853  55 system/bin/io-sock            21r RECEIVE        1                           
+  163853  56 system/bin/io-sock            21r RECEIVE        1                           
+  163853  57 system/bin/io-sock            21r RECEIVE        1                           
+  163853  58 system/bin/io-sock            21r RECEIVE        1                           
+  163853  59 system/bin/io-sock            21r RECEIVE        1                           
+  163853  60 system/bin/io-sock            21r RECEIVE        2                           
+  163853  61 system/bin/io-sock            21r RECEIVE        1                           
+  163853  62 system/bin/io-sock            21r RECEIVE        2                           
+  163853  63 system/bin/io-sock            21r RECEIVE        1                           
+  163853  64 system/bin/io-sock            21r RECEIVE        2                           
+  163853  65 system/bin/io-sock            21r RECEIVE        2                           
+  163853  66 system/bin/io-sock            21r RECEIVE        2                           
+  163853  67 system/bin/io-sock            21r RECEIVE        2                           
+  163853  68 system/bin/io-sock            21r READY                                      
+  163853  69 system/bin/io-sock            21r RECEIVE        2                           
+  163853  70 system/bin/io-sock            21r RECEIVE        2                           
+  163853  71 system/bin/io-sock            21r RECEIVE        2                           
+  163853  72 system/bin/io-sock            21r RECEIVE        2                           
+  163853  73 system/bin/io-sock            21r RECEIVE        2                           
+  163853  74 system/bin/io-sock            21r RECEIVE        2                           
+  163853  75 system/bin/io-sock            21r RECEIVE        2                           
+  163853  76 system/bin/io-sock            21r CONDVAR        (0x1d4442264c)              
+  163853  77 system/bin/io-sock            21r RECEIVE        2                           
+  163853  78 system/bin/io-sock            21r RECEIVE        2                           
+  163853  79 system/bin/io-sock            21r RECEIVE        2                           
+  163853  80 system/bin/io-sock            21r RECEIVE        2                           
+  163853  81 system/bin/io-sock            21r RECEIVE        2                           
+  163853  82 system/bin/io-sock            21r RECEIVE        2                           
+  163853  83 system/bin/io-sock            21r RECEIVE        2                           
+  163853  84 system/bin/io-sock            21r RECEIVE        2                           
+  163853  85 system/bin/io-sock            21r RECEIVE        2                           
+  163853  86 system/bin/io-sock            21r RECEIVE        2                           
+  163853  87 system/bin/io-sock            21r RECEIVE        2                           
+  163853  88 system/bin/io-sock            21r RECEIVE        2                           
+  163853  89 system/bin/io-sock            21r RECEIVE        2                           
+  163853  90 system/bin/io-sock            21r RECEIVE        2                           
+  163853  91 system/bin/io-sock            21r RECEIVE        2                           
+  163853  92 system/bin/io-sock            21r RECEIVE        2                           
+  163853  93 system/bin/io-sock            21r RECEIVE        2                           
+  163853  94 system/bin/io-sock            21r RECEIVE        1                           
+  163853  95 system/bin/io-sock            21r RECEIVE        1                           
+  163853  96 system/bin/io-sock            21r RECEIVE        1                           
+  163853  97 system/bin/io-sock            21r RECEIVE        1                           
+  163853  98 system/bin/io-sock            21r RECEIVE        1                           
+  163853  99 system/bin/io-sock            21r RECEIVE        1                           
+  163853 100 system/bin/io-sock            21r RECEIVE        1                           
+  163853 101 system/bin/io-sock            21r RECEIVE        1                           
+  163853 102 system/bin/io-sock            21r RECEIVE        1                           
+  163853 103 system/bin/io-sock            21r RECEIVE        1                           
+  163853 104 system/bin/io-sock            21r RECEIVE        1                           
+  163853 105 system/bin/io-sock            21r RECEIVE        1                           
+  163853 106 system/bin/io-sock            21r RECEIVE        1                           
+  163853 107 system/bin/io-sock            21r RECEIVE        1                           
+  163853 108 system/bin/io-sock            21r RECEIVE        1                           
+  163853 109 system/bin/io-sock            21r RECEIVE        1                           
+  163853 110 system/bin/io-sock            21r RECEIVE        1                           
+  163853 111 system/bin/io-sock            21r RECEIVE        1                           
+  163853 112 system/bin/io-sock            21r RECEIVE        1                           
+  163853 113 system/bin/io-sock            21r RECEIVE        1                           
+  163853 114 system/bin/io-sock            21r RECEIVE        1                           
+  163853 115 system/bin/io-sock            21r RECEIVE        1                           
+  163853 116 system/bin/io-sock            21r RECEIVE        1                           
+  163853 117 system/bin/io-sock            21r RECEIVE        1                           
+  163853 118 system/bin/io-sock            21r RECEIVE        1                           
+  163853 119 system/bin/io-sock            21r RECEIVE        1                           
+  163853 120 system/bin/io-sock            21r RUNNING                                    
+  163853 121 system/bin/io-sock            21r RECEIVE        2                           
+  163853 122 system/bin/io-sock            21r RECEIVE        2                           
+  163853 123 system/bin/io-sock            21r RECEIVE        2                           
+  163853 124 system/bin/io-sock            21r RECEIVE        2                           
+  163853 125 system/bin/io-sock            21r RECEIVE        2                           
+  163853 126 system/bin/io-sock            21r RECEIVE        2                           
+  163853 127 system/bin/io-sock            21r RECEIVE        2                           
+  163853 128 system/bin/io-sock            21r RECEIVE        2                           
+  163853 129 system/bin/io-sock            21r MUTEX          (0x1d443f20d8) 163853-120 #0
+  163853 130 system/bin/io-sock            21r RECEIVE        2                           
+  163853 131 system/bin/io-sock            21r RECEIVE        2                           
+  163853 132 system/bin/io-sock            21r RECEIVE        2                           
+  163853 133 system/bin/io-sock            21r CONDVAR        (0x1d4442104c)              
+  163853 134 system/bin/io-sock            21r RECEIVE        1                           
+  163853 135 system/bin/io-sock            21r RECEIVE        1                           
+  163853 136 system/bin/io-sock            21r RECEIVE        1                           
+  163853 137 system/bin/io-sock            21r RECEIVE        2                           
+  163853 138 system/bin/io-sock            21r RECEIVE        2                           
+  163853 139 system/bin/io-sock            21r RECEIVE        2                           
+     pid tid pid-tid     STATE          kernel call       Blocked                     
+  163853   1   163853-01 SIGWAITINFO    signal_waitinfo                             
+  163853   2   163853-02 SIGWAITINFO    signal_waitinfo                             
+  163853   3   163853-03 SEM            sync_sem_wait 1d445801d8                  
+  163853   4   163853-04 SEM            sync_sem_wait 1d445800d8                  
+  163853   5   163853-05 SEM            sync_sem_wait 1d4457fed8                  
+  163853   6   163853-06 SEM            sync_sem_wait 1d4457fdd8                  
+  163853   7   163853-07 SEM            sync_sem_wait 1d4457fcd8                  
+  163853   8   163853-08 SEM            sync_sem_wait 1d4457fbd8                  
+  163853   9   163853-09 SEM            sync_sem_wait 1d4457fad8                  
+  163853  10   163853-10 SEM            sync_sem_wait 1d4457f9d8                  
+  163853  11   163853-11 SEM            sync_sem_wait 1d4457f8d8                  
+  163853  12   163853-12 RECEIVE        msg_receivepuls 3                           
+  163853  13   163853-13 RECEIVE        msg_receivepuls 4                           
+  163853  14   163853-14 MUTEX          sync_mutex_lock (0x1d443f20d8) 163853-120 #0
+  163853  15   163853-15 MUTEX          sync_mutex_lock (0x1d443f20d8) 163853-120 #0
+  163853  16   163853-16 READY                                                        
+  163853  17   163853-17 SEM            sync_sem_wait 1d4457e8d8                  
+  163853  18   163853-18 SEM            sync_sem_wait 1d4457dad8                  
+  163853  19   163853-19 CONDVAR        sync_condvar_wa (0x1d4442334c)              
+  163853  20   163853-20 CONDVAR        sync_condvar_wa (0x1d444233cc)              
+  163853  21   163853-21 RECEIVE        msg_receivepuls 8                           
+  163853  22   163853-22 RECEIVE        msg_receivepuls 9                           
+  163853  23   163853-23 CONDVAR        sync_condvar_wa (0x1d45201b4c)              
+  163853  24   163853-24 RECEIVE        msg_receivepuls 10                          
+  163853  25   163853-25 RECEIVE        msg_receivev 2                           
+  163853  26   163853-26 RECEIVE        msg_receivev 1                           
+  163853  27   163853-27 RECEIVE        msg_receivepuls 1                           
+  163853  28   163853-28 RECEIVE        msg_receivev 2                           
+  163853  29   163853-29 RECEIVE        msg_receivepuls 2                           
+  163853  30   163853-30 RECEIVE        msg_receivev 1                           
+  163853  31   163853-31 SEM            sync_sem_wait 1d4457d3d8                  
+  163853  32   163853-32 SEM            sync_sem_wait 1d4457d2d8                  
+  163853  33   163853-33 SEM            sync_sem_wait 1d4457d1d8                  
+  163853  34   163853-34 SEM            sync_sem_wait 1d4457ccd8                  
+  163853  35   163853-35 INTR           interrupt_attac                             
+  163853  36   163853-36 INTR           ???                             
+  163853  37   163853-37 INTR           interrupt_attac                             
+  163853  38   163853-38 SEM            sync_sem_wait 1d4457c6d8                  
+  163853  39   163853-39 SEM            sync_sem_wait 1d4457c5d8                  
+  163853  40   163853-40 RECEIVE        msg_receivev 2                           
+  163853  41   163853-41 CONDVAR        sync_condvar_wa (0x1d4520174c)              
+  163853  42   163853-42 RECEIVE        msg_receivev 1                           
+  163853  43   163853-43 RECEIVE        msg_receivev 2                           
+  163853  44   163853-44 RECEIVE        msg_receivev 1                           
+  163853  45   163853-45 RECEIVE        msg_receivev 1                           
+  163853  46   163853-46 RECEIVE        msg_receivev 2                           
+  163853  47   163853-47 RECEIVE        msg_receivev 1                           
+  163853  48   163853-48 RECEIVE        msg_receivev 1                           
+  163853  49   163853-49 RECEIVE        msg_receivev 1                           
+  163853  50   163853-50 RECEIVE        msg_receivev 1                           
+  163853  51   163853-51 RECEIVE        msg_receivev 1                           
+  163853  52   163853-52 RECEIVE        msg_receivev 1                           
+  163853  53   163853-53 RECEIVE        msg_receivev 1                           
+  163853  54   163853-54 RECEIVE        msg_receivev 1                           
+  163853  55   163853-55 RECEIVE        msg_receivev 1                           
+  163853  56   163853-56 RECEIVE        msg_receivev 1                           
+  163853  57   163853-57 RECEIVE        msg_receivev 1                           
+  163853  58   163853-58 RECEIVE        msg_receivev 1                           
+  163853  59   163853-59 RECEIVE        msg_receivev 1                           
+  163853  60   163853-60 RECEIVE        msg_receivev 2                           
+  163853  61   163853-61 RECEIVE        msg_receivev 1                           
+  163853  62   163853-62 RECEIVE        msg_receivev 2                           
+  163853  63   163853-63 RECEIVE        msg_receivev 1                           
+  163853  64   163853-64 RECEIVE        msg_receivev 2                           
+  163853  65   163853-65 RECEIVE        msg_receivev 2                           
+  163853  66   163853-66 RECEIVE        msg_receivev 2                           
+  163853  67   163853-67 RECEIVE        msg_receivev 2                           
+  163853  68   163853-68 RUNNING                                                      
+  163853  69   163853-69 RECEIVE        msg_receivev 2                           
+  163853  70   163853-70 RECEIVE        msg_receivev 2                           
+  163853  71   163853-71 RECEIVE        msg_receivev 2                           
+  163853  72   163853-72 RECEIVE        msg_receivev 2                           
+  163853  73   163853-73 RECEIVE        msg_receivev 2                           
+  163853  74   163853-74 RECEIVE        msg_receivev 2                           
+  163853  75   163853-75 RECEIVE        msg_receivev 2                           
+  163853  76   163853-76 CONDVAR        sync_condvar_wa (0x1d4442264c)              
+  163853  77   163853-77 RECEIVE        msg_receivev 2                           
+  163853  78   163853-78 RECEIVE        msg_receivev 2                           
+  163853  79   163853-79 RECEIVE        msg_receivev 2                           
+  163853  80   163853-80 RECEIVE        msg_receivev 2                           
+  163853  81   163853-81 RECEIVE        msg_receivev 2                           
+  163853  82   163853-82 RECEIVE        msg_receivev 2                           
+  163853  83   163853-83 RECEIVE        msg_receivev 2                           
+  163853  84   163853-84 RECEIVE        msg_receivev 2                           
+  163853  85   163853-85 RECEIVE        msg_receivev 2                           
+  163853  86   163853-86 RECEIVE        msg_receivev 2                           
+  163853  87   163853-87 RECEIVE        msg_receivev 2                           
+  163853  88   163853-88 RECEIVE        msg_receivev 2                           
+  163853  89   163853-89 RECEIVE        msg_receivev 2                           
+  163853  90   163853-90 RECEIVE        msg_receivev 2                           
+  163853  91   163853-91 RECEIVE        msg_receivev 2                           
+  163853  92   163853-92 RECEIVE        msg_receivev 2                           
+  163853  93   163853-93 RECEIVE        msg_receivev 2                           
+  163853  94   163853-94 RECEIVE        msg_receivev 1                           
+  163853  95   163853-95 RECEIVE        msg_receivev 1                           
+  163853  96   163853-96 RECEIVE        msg_receivev 1                           
+  163853  97   163853-97 RECEIVE        msg_receivev 1                           
+  163853  98   163853-98 RECEIVE        msg_receivev 1                           
+  163853  99   163853-99 RECEIVE        msg_receivev 1                           
+  163853 100   163853-10 RECEIVE        msg_receivev 1                           
+  163853 101   163853-10 RECEIVE        msg_receivev 1                           
+  163853 102   163853-10 RECEIVE        msg_receivev 1                           
+  163853 103   163853-10 RECEIVE        msg_receivev 1                           
+  163853 104   163853-10 RECEIVE        msg_receivev 1                           
+  163853 105   163853-10 RECEIVE        msg_receivev 1                           
+  163853 106   163853-10 RECEIVE        msg_receivev 1                           
+  163853 107   163853-10 RECEIVE        msg_receivev 1                           
+  163853 108   163853-10 RECEIVE        msg_receivev 1                           
+  163853 109   163853-10 RECEIVE        msg_receivev 1                           
+  163853 110   163853-11 RECEIVE        msg_receivev 1                           
+  163853 111   163853-11 RECEIVE        msg_receivev 1                           
+  163853 112   163853-11 RECEIVE        msg_receivev 1                           
+  163853 113   163853-11 RECEIVE        msg_receivev 1                           
+  163853 114   163853-11 RECEIVE        msg_receivev 1                           
+  163853 115   163853-11 RECEIVE        msg_receivev 1                           
+  163853 116   163853-11 RECEIVE        msg_receivev 1                           
+  163853 117   163853-11 RECEIVE        msg_receivev 1                           
+  163853 118   163853-11 RECEIVE        msg_receivev 1                           
+  163853 119   163853-11 RECEIVE        msg_receivev 1                           
+  163853 120   163853-12 READY                                                        
+  163853 121   163853-12 RECEIVE        msg_receivev 2                           
+  163853 122   163853-12 RECEIVE        msg_receivev 2                           
+  163853 123   163853-12 RECEIVE        msg_receivev 2                           
+  163853 124   163853-12 RECEIVE        msg_receivev 2                           
+  163853 125   163853-12 RECEIVE        msg_receivev 2                           
+  163853 126   163853-12 RECEIVE        msg_receivev 2                           
+  163853 127   163853-12 RECEIVE        msg_receivev 2                           
+  163853 128   163853-12 RECEIVE        msg_receivev 2                           
+  163853 129   163853-12 MUTEX          sync_mutex_lock (0x1d443f20d8) 163853-120 #0
+  163853 130   163853-13 RECEIVE        msg_receivev 2                           
+  163853 131   163853-13 RECEIVE        msg_receivev 2                           
+  163853 132   163853-13 RECEIVE        msg_receivev 2                           
+  163853 133   163853-13 CONDVAR        sync_condvar_wa (0x1d4442104c)              
+  163853 134   163853-13 RECEIVE        msg_receivev 1                           
+  163853 135   163853-13 RECEIVE        msg_receivev 1                           
+  163853 136   163853-13 RECEIVE        msg_receivev 1                           
+  163853 137   163853-13 RECEIVE        msg_receivev 2                           
+  163853 138   163853-13 RECEIVE        msg_receivev 2                           
+  163853 139   163853-13 RECEIVE        msg_receivev 2                           
+CPU:X86_64 Release:8.0.0  FreeMem:821MB/1023MB BootTime:Dec 02 02:50:38 UTC 2026
+Processes: 20, Threads: 319
+Processor1: 590510 Intel 686 F6M151S2 3187MHz FPU 
+Processor2: 590510 Intel 686 F6M151S2 3187MHz FPU 
+WD_DONE

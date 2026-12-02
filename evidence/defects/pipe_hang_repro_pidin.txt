@@ -1,0 +1,10 @@
+   57351   1 proc/boot/ksh                                                                    REPLY          49157                       
+73109526   1 proc/boot/sh                                                                     REPLY          143370                      
+73113624   1 proc/boot/sh                                                                     REPLY          143370                      
+101290018   1 proc/boot/dd                                                                     REPLY          143370                      
+106790952   1 system/bin/sort                                                                  REPLY          143370                      
+109400096   1 system/bin/awk                                                                   REPLY          143370                      
+109400100   1 system/bin/sort                                                                  REPLY          143370                      
+109522969   1 proc/boot/pidin                                                                  REPLY          1                           
+109522972   1 proc/boot/grep                                                                   REPLY          143370                      
+109527067   1 proc/boot/grep                                                                   REPLY          143370                      

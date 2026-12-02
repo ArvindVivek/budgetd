@@ -1,0 +1,31 @@
+== run 1 04:09:29
+trace: late release, trace kept (1858268 bytes); p12: release 1017 started 3619 us late (rel_ns 1642248000000 start_ns 1642251619629); trace stopped
+== run 2 04:09:44
+trace: late release, trace kept (2803196 bytes); p12: release 1801 started 4663 us late (rel_ns 1665510000000 start_ns 1665514663520); trace stopped
+== run 3 04:10:07
+trace: late release, trace kept (6706140 bytes); p12: release 5515 started 3604 us late (rel_ns 1725916000000 start_ns 1725919604691); trace stopped
+== run 4 04:11:08
+trace: late release, trace kept (2255116 bytes); p12: release 1188 started 4587 us late (rel_ns 1743069000000 start_ns 1743073587320); trace stopped
+== run 5 04:11:25
+trace: late release, trace kept (1270108 bytes); p12: release 525 started 3225 us late (rel_ns 1753572000000 start_ns 1753575225335); trace stopped
+== run 6 04:11:35
+cp: write error: No space left on device
+trace: late release, trace kept (1490944 bytes); p12: release 5990 started 7732 us late (rel_ns 1818724000000 start_ns 1818731732651); trace stopped
+== run 7 04:12:40
+mkdir: '/tmp/evidence/trace': No space left on device
+trace_send.sh: cannot make /tmp/evidence/trace
+== run 8 04:12:40
+mkdir: '/tmp/evidence/trace': No space left on device
+trace_send.sh: cannot make /tmp/evidence/trace
+== run 9 04:12:40
+mkdir: '/tmp/evidence/trace': No space left on device
+trace_send.sh: cannot make /tmp/evidence/trace
+== run 10 04:12:40
+mkdir: '/tmp/evidence/trace': No space left on device
+trace_send.sh: cannot make /tmp/evidence/trace
+run1
+run2
+run3
+run4
+run5
+run6

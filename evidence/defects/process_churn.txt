@@ -1,0 +1,19 @@
+Finding while reproducing the pipe hang (2026-12-01 evening): budgetd's cost grows with the process creation rate.
+
+Every process create or death event makes budgetd read the whole process list (plat_qnx_on_procmgr: opendir /proc, one request
+per process, then a diff against the last list; pulses can merge, so the event's pid is not used). On the guest (QEMU/KVM, 2
+vCPUs, nested under Hyper-V), one group and no member running, 10 s each (storm.sh, tort2.sh: loops of
+$(printf | grep | awk | sort), 4 short processes a round):
+
+  churn loops   rounds in 10 s   budgetd's CPU (priority 60, CPU 0)
+  0             0                0.09 s   (0.9% of one CPU)
+  2             975              3.03 s   (30%)
+  6             642              4.32 s   (43%; the rounds slow down because the machine is saturated)
+
+With a group whose hog runs (scenario S2) and 6 loops, `budget create` and the S2 run did not complete in 100 s (budgetd had used
+44 s of CPU): the process-manager pulses are delivered at budgetd's priority 60 ahead of the commands of a priority-10 client.
+This is leak L14 (design 2): a sustained process-creation rate of some hundreds of processes a second, by anyone on the machine,
+takes a large share of budgetd's CPU. The attack programs of S5, S10 and m07 create at most 100 children at once and are not
+affected (0 misses). It is stated and measured, not fixed: coalescing the diff would delay the discovery of a new member process
+by the coalescing time, which adds to the escape allowance S + P + R_cap that the registered rule already carries, so the
+change needs its own rule and its own run.

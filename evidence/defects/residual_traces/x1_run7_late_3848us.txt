@@ -1,0 +1,112 @@
+user event: STR:"LATE rel 1597 delay_us 3848", d0:0x4554414c d1:0x6c657220 d2:0x39353120 d3:0x65642037 d4:0x5f79616c d5:0x33207375 d
+stop event 3848 us after the release (delay 3848 us); times are us after the release
+focus: budgetd=8249367, srv=8290329, p12_traceloop=8347674, hog=8364061
+CPUs each focus process ran on in the window below (the runmasks): budgetd on CPU 0, hog on CPU -, p12_traceloop on CPU 1, srv on CPU -
+
+== who ran, per CPU (same thread merged; short non-focus runs hidden) ==
+CPU 0:
+     -30000 ..    -29664  (     336 us)  procnto-smp-instr[1:1] prio 0
+     -29635 ..    -29589  (      46 us)  budgetd[8249367:1] prio 60
+     -29589 ..    -28713  (     875 us)  procnto-smp-instr[1:1] prio 0
+     -28691 ..    -28652  (      39 us)  budgetd[8249367:1] prio 60
+     -28652 ..    -27787  (     866 us)  procnto-smp-instr[1:1] prio 0
+     -27768 ..    -27737  (      31 us)  budgetd[8249367:1] prio 60
+     -27737 ..    -26811  (     926 us)  procnto-smp-instr[1:1] prio 0
+     -26764 ..    -25810  (     955 us)  procnto-smp-instr[1:1] prio 0
+     -25792 ..    -25639  (     153 us)  budgetd[8249367:1] prio 60
+     -25538 ..    -24799  (     739 us)  procnto-smp-instr[1:1] prio 0
+     -24751 ..    -23808  (     943 us)  procnto-smp-instr[1:1] prio 0
+     -23790 ..    -23677  (     113 us)  budgetd[8249367:1] prio 60
+     -23653 ..    -22799  (     854 us)  procnto-smp-instr[1:1] prio 0
+     -22780 ..    -22750  (      30 us)  budgetd[8249367:1] prio 60
+     -22750 ..    -21806  (     944 us)  procnto-smp-instr[1:1] prio 0
+     -21751 ..    -21718  (      33 us)  budgetd[8249367:1] prio 60
+     -21718 ..    -20803  (     915 us)  procnto-smp-instr[1:1] prio 0
+     -20783 ..    -20750  (      33 us)  budgetd[8249367:1] prio 60
+     -20750 ..    -19800  (     950 us)  procnto-smp-instr[1:1] prio 0
+     -19755 ..    -19719  (      35 us)  budgetd[8249367:1] prio 60
+     -19719 ..    -18801  (     918 us)  procnto-smp-instr[1:1] prio 0
+     -18780 ..    -18745  (      35 us)  budgetd[8249367:1] prio 60
+     -18745 ..    -17798  (     947 us)  procnto-smp-instr[1:1] prio 0
+     -17737 ..    -17699  (      39 us)  budgetd[8249367:1] prio 60
+     -17699 ..    -16796  (     903 us)  procnto-smp-instr[1:1] prio 0
+     -16774 ..    -16736  (      37 us)  budgetd[8249367:1] prio 60
+     -16736 ..    -15794  (     942 us)  procnto-smp-instr[1:1] prio 0
+     -15770 ..    -15622  (     148 us)  budgetd[8249367:1] prio 60
+     -15618 ..    -15518  (     100 us)  devb-eide[65544:14] prio 10
+     -15479 ..    -14749  (     730 us)  procnto-smp-instr[1:1] prio 0
+     -14723 ..    -14678  (      45 us)  budgetd[8249367:1] prio 60
+     -14678 ..    -13734  (     943 us)  procnto-smp-instr[1:1] prio 0
+     -13708 ..    -13553  (     154 us)  budgetd[8249367:1] prio 60
+     -13506 ..    -12766  (     740 us)  procnto-smp-instr[1:1] prio 0
+     -12739 ..    -12693  (      46 us)  budgetd[8249367:1] prio 60
+     -12693 ..    -11784  (     909 us)  procnto-smp-instr[1:1] prio 0
+     -11758 ..    -11716  (      42 us)  budgetd[8249367:1] prio 60
+     -11716 ..    -10787  (     929 us)  procnto-smp-instr[1:1] prio 0
+     -10761 ..    -10719  (      42 us)  budgetd[8249367:1] prio 60
+     -10719 ..     -9738  (     981 us)  procnto-smp-instr[1:1] prio 0
+      -9712 ..     -9663  (      48 us)  budgetd[8249367:1] prio 60
+      -9663 ..     -8784  (     880 us)  procnto-smp-instr[1:1] prio 0
+      -8758 ..     -8714  (      43 us)  budgetd[8249367:1] prio 60
+      -8714 ..     -7781  (     933 us)  procnto-smp-instr[1:1] prio 0
+      -7754 ..     -7709  (      45 us)  budgetd[8249367:1] prio 60
+      -7709 ..     -6782  (     927 us)  procnto-smp-instr[1:1] prio 0
+      -6755 ..     -6709  (      45 us)  budgetd[8249367:1] prio 60
+      -6709 ..     -5741  (     968 us)  procnto-smp-instr[1:1] prio 0
+      -5711 ..     -5524  (     187 us)  budgetd[8249367:1] prio 60
+      -5517 ..     -5289  (     228 us)  devb-eide[65544:14] prio 10
+      -5276 ..     -4762  (     514 us)  procnto-smp-instr[1:1] prio 0
+      -4733 ..     -4686  (      48 us)  budgetd[8249367:1] prio 60
+      -4686 ..     -3781  (     905 us)  procnto-smp-instr[1:1] prio 0
+      -3754 ..     -3608  (     146 us)  budgetd[8249367:1] prio 60
+      -3573 ..     -2773  (     800 us)  procnto-smp-instr[1:1] prio 0
+      -2745 ..     -2699  (      46 us)  budgetd[8249367:1] prio 60
+      -2699 ..     -1742  (     957 us)  procnto-smp-instr[1:1] prio 0
+      -1714 ..     -1667  (      47 us)  budgetd[8249367:1] prio 60
+      -1667 ..      -781  (     886 us)  procnto-smp-instr[1:1] prio 0
+       -754 ..      -705  (      49 us)  budgetd[8249367:1] prio 60
+       -705 ..       227  (     933 us)  procnto-smp-instr[1:1] prio 0
+        257 ..       308  (      50 us)  budgetd[8249367:1] prio 60
+        308 ..       749  (     442 us)  procnto-smp-instr[1:1] prio 0
+        751 ..      1244  (     493 us)  procnto-smp-instr[1:1] prio 0
+       1302 ..      1356  (      54 us)  budgetd[8249367:1] prio 60
+       1356 ..      2357  (    1001 us)  procnto-smp-instr[1:1] prio 0
+       2394 ..      2452  (      58 us)  budgetd[8249367:1] prio 60
+       2452 ..      3313  (     861 us)  procnto-smp-instr[1:1] prio 0
+       3372 ..      4026  (     654 us)  procnto-smp-instr[1:1] prio 0
+CPU 1:
+     -30000 ..    -29731  (     269 us)  procnto-smp-instr[1:2] prio 0
+     -29707 ..    -28680  (    1027 us)  p12_traceloop[8347674:1] prio 20
+     -28680 ..    -25629  (    3052 us)  procnto-smp-instr[1:2] prio 0
+     -25627 ..    -25525  (     103 us)  procnto-smp-instr[1:2] prio 0
+     -25524 ..    -23654  (    1870 us)  procnto-smp-instr[1:2] prio 0
+     -23653 ..    -19776  (    3877 us)  procnto-smp-instr[1:2] prio 0
+     -19742 ..    -18716  (    1026 us)  p12_traceloop[8347674:1] prio 20
+     -18716 ..    -15621  (    3095 us)  procnto-smp-instr[1:2] prio 0
+     -15620 ..    -15317  (     303 us)  procnto-smp-instr[1:2] prio 0
+     -15315 ..    -13507  (    1808 us)  procnto-smp-instr[1:2] prio 0
+     -13506 ..     -9661  (    3845 us)  procnto-smp-instr[1:2] prio 0
+      -9631 ..     -8611  (    1020 us)  p12_traceloop[8347674:1] prio 20
+      -8611 ..     -5499  (    3112 us)  procnto-smp-instr[1:2] prio 0
+      -5497 ..     -5255  (     242 us)  procnto-smp-instr[1:2] prio 0
+      -5253 ..     -3576  (    1678 us)  procnto-smp-instr[1:2] prio 0
+      -3574 ..       278  (    3852 us)  procnto-smp-instr[1:2] prio 0
+        318 ..       720  (     402 us)  io-sock[163853:16] prio 21
+        720 ..      2198  (    1479 us)  io-sock[163853:20] prio 21
+       2248 ..      3837  (    1589 us)  io-sock[163853:20] prio 21
+       3837 ..      3848  (      11 us)  p12_traceloop[8347674:1] prio 20
+
+== SchedSet calls, thread states, messages of the focus processes ==
+   -29718 CPU1 THREADY    p12_traceloop[8347674:1] prio 20
+   -28681 CPU1 THNANOSLEEP p12_traceloop[8347674:1] prio 20
+   -19753 CPU1 THREADY    p12_traceloop[8347674:1] prio 20
+   -18716 CPU1 THNANOSLEEP p12_traceloop[8347674:1] prio 20
+    -9644 CPU1 THREADY    p12_traceloop[8347674:1] prio 20
+    -8611 CPU1 THNANOSLEEP p12_traceloop[8347674:1] prio 20
+      303 CPU1 THREADY    p12_traceloop[8347674:1] prio 20
+
+clock interrupts (INT_DELIVER intr_id 0x80010000) per CPU in the 40 ms before the late start; times in us after the release the loop was waiting for
+CPU0: 44 interrupts; gaps over 1.5 ms: []; median gap 1001 us
+   last 12 interrupt times: [-7811, -6811, -5809, -4795, -3810, -2805, -1810, -810, 195, 1210, 2313, 3275]
+CPU1: 6 interrupts; gaps over 1.5 ms: [(-39803, 10004), (-29799, 9988), (-19811, 10115), (-9696, 9924), (228, 1941)]; median gap 9988 us
+   last 12 interrupt times: [-39803, -29799, -19811, -9696, 228, 2169]

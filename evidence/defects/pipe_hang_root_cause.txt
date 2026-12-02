@@ -1,0 +1,34 @@
+Defect 3b: the `pipe` hang seen once on 2026-12-01 (pipe_hang_net0_round1.txt): a shell pipeline of redteam_judge.sh (grep | grep |
+awk inside $( )) stayed blocked for 11 minutes, awk and the shell REPLY-blocked on QNX's `pipe` server, every pipe thread in
+RECEIVE, the writer gone. Root cause found on 2026-12-01 evening and reproduced twice on demand. Budgetd, its attack programs
+and its scripts are not involved.
+
+Trigger: heavy ssh output streams on the guest while shell pipelines are being created. The experiment (guest of budgetd,
+QEMU/KVM, 2 vCPUs, nested under Hyper-V; net.inet.tcp.per_cpu_timers=0; no budgetd, no hog, no srv running):
+  - two loops of `x=$(printf ... | grep | awk | sort -u)` (tort2.sh: 3 short pipelines per round, about 70 rounds a second
+    each) run for 8 s and count rounds: 560 each;
+  - then the host starts three ssh sessions that each run `dd if=/dev/zero bs=65536 count=100000` into /dev/null (the three
+    streams the earlier test harness t15 started at every round);
+  - within seconds both loops stop counting for good (first run 595 and 706 rounds, with 200000 blocks per stream; second run
+    1097 and 1158 rounds), and `pidin` shows sh, awk, sort and grep REPLY-blocked on pid 143370 (system/bin/pipe) with the pipe
+    server's threads all in RECEIVE: the picture of pipe_hang_net0_round1.txt. They never end, and `kill -9` does not remove them.
+Controls on the same guest and the same loops:
+  - no stream: 6 loops, 300 s, 16 874 rounds (about 33 700 pipelines), 0 stuck; 300 pipelines whose writer was SIGKILLed at a
+    random moment (killtest.sh), 0 stuck; 18 pipelines whose shell was SIGKILLed mid-way (orphan.sh), 0 left behind;
+  - 3 local `dd | cat` pipe streams (the same volume through the pipe server, no network): 0 stuck;
+  - the network load alone (iosock_soak, 3000 idle and 50 busy loopback connections, 20 iterations): 0 stuck.
+So the trigger is what sshd-session produces, a socket read feeding a pipe write at a high rate, together with new pipelines
+being created in parallel; the stuck state is in the `pipe` server or in the wait of the shell and awk on it, outside budgetd.
+
+The earlier incident fits: it began at the start of a round of t15.sh, which started three such ssh streams at the beginning of
+every round. Budgetd's own evidence run (scripts/host/quiet_run.sh, scripts/qnx/full_run.sh) starts no stream: the host polls
+with one short ssh command every 30 s.
+
+The third reproduction was taken apart: pipe_hang_repro_pidin.txt lists what is REPLY-blocked on the pipe server (the two
+shells, awk, two sorts, two greps, and one `dd` of an ssh stream), and pipe_hang_repro_server_backtraces.txt is the backtrace of
+every thread of the `pipe` server from a core taken with `dumper -p` while it was stuck (read with pipe.sym): all five threads are
+idle, four in MsgReceive of the resource-manager loop and the first in sigwaitinfo in main(). The server therefore holds those
+requests without replying and has no work: the wake-up that should complete them was not delivered, in the server or in the
+sshd-session side that was feeding it (the `dd` of one stream is among the stuck clients). Which of the two loses it needs the
+server's internal queue state, which a backtrace does not show and whose source is not in the SDK. What is established is the
+trigger, three reproductions with controls, the server's state, and that nothing of budgetd is running.

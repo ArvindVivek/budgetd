@@ -1,0 +1,44 @@
+user event: STR:"LATE rel 1017 delay_us 3619", d0:0x4554414c d1:0x6c657220 d2:0x31303120 d3:0x65642037 d4:0x5f79616c d5:0x33207375 d
+stop event 3619 us after the release (delay 3619 us); times are us after the release
+focus: p12_traceloop=9695255, hog=9707545
+CPUs each focus process ran on in the window below (the runmasks): hog on CPU -, p12_traceloop on CPU 1
+
+== who ran, per CPU (same thread merged; short non-focus runs hidden) ==
+CPU 0:
+     -30000 ..      -274  (   29726 us)  procnto-smp-instr[1:1] prio 0
+       -274 ..      -172  (     101 us)  procnto-smp-instr[1:5] prio 254
+       -172 ..       343  (     515 us)  io-sock[163853:15] prio 21
+        687 ..       924  (     237 us)  io-usb-otg[282643:8] prio 21
+       1008 ..      1112  (     104 us)  io-usb-otg[282643:9] prio 21
+       1112 ..      1346  (     234 us)  io-usb-otg[282643:8] prio 21
+       1704 ..      2053  (     349 us)  io-usb-otg[282643:8] prio 21
+       2089 ..      2269  (     180 us)  io-sock[163853:34] prio 21
+       2323 ..      2452  (     129 us)  io-sock[163853:34] prio 21
+       2464 ..      2615  (     150 us)  io-usb-otg[282643:8] prio 21
+       3053 ..      3308  (     256 us)  procnto-smp-instr[1:25] prio 21
+       3499 ..      3774  (     275 us)  io-usb-otg[282643:8] prio 21
+CPU 1:
+     -30000 ..    -29730  (     270 us)  procnto-smp-instr[1:2] prio 0
+     -29686 ..    -28636  (    1050 us)  p12_traceloop[9695255:1] prio 20
+     -28636 ..    -19194  (    9442 us)  procnto-smp-instr[1:2] prio 0
+     -19194 ..    -19094  (     100 us)  procnto-smp-instr[1:6] prio 254
+     -19094 ..    -17989  (    1105 us)  p12_traceloop[9695255:1] prio 20
+     -17989 ..     -9256  (    8733 us)  procnto-smp-instr[1:2] prio 0
+      -9159 ..     -8059  (    1100 us)  p12_traceloop[9695255:1] prio 20
+      -8059 ..      3428  (   11487 us)  procnto-smp-instr[1:2] prio 0
+       3580 ..      3619  (      39 us)  p12_traceloop[9695255:1] prio 20
+
+== SchedSet calls, thread states, messages of the focus processes ==
+   -29705 CPU1 THREADY    p12_traceloop[9695255:1] prio 20
+   -28636 CPU1 THNANOSLEEP p12_traceloop[9695255:1] prio 20
+   -19141 CPU1 THREADY    p12_traceloop[9695255:1] prio 20
+   -17990 CPU1 THNANOSLEEP p12_traceloop[9695255:1] prio 20
+    -9205 CPU1 THREADY    p12_traceloop[9695255:1] prio 20
+    -8060 CPU1 THNANOSLEEP p12_traceloop[9695255:1] prio 20
+     3554 CPU1 THREADY    p12_traceloop[9695255:1] prio 20
+
+clock interrupts (INT_DELIVER intr_id 0x80010000) per CPU in the 40 ms before the late start; times in us after the release the loop was waiting for
+CPU0: 3 interrupts; gaps over 1.5 ms: [(-404, 1665)]; median gap 1665 us
+   last 12 interrupt times: [-404, 1261, 2208]
+CPU1: 7 interrupts; gaps over 1.5 ms: [(-39752, 4976), (-33784, 4007), (-29777, 10383), (-19394, 10010), (-9384, 12857)]; median gap 10010 us
+   last 12 interrupt times: [-39752, -34776, -33784, -29777, -19394, -9384, 3473]

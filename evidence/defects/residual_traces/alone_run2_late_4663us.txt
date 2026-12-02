@@ -1,0 +1,36 @@
+user event: STR:"LATE rel 1801 delay_us 4663", d0:0x4554414c d1:0x6c657220 d2:0x30383120 d3:0x65642031 d4:0x5f79616c d5:0x34207375 d
+stop event 4663 us after the release (delay 4663 us); times are us after the release
+focus: p12_traceloop=9932823, hog=9945113
+CPUs each focus process ran on in the window below (the runmasks): hog on CPU -, p12_traceloop on CPU 1
+
+== who ran, per CPU (same thread merged; short non-focus runs hidden) ==
+CPU 0:
+     -30000 ..       749  (   30749 us)  procnto-smp-instr[1:1] prio 0
+        754 ..      4775  (    4021 us)  procnto-smp-instr[1:1] prio 0
+CPU 1:
+     -30000 ..    -29727  (     273 us)  procnto-smp-instr[1:2] prio 0
+     -29696 ..    -28663  (    1033 us)  p12_traceloop[9932823:1] prio 20
+     -28663 ..    -19712  (    8950 us)  procnto-smp-instr[1:2] prio 0
+     -19680 ..    -18647  (    1033 us)  p12_traceloop[9932823:1] prio 20
+     -18647 ..     -9715  (    8932 us)  procnto-smp-instr[1:2] prio 0
+      -9679 ..     -8657  (    1022 us)  p12_traceloop[9932823:1] prio 20
+      -8657 ..       317  (    8974 us)  procnto-smp-instr[1:2] prio 0
+        371 ..       607  (     235 us)  io-sock[163853:16] prio 21
+        607 ..      2224  (    1617 us)  io-sock[163853:20] prio 21
+       2259 ..      4625  (    2366 us)  io-sock[163853:20] prio 21
+       4625 ..      4663  (      38 us)  p12_traceloop[9932823:1] prio 20
+
+== SchedSet calls, thread states, messages of the focus processes ==
+   -29709 CPU1 THREADY    p12_traceloop[9932823:1] prio 20
+   -28663 CPU1 THNANOSLEEP p12_traceloop[9932823:1] prio 20
+   -19695 CPU1 THREADY    p12_traceloop[9932823:1] prio 20
+   -18647 CPU1 THNANOSLEEP p12_traceloop[9932823:1] prio 20
+    -9696 CPU1 THREADY    p12_traceloop[9932823:1] prio 20
+    -8657 CPU1 THNANOSLEEP p12_traceloop[9932823:1] prio 20
+      345 CPU1 THREADY    p12_traceloop[9932823:1] prio 20
+
+clock interrupts (INT_DELIVER intr_id 0x80010000) per CPU in the 40 ms before the late start; times in us after the release the loop was waiting for
+CPU0: 0 interrupts; gaps over 1.5 ms: []; median gap -1 us
+   last 12 interrupt times: []
+CPU1: 6 interrupts; gaps over 1.5 ms: [(-39799, 10025), (-29774, 10015), (-19760, 9998), (-9761, 10021), (259, 1926)]; median gap 10015 us
+   last 12 interrupt times: [-39799, -29774, -19760, -9761, 259, 2185]

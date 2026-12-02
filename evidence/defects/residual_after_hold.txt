@@ -1,0 +1,40 @@
+Defect 1: the residual of the message-server attack (random-03, x1) after the sender hold (a99a61a, ce873eb) and the wake-timer
+fix (31d5de9). Measured on the QNX guest (QEMU/KVM, 2 vCPUs, nested under Hyper-V; a virtual machine), one boot, 2026-12-01
+19:48 to 20:12 PST, the only guest running. Method: scripts/qnx/trace_send.sh, S11 arm (c) setup (groups hungry and shared, 0.5 ms
+every 10 ms, shared with --demote-senders, srv a member of shared), the 100 Hz loop at priority 20 on CPU 1, the kernel event
+trace (tracelogger -r -w, 256 buffers per CPU) running the whole time and stopped by the loop at its first release more than 3 ms
+late. A run that ends without a late release keeps no trace. Decoded by scripts/host/trace_decode.py and by the interrupt gaps
+printed under each decode (the INT_DELIVER events of the clock, intr_id 0x80010000); the runs are in r03_runs.log and x1_runs.log.
+
+                              runs  releases   late by 3 ms or more   worst delay of the other runs   traced and explained
+random-03 (r03)                10     59 442    1  (4.338 ms)           0.52 to 1.20 ms                 residual_traces/r03_run3_late_4338us.txt
+x1 (002-long-message-flood)    10     53 086    2  (3.670, 3.848 ms)    1.19 to 2.89 ms                 residual_traces/x1_run4_..., x1_run7_...
+total                          20    112 528    3                                                      3 of 3
+
+Releases that a lifted server delayed: 0 of 112 528. In every trace the server `srv` and every hog thread were at priority 5
+(the background priority) for the whole window; no sender was restored while a message was in progress.
+
+What the three late releases were:
+  r03 run 3, 4.338 ms: the clock interrupt did not reach either virtual CPU for 9.2 ms. CPU 0 shows interrupts at -4939, -322 and
+      +4298 us (the usual gap is 1000 us; here gaps of 4617 and 4620 us), CPU 1 at -9942 and +4303 us. The loop's timer expired on
+      CPU 1 at the first interrupt after the gap, 4.3 ms after its time, and the loop ran at once. During the gap CPU 0 was in
+      its idle thread for 4.5 ms and then ran budgetd's thread walk (217 messages to the process manager in 4.4 ms) with no
+      interrupt delivered; srv was at priority 5 on CPU 1 all the time and the loop never waited for it. This is the host not
+      delivering the timer interrupt (design 2, L11).
+  x1 run 4 (3.670 ms) and run 7 (3.848 ms): CPU 1 was idle at the release and the interrupts were on time (CPU 1 at +156 us and
+      +228 us); threads of io-sock (priority 21) ran on CPU 1 for 3.35 ms and 3.53 ms in bursts of about 1 ms per tick and the loop,
+      at priority 20, waited behind them. srv did not run.
+
+None of this involves budgetd or the attack. The same late releases occur with nothing of budgetd's on the guest
+(loop_alone_runs.log): the loop and the trace only, no budgetd, no hog, no srv (NOBUDGETD=1, an empty program). Six runs of at
+most 60 s each ended within seconds to a minute with a release 3.2 to 7.7 ms late (3.619, 4.663, 3.604, 4.587, 3.225 and
+7.732 ms; the sixth run's trace did not fit on the guest's 64 MB disk, and runs 7 to 10 did not start for the same reason). The
+decoded traces of runs 1 to 5 show the same two causes: CPU 1 held at priority 21 by io-sock, io-usb-otg and a priority-21
+thread of procnto for 3 to 4.5 ms (alone_run2, 3, 4), or no interrupt for the loop's timer (alone_run1, 5). The guest's own
+services run above the loop's priority 20, and the host's timer delivery is not exact; both are the machine. J0 (scenario S0,
+the same loop alone) contains them, and the rule of every scenario includes J0.
+
+Statement of the residual: after the hold, the longest release delay seen over 112 528 releases of the two programs was 4.34 ms,
+under the 11.5 ms rule of arm (c), with no delay caused by a server lifted to a sender's priority. What budgetd cannot prevent,
+and what the kernel traces of 5.3.4 item 4 show the mechanism of (probe D13), is the lift itself when a sender at a high
+priority queues behind a busy server; the hold keeps the senders low so that none queues, and 0 lifts were seen.
