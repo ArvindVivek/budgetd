@@ -3,5 +3,5 @@ out/*
 !out/budgetd-demo-draft.mp4
 public/
 src/generated/
-# The narration is recorded on the Mac and dropped in; commit it only on purpose.
-voiceover.mp3
+# voiceover.mp3 (the one recording), voice-splits.json and src/voice-timing.json ARE committed:
+# they are the inputs that make the render reproducible. out/voice-clean.wav and the .srt are rebuilt.

@@ -139,11 +139,12 @@ if (fs.existsSync(brandDir)) {
     brand.push(f);
   }
 }
-const voPath = path.join(root, cfg.voiceover ?? 'voiceover.mp3');
+// The soundtrack is the cleaned audio written by scripts/voice.mjs (npm run voice), never the raw recording.
+const voPath = path.join(root, 'out', 'voice-clean.wav');
 const voiceover = fs.existsSync(voPath);
-if (voiceover) fs.copyFileSync(voPath, path.join(pub, 'voiceover.mp3'));
+if (voiceover) fs.copyFileSync(voPath, path.join(pub, 'voiceover.wav'));
 
 fs.writeFileSync(path.join(gen, 'clips.json'), JSON.stringify(clips));
 fs.writeFileSync(path.join(gen, 'flames.json'), JSON.stringify(flames));
 fs.writeFileSync(path.join(gen, 'manifest.json'), JSON.stringify({ voiceover, brand }, null, 1));
-console.log(`prep: ${Object.keys(clips).length} clips, ${Object.keys(flames).length} flame graphs, brand [${brand.join(', ')}], voiceover ${voiceover ? 'present' : 'absent (captions on)'}`);
+console.log(`prep: ${Object.keys(clips).length} clips, ${Object.keys(flames).length} flame graphs, brand [${brand.join(', ')}], voiceover ${voiceover ? 'present (out/voice-clean.wav)' : 'absent (captions on)'}`);

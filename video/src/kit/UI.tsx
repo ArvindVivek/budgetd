@@ -109,7 +109,7 @@ export const Captions: React.FC<{ scenes: SceneSpec[] }> = ({ scenes }) => {
   const a = Math.min(tw(frame, c.from, 5), 1 - tw(frame, c.to - 4, 4));
   return (
     <div style={{ position: 'absolute', left: 0, width: W, top: band.captionTop, height: band.captionBottom - band.captionTop, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-      <div style={{ maxWidth: 1500, textAlign: 'center', fontFamily: font.sans, fontSize: 40, fontWeight: 500, lineHeight: '58px', color: color.ink, background: `${color.bg}99`, padding: '4px 28px', borderRadius: 10, opacity: a, ...noBreak } as React.CSSProperties}>{c.text}</div>
+      <div style={{ maxWidth: 1500, textAlign: 'center', fontFamily: font.sans, fontSize: 40, fontWeight: 500, lineHeight: '58px', color: color.ink, background: `${color.bg}99`, padding: '4px 28px', borderRadius: 10, opacity: a, ...noBreak, whiteSpace: 'pre-line' } as React.CSSProperties}>{c.text}</div>
     </div>
   );
 };

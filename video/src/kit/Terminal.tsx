@@ -97,8 +97,11 @@ export const Terminal: React.FC<{
   /** Type commands (lines that start with "$ ") instead of popping them in. */
   typing?: boolean;
   style?: React.CSSProperties;
-}> = ({ clip, width, height, timeMap, camera, highlights = [], title, badge, typing = true, commentFg = 6, style }) => {
+}> = ({ clip, width, height, timeMap: timeMapRaw, camera, highlights = [], title, badge, typing = true, commentFg = 6, style }) => {
   const frame = useCurrentFrame();
+  // Cues follow the real voice, so two keys can land out of order when it is quicker than the scene was drawn for:
+  // keep the frames strictly increasing (interpolate requires it) rather than stopping the render.
+  const timeMap = useMemo(() => timeMapRaw.reduce<[number, number][]>((acc, [f, t]) => (acc.push([acc.length ? Math.max(f, acc[acc.length - 1][0] + 1) : f, t]), acc), []), [timeMapRaw]);
   const snaps = useMemo(() => clipSnapshots(clip), [clip]);
   const finalLines = snaps[snaps.length - 1] ?? [];
   const finalText = useMemo(() => finalLines.map(textOf), [finalLines]);

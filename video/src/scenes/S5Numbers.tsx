@@ -1,11 +1,11 @@
-// Scene 5, the measured numbers, and the end card from 169 s.
+// Scene 5, the measured numbers, and the end card for the last 6 s.
 import React from 'react';
 import { AbsoluteFill, useCurrentFrame } from 'remotion';
-import { numbers, product, scene, END_CARD_FROM } from '../data';
+import { numbers, product, scene, END_CARD_HOLD } from '../data';
 import { Counter } from '../kit/Charts';
 import { FitCheck } from '../kit/fit';
 import { color, contentW, font, onTick, space, tw, type } from '../kit/theme';
-import { cue } from '../kit/timing';
+import { cue, sceneFrames } from '../kit/timing';
 import { Chip, QnxLogo, SceneTitle } from '../kit/UI';
 import { BigNumber, Cap, Show, panel } from './parts';
 
@@ -15,7 +15,7 @@ const cSixteen = cue(s, 'and 4.75');
 const cTen = onTick(cue(s, 'Of ten programs'));
 const cRandom = cue(s, 'and neither');
 const cLate = onTick(cue(s, 'Late releases'));
-const END = Math.round((END_CARD_FROM - s.start) * 30);
+const END = sceneFrames(s) - Math.round(END_CARD_HOLD * 30); // the card holds for the last seconds of the scene, whatever the voice makes its length
 
 const J = numbers.judged;
 const ALONE = `the loop alone, without budgetd, had one too in ${numbers.trace.aloneRuns} of ${numbers.trace.aloneRuns} runs`;

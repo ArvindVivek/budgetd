@@ -3,7 +3,8 @@
 // quiet-machine run of 2026-12-01 in evidence/final/ unless a line says otherwise.
 import clipsJson from './generated/clips.json';
 import type { ClipData } from './kit/Terminal';
-import type { SceneSpec } from './kit/timing';
+import { withVoice, type SceneSpec } from './kit/timing';
+import voiceTiming from './voice-timing.json';
 
 export const clips = clipsJson as unknown as Record<'hog' | 'cap' | 'flood' | 'restore' | 'status', ClipData>;
 
@@ -19,7 +20,7 @@ export const product = {
 
 // Scene times and words are copied from docs/voiceover-script.md. To re-time a scene, change its start and
 // end here (and the scenes after it); cues inside a scene follow the words automatically.
-export const scenes: SceneSpec[] = [
+const baseScenes: SceneSpec[] = [
   {
     id: "problem",
     label: "The problem",
@@ -59,7 +60,11 @@ export const scenes: SceneSpec[] = [
     end: 175,
     narration:
       "These figures come from a virtual machine, QEMU with KVM inside Windows 11, with no other guest running. Budgetd used 1.4 percent of one processor for a single group and 4.75 percent for sixteen. Of ten programs written by an AI model, none succeeded, and neither did any of ten random programs. Late releases examined in the kernel's trace came from the host's timer delivery or the guest's network stack, not from Budgetd.",
-  },];
+  },
+];
+
+// With a recording (npm run voice), every scene's start and end follow its real voice: see video/README.md.
+export const scenes: SceneSpec[] = withVoice(baseScenes, voiceTiming as never);
 
 export const scene = (id: string): SceneSpec => {
   const s = scenes.find((x) => x.id === id);
@@ -67,8 +72,8 @@ export const scene = (id: string): SceneSpec => {
   return s;
 };
 
-/** Where the end card starts, in seconds from the start of the video. */
-export const END_CARD_FROM = 169;
+/** How long the end card holds at the end of the last scene, in seconds (the scene length follows the voice). */
+export const END_CARD_HOLD = 6;
 
 // ---- numbers -----------------------------------------------------------------------------------
 export const numbers = {

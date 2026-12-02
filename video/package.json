@@ -4,8 +4,9 @@
   "private": true,
   "description": "Programmatic demo video for budgetd (Remotion). Reusable kit in src/kit, entry content in src/scenes and src/data.ts.",
   "scripts": {
+    "voice": "node scripts/voice.mjs",
     "prep": "node scripts/prep.mjs",
-    "studio": "node scripts/prep.mjs && remotion studio src/index.ts",
+    "studio": "node scripts/voice.mjs && node scripts/prep.mjs && remotion studio src/index.ts",
     "render": "node scripts/render.mjs",
     "thumbnail": "node scripts/render.mjs --thumbnail",
     "frames": "node scripts/frames.mjs",

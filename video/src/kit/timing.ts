@@ -11,7 +11,34 @@ export type SceneSpec = {
   end: number;
   /** The spoken words. Empty for a silent scene. */
   narration: string;
+  /** Set by withVoice() from the recording: sentences with times in seconds from the scene start. */
+  sentences?: VoiceSentence[];
+  /** Set by withVoice(): [start, end] of every word in seconds from the scene start. */
+  words?: [number, number][];
+  /** Set by withVoice(): subtitle cues, absolute seconds, at most two lines each. */
+  cues?: VoiceCue[];
 };
+
+export type VoiceSentence = { text: string; start: number; end: number; w0: number; w1: number };
+export type VoiceCue = { start: number; end: number; lines: string[] };
+type VoiceScene = { start: number; end: number; narration: string; words: [number, number][]; sentences: VoiceSentence[]; cues: VoiceCue[] };
+/** src/voice-timing.json, written by scripts/voice.mjs. Empty ({}) until a voice is recorded. */
+export type VoiceTiming = { mode?: string; scenes?: Record<string, VoiceScene> };
+
+/**
+ * Applies the timing measured from the recording: each scene gets the start and end of its real
+ * voice, plus its sentence times and subtitle cues. With no recording the scenes are returned as written.
+ */
+export function withVoice(base: SceneSpec[], voice: VoiceTiming): SceneSpec[] {
+  const v = voice.scenes;
+  if (!v || !Object.keys(v).length) return base;
+  return base.map((s) => {
+    const t = v[s.id];
+    if (!t) throw new Error(`voice-timing.json has no scene "${s.id}"; run: npm run voice`);
+    if (t.narration !== s.narration.trim()) throw new Error(`voice-timing.json is stale: the narration of scene "${s.id}" changed. Run: npm run voice`);
+    return { ...s, start: t.start, end: t.end, sentences: t.sentences, words: t.words, cues: t.cues };
+  });
+}
 
 const LEAD = 0.25; // silence before the first word of a scene, seconds
 const TAIL = 0.35; // silence after the last word
@@ -36,16 +63,25 @@ function tokens(narration: string): { toks: Tok[]; total: number } {
 
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9%./ ]/g, '').replace(/[.]+$/, '').replace(/\s+/g, ' ').trim();
 
-/** Seconds from the scene start at which `phrase` begins to be spoken (estimated from the words). */
-export function cueSec(scene: SceneSpec, phrase: string): number {
+/**
+ * Seconds from the scene start at which each word of the narration begins. With a recording these are
+ * the times measured by scripts/voice.mjs; without one the scene is spread by word length.
+ */
+export function wordTimes(scene: SceneSpec): number[] {
   const { toks, total } = tokens(scene.narration);
+  if (scene.words && scene.words.length === toks.length) return scene.words.map((w) => w[0]);
+  const span = scene.end - scene.start - LEAD - TAIL;
+  return toks.map((t) => LEAD + (t.startW / total) * span);
+}
+
+/** Seconds from the scene start at which `phrase` begins to be spoken. */
+export function cueSec(scene: SceneSpec, phrase: string): number {
+  const { toks } = tokens(scene.narration);
+  const times = wordTimes(scene);
   const want = phrase.trim().split(/\s+/).map(norm);
   const have = toks.map((t) => norm(t.word));
   for (let i = 0; i + want.length <= have.length; i++) {
-    if (want.every((w, k) => have[i + k] === w)) {
-      const span = scene.end - scene.start - LEAD - TAIL;
-      return LEAD + (toks[i].startW / total) * span;
-    }
+    if (want.every((w, k) => have[i + k] === w)) return times[i];
   }
   throw new Error(`cue: "${phrase}" is not in the narration of scene "${scene.id}"`);
 }
@@ -60,6 +96,8 @@ export type CaptionChunk = { text: string; from: number; to: number };
 
 /** Split a scene's narration into caption-sized chunks with absolute frame times. */
 export function captionChunks(scene: SceneSpec, maxChars = 74): CaptionChunk[] {
+  // With a recording the subtitle cues (the same ones written to the .srt) are used as they are.
+  if (scene.cues) return scene.cues.map((c) => ({ text: c.lines.join(String.fromCharCode(10)), from: Math.round(c.start * FPS), to: Math.round(c.end * FPS) }));
   const { toks, total } = tokens(scene.narration);
   if (!toks.length) return [];
   const span = scene.end - scene.start - LEAD - TAIL;
