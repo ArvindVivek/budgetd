@@ -32,7 +32,9 @@ deploy)
     cp_to tests/attacks /tmp/budgetd/attacks
     cp_to tests/fixtures/live/2026-11-29/model /tmp/budgetd/model
     cp_to tests/fixtures/live/2026-11-29/random /tmp/budgetd/random
-    g 'ls /tmp/budgetd'
+    # io-sock deadlocks on two vCPUs with its default per_cpu_timers=1
+    # (design 5.3.4 item 5); the setting is lost at every boot.
+    g 'sysctl net.inet.tcp.per_cpu_timers=0 > /dev/null; ls /tmp/budgetd'
     ;;
 pin)
     # The two QEMU threads with the most CPU time are the vCPUs.

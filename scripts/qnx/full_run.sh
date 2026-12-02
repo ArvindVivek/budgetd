@@ -10,10 +10,12 @@ sc=${0%/*}
 . "$sc/pack.sh"
 ev_root=${BUDGETD_EVIDENCE:-/tmp/evidence}
 mkdir -p "$ev_root"
-# io-sock (the network stack) crashed twice in earlier heavy runs; the run records
-# what it was set to and that the same process is still there at the end
-# (design 5.3.4, item 5). IOSOCK_PER_CPU_TIMERS=0 or 1 sets net.inet.tcp.per_cpu_timers.
-[ -n "${IOSOCK_PER_CPU_TIMERS:-}" ] && sysctl "net.inet.tcp.per_cpu_timers=$IOSOCK_PER_CPU_TIMERS" > /dev/null 2>&1
+# io-sock, the network stack, can deadlock on a two-vCPU guest with its default
+# net.inet.tcp.per_cpu_timers=1 under loopback load (design 5.3.4 item 5,
+# evidence/defects/io_sock_hang_*): the guest's network stops and ssh with it.
+# The run sets 0, as valkey-qnx does, and records the setting and that the same
+# io-sock process is still there at the end. IOSOCK_PER_CPU_TIMERS=1 overrides.
+sysctl "net.inet.tcp.per_cpu_timers=${IOSOCK_PER_CPU_TIMERS:-0}" > /dev/null 2>&1
 {
     echo "net.inet.tcp.per_cpu_timers at the start: $(sysctl -n net.inet.tcp.per_cpu_timers 2>&1)"
     echo "io-sock at the start: $(pidin -p io-sock | sed -n 2p)"
