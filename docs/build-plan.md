@@ -1,6 +1,7 @@
 # Build plan
 
 **State of the QNX phase: `docs/handoff-open-items.md`. The status sections below are in date order, newest last.**
+
 **Status 2026-12-02: the Windows phase is finished; resume on the Mac.** The QNX work and the demo
 video are done. The no-voice draft `video/out/budgetd-demo-draft.mp4` (2:55) includes the fixes from the
 final review (`qnx-hackathon/docs/14-final-review.md`); the screenshots are regenerated from it and
