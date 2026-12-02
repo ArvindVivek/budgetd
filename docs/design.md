@@ -88,7 +88,8 @@ as out of scope, so they are never hidden inside a "pass".
 | L10 | Interrupt service threads and kernel time that no member's CPU clock records | not attributable | no, out of scope | documented |
 | L11 | Host stalls. The test machine is a QEMU/KVM guest inside WSL2 on Windows 11, so the host can take a virtual CPU away. A stall of budgetd's CPU lengthens the overshoot at exhaustion (L1) by the stall: `overshoot <= P + R_cap + stall` (section 5.3.2) | not visible to the guest | no. Measured next to every run by the `canary` tool, and in S2 by a second canary on budgetd's CPU; reported, never excused (section 5.4) | every run, S2 |
 | L12 | Budgetd's own CPU use, if it shares the protected CPU | counted in J0 in the demo layout (Budgetd on CPU 0) | through J0 | S9 |
-| L13 | A sender put back to a high priority that queues behind a busy server lifts the server to its priority until the message ends, and nothing from outside lowers it (probe D13, section 5.3.4). The hold of section 6.2 keeps lowered senders low while a server is mid-message and releases them after a quiet window | up to the rest of one message of the server (16 to 28 ms for the random program `r03`), once per release of the held senders | no. A registered limit, measured: `random-03` 0, 0, 0 and 1 late release in 6000 over four 60 s runs (before the hold: 1887); reported with `late_attributable_to_group` | S11 (c), S10, probe D13 |
+| L13 | A sender put back to a high priority that queues behind a busy server lifts the server to its priority until the message ends, and nothing from outside lowers it (probe D13, section 5.3.4). The hold of section 6.2 keeps lowered senders low while a server is mid-message and releases them after a quiet window | up to the rest of one message of the server (16 to 28 ms for the random program `random-03`), once per release of the held senders, if a sender could queue behind it | no. A registered limit, measured: 0 of 112 528 releases delayed by a lifted server in 20 traced runs of `random-03` and `x1` (the three releases over 3 ms, longest 4.34 ms, were the machine's, and occur with no budgetd running, section 5.3.4 item 4b) | S11 (c), S10, probe D13 |
+| L14 | Process creation rate. Every process create or death event makes budgetd read the whole process list (section 5.3.4 item 7) | budgetd's own CPU: 0.9%, 30% and 43% of one CPU at 0, about 100 and about 65 rounds a second of four short processes; with a running capped group and six such loops a command to budgetd did not complete in 100 s | no, out of scope: a sustained creation rate of hundreds of processes a second, from anywhere on the machine | `evidence/defects/process_churn.txt` |
 
 Two smaller notes:
 
@@ -497,6 +498,22 @@ the loop's CPU as J0 and in budgetd's CPU as this, and the report states both
 next to the result instead of folding either into the rule. On a board whose
 CPUs run when they are due, the second term is tens of microseconds.
 
+**After the wake-timer fix (2026-12-01, evening).** The overshoot above 1.5 ms
+in about one window in five that the earlier boots showed had a second cause
+besides the stalls of the machine: the periodic wake timer was served at every
+second tick on some boots (`evidence/defects/overshoot_poll_cadence.txt`). On
+one such boot, with the periodic timer, 98.2% of 12 000 windows went over
+1.5 ms (median 1.86 ms); with a one-shot timer re-armed every tick and
+half a tick early, 0.06% did (median 0.92 ms). A 300 s run of S2 on a boot
+after the fix (`evidence/defects/overshoot_s2_300s_after_fix.txt`): 30 003
+exhaustions, overshoot median 920 us, p90 933 us, p99 1015 us, p99.9 1524 us,
+maximum 6273 us; 36 over 1.5 ms (0.12%), and every one of the 36 fell in an
+interval in which the CPU-0 canary was itself late by at least the excess (0
+unexplained). The lateness of the poll pulse fell from a median of 612 us
+(periodic timer) to 67 us. What remains above 1.5 ms is the machine's stall of
+budgetd's CPU, leak L11, and the report counts the windows that no late
+canary explains in every run.
+
 ### 5.3.3 What a tick costs (S9, probe D7)
 
 Scenario S9 measured Budgetd at 2.2% of one CPU with one group, not the 0.3%
@@ -670,7 +687,73 @@ not been restored yet sent at 5, and the thread restored to 57 sent while that
 message was running, which is the same lift. Waiting for a whole quiet window
 and restoring the highest priority first (so that the thread that can lift
 the server highest is the first to be served) reduced it to the noise of the
-guest. The rest is a limit, section 2 (L13).
+guest. The rest is a limit, section 2 (L13); what the rest is was then measured:
+
+**4b. The residual after the hold, from the kernel's trace
+(`evidence/defects/residual_after_hold.txt`, `residual_traces/`).** The same
+trace tool, now on the build with the hold and the one-shot wake timer: 10 runs
+of 60 s of `random-03` and 10 of `x1`, the trace stopping at the first release
+more than 3 ms late. 112 528 releases, three of them over 3 ms (4.34, 3.67 and
+3.85 ms), the other runs' longest delays 0.5 to 2.9 ms, the rule 11.5 ms.
+Releases delayed by a server that a sender had lifted: 0. In all three traces
+`srv` and every hog thread were at priority 5. One late release is the clock
+interrupt not reaching either virtual CPU for 9.2 ms (gaps of 4.6 ms between
+interrupts on CPU 0 against the usual 1.0 ms, the loop's timer served at the
+first interrupt after them); the other two are threads of `io-sock` at priority
+21 holding CPU 1 for 3.4 and 3.5 ms above the loop's priority 20, with `srv` not
+running. The same kind of late release occurs with nothing of budgetd's on the
+guest: 6 of 6 runs of the loop alone (no budgetd, no hog, no srv) ended within
+seconds to a minute with a release 3.2 to 7.7 ms late, in the traces behind
+io-sock, io-usb-otg and a priority-21 thread of procnto, or with no interrupt
+for the loop's timer. So the residual of `random-03` and `x1` is the machine's
+(L11 and the services above the loop), J0 contains it, and the lift of the
+server that budgetd cannot undo from outside is not seen once the hold keeps
+the senders low.
+The run on a quiet machine (`evidence/final/`, 2026-12-01) judged both programs
+against their rule: 0 misses, longest start delay 2.35 ms for `random-03` and
+2.58 ms for `002-long-message-flood`, rule 18.0 ms, canary late by 1.2 and 1.0 ms.
+
+**5. `io-sock` stopped twice in the first heavy runs: a deadlock inside QNX's
+network stack, avoided with a sysctl (2026-12-01, evening;
+`evidence/defects/io_sock_root_cause.txt`).** The two events had a core file of
+`io-sock`, an unreachable guest and a virtual CPU at 100%, and were not kept.
+On budgetd's guest the soak probe of valkey-qnx (3000 idle and 50 busy
+loopback connections, blocking reads and writes only, no budgetd) stopped
+the network at iteration 35 and at 37 of 300 with the default
+`net.inet.tcp.per_cpu_timers=1`: both vCPUs at 100%, ssh dead, no recovery in 7
+minutes. With the sysctl at 0: 300 of 300. A core taken from the hung `io-sock`
+(`dumper -p`, by a watchdog at priority 60) shows thread 120 spinning in
+`__critical_enter` called from `callout_cpu_switch` (kern_timeout.c:379) with
+the mutex that threads 14, 15 and 129 wait for, and the clock thread spinning in
+the same function: the callout-lock deadlock that the valkey-qnx entry proved
+with gdb captures and four hangs (`valkey-qnx/evidence/vm/hang/README.md`).
+It is QNX's, and not budgetd's: no budgetd code ran. The scripts now set the
+sysctl to 0 at every deploy and every full run, which is also what valkey-qnx
+does, and the run records the setting, the pid of `io-sock` at the start and at
+the end, and the dumper directory. What is not known is how the two original
+core files were written: a hung `io-sock` writes none by itself (none in 7
+minutes), the files and the console log of that boot are gone, and the 72
+heavy runs and 3 more rounds of the heaviest programs with ssh load did not
+produce another.
+
+**6. A shell pipeline hung once on QNX's `pipe` server
+(`evidence/defects/pipe_hang_root_cause.txt`).** Reproduced three times on
+demand without budgetd: two loops of `$(printf | grep | awk | sort)` stop for good
+within seconds of three ssh sessions starting to stream `dd` output, with sh,
+awk, sort, grep and one `dd` REPLY-blocked on the `pipe` server and its five
+threads idle in the receive loop. Without the streams: 33 700 pipelines and 300
+SIGKILLed writers, 0 stuck; with local `dd | cat` streams or with the network
+soak alone, 0 stuck. The earlier test harness started three such streams at
+every round. The evidence run starts none.
+
+**7. Process creation costs budgetd CPU (leak L14,
+`evidence/defects/process_churn.txt`).** Found while reproducing item 6. Every
+process create or death event makes budgetd read and diff the whole process
+list: 0.9%, 30% and 43% of one CPU at 0, about 100 and about 65 rounds a second
+of four short processes, and with a running capped group and six such loops a
+command to budgetd did not complete in 100 s. It is a registered limit, not a
+fix, because coalescing the reads delays the discovery of a new member process
+and so adds to the escape allowance that the rule already carries.
 
 ### 5.4 Virtual machine caveat
 

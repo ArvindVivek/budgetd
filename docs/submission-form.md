@@ -50,8 +50,8 @@ four budgets), against the 1.5 ms the registration needed. Before any
 scenario ran, we registered the bound again with a different mechanism:
 Budgetd reads every member's clock on every tick, which was at most 1.03 ms
 late in the same probe. The old mechanism is still there as `budgetd -m
-timer`, and its own scenario (S2T) was run against its original rule: 7
-misses in 12 000 releases, longest start delay 9.75 ms. We say so because the
+timer`, and its own scenario (S2T) was run against its original rule: 13
+misses in 12 000 releases, longest start delay 11.07 ms. We say so because the
 claim "a CPU-time timer fires within a tick" was ours, and it was wrong on
 this system. A second finding came from the guest: the kernel's ticks fall at
 a different place against `CLOCK_MONOTONIC` on different boots, and on some
@@ -68,18 +68,21 @@ part of the fix.
 
 **Results.**
 <!-- results:begin -->
-**Development numbers**: measured while other work was running on the same PC, so the guest's own clock was late at times (the canary column of `summary.md` says when). Every number is in `evidence/dev-2026-11-30b/`. The final run on a quiet machine goes to `evidence/final/` and replaces these.
+Measured on a QEMU/KVM guest on an otherwise idle PC; every number is in `evidence/final/` (start with `summary.md`).
 
-S0 measured J0 = 2.85 ms. Without Budgetd the hog made the loop miss 2909 of 3000 deadlines. With a 2 ms in 10 ms cap, S2 had 0 misses in 12000 releases and a longest start delay of 4.09 ms; 0 of the late releases came with the guest's own canary late, 0 with Budgetd's own events late, 0 are attributable to the capped group. In the IPC flood, capping the hog alone missed 11908 of 12000 deadlines, capping the server too missed 11908 of 12000, and lowering the senders as well missed 0 of 12000.
+S0 measured J0 = 4.54 ms. Without Budgetd the hog made the loop miss 2909 of 3000 deadlines. With a 2 ms in 10 ms cap, S2 had 0 misses in 60000 releases and a longest start delay of 1.39 ms; 0 of the late releases came with the guest's own canary late, 0 with Budgetd's own events late, 0 are attributable to the capped group. In the IPC flood, capping the hog alone missed 11908 of 12000 deadlines, capping the server too missed 11908 of 12000, and lowering the senders as well missed 0 of 12000.
 <!-- results:end -->
 Stress tests: a model wrote 10 workloads for our scheduler and a random
 generator wrote 10 more; each was judged on the guest against the rule
 registered in advance, and each failure becomes a regression test. Running
-them found three defects in Budgetd (a restore that read the whole thread
+them found four defects in Budgetd (a restore that read the whole thread
 list once per thread and starved the loop for 55 s with 250 threads; a server
-that kept its client's priority after being lowered; procfs requests with a
-30 ms tail) and one program that still makes the loop late, which design 5.3.4
-describes without a cause.
+that kept its client's priority after being lowered, and a sender that queued
+behind a busy server and lifted it again, found with the kernel's own event
+trace and fixed by holding the senders low; procfs requests with a 30 ms tail),
+and the same trace showed that what remains of the late releases belongs to the
+machine. All 20 programs and the regression programs pass against their rules in
+the final run.
 
 **Challenges.**
 The IPC flood: a hog that spends no CPU of its own and asks a shared server
@@ -96,7 +99,10 @@ the accuracy of the kernel's CPU-time timer, and where "the next tick" falls.
 Writing the bound down first meant we could see which one failed and say so.
 Also that opening `/proc/<pid>/ctl` for every rescan and re-arming a timer
 every tick cost more than the work itself: measuring both halved Budgetd's
-own CPU use.
+own CPU use. And that the kernel's event trace settles arguments that
+watchers and guesses do not: it showed a sender lifting a server, a host that
+withheld the clock interrupt for 9 ms, and a network stack that deadlocks on two
+virtual CPUs, each with a name and a file in `evidence/defects/`.
 
 **What's next.**
 Mutex-inheritance accounting, per-thread CPU timers if a later 8.x allows them

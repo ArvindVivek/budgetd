@@ -72,6 +72,12 @@ A rehearsal that takes less time, for checking the path after a change:
 to 600 s each.) The 2026-11-30 rehearsal of this kind is in
 `evidence/dev-2026-11-30b/`.
 
+The guest's network stack needs `net.inet.tcp.per_cpu_timers=0` on two vCPUs
+(`guest.sh deploy` and `full_run.sh` set it; it is lost at every boot). Do not
+run several `ssh ... dd` streams at once while shell pipelines run on the guest:
+that stops them on QNX's `pipe` server (`evidence/defects/pipe_hang_root_cause.txt`).
+The guest's disk is 64 MB: a kept trace is 5 to 8 MB, keep few.
+
 After the run: read `evidence/final/summary.md`, put its numbers into the
 README table and `docs/submission-form.md` in place of the development
 numbers, and commit `evidence/final/` and `media/final/`.

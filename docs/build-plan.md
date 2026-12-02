@@ -192,13 +192,19 @@ from a shared host unless a row says `evidence/final/`):
 | W9 | clips and chart data recorded | `video/clips/`, `media/`; the animated video is built later |
 | W10 | with the owner | `docs/submission-form.md` is ready except for the final numbers |
 
-The one run still to do is the quiet-machine evidence run
-(`scripts/host/quiet_run.sh`, `evidence/final/`), which the coordinator
-starts on an otherwise idle PC. Its path was rehearsed once end to end
-(`evidence/dev-2026-11-30b/`).
+Status (2026-12-01, end of the Windows phase): the quiet-machine run is done
+(`evidence/final/`, commit `e99e5b3`, `scripts/host/quiet_run.sh`, about 62
+minutes, no other guest). W5 to W9 are done on it: S0 J0 = 4.54 ms, S1 2909 of
+3000 missed, S2 0 of 60 000 (longest delay 1.39 ms), S11 (a) and (b) fail and (c)
+passes (0 of 12 000), S2T 13 of 12 000 (FAIL against its own rule), S4 to S7 and
+S8 pass, S9 1.40%, 2.07%, 4.75% of one CPU, the 3 regression programs and the 10
++ 10 attack programs pass. The three defects that were open on the morning of
+2026-12-01 are closed in `evidence/defects/` and `docs/handoff-open-items.md`
+section 3. W10 is the owner's. Clips are re-recorded in `video/clips/` (same
+day, same build) and the narration is in `docs/voiceover-script.md`.
 
 Counts: 28 [MAC] tasks (M0 to M27): 27 done and M24 done with a changed
-check; 10 [WIN] tasks, all open.
+check; 10 [WIN] tasks: W1 to W9 done, W10 with the owner.
 
 ## Schedule
 
