@@ -1,78 +1,79 @@
 # Voice-over script
 
-One narration, read aloud by the owner at a natural pace (about 150 words a
-minute): 416 words, under 3 minutes. The picture for each scene is in
-[video-script.md](video-script.md). Every number spoken here is in the source
-table at the end, from `evidence/dev-2026-11-30b/`; when the quiet-machine run
-has produced `evidence/final/`, change the numbers in the spoken text to match
-`evidence/final/summary.md` and the table, and re-count the words.
+One narration for the owner to read aloud at a natural pace, about 150 words a
+minute: 417 words, under three minutes. The picture for each scene is in
+[video-script.md](video-script.md). Every number spoken here comes from
+`evidence/final/`, the run of 2026-12-01 on a quiet machine, and is in the
+source table at the end.
 
 ## 1. The problem (0:00 to 0:35)
 
-Picture an engineer whose control loop has to wake up a hundred times every
-second. One night, at two in the morning, it starts missing its deadlines.
-Nothing in her code has changed. Somebody else's program, one she cannot read
-and cannot edit, has started using every bit of processor it can get.
-QNX seven fenced a program to a share of the processor with adaptive
-partitioning. QNX eight dropped it, and what is left only limits threads that
-agree to be limited. This neighbour is never going to
-agree.
+On a packaging line, a robot arm is steered by a control task that must run once
+every ten milliseconds, and for months it does so without a late cycle. Then a
+vision package, supplied by another company as a binary, is installed
+on the same controller. During the first busy shift its image search consumes
+every processor cycle it can obtain, and the arm begins to hesitate. QNX 7 could confine a program to a fixed share of the processor
+with adaptive partitioning; QNX 8.0 removed that facility, and the controls that
+remain affect only threads that agree to be limited. This package will not agree.
 
 ## 2. Live on QNX (0:35 to 1:15)
 
-So I wrote Budgetd. Here is the loop on a QNX eight machine, running every ten
-milliseconds without trouble. Now the neighbour arrives, eight busy threads
-that never sleep, and the loop misses twenty-nine hundred and nine of its three
-thousand deadlines. I tell Budgetd to give that program two milliseconds of
-processor time in every ten. Budgetd reads the program's
-processor clock on every tick, and when the budget is spent, it lowers
-every thread of that program to the background until the next window begins.
+Budgetd restores the guarantee from the outside. The control
+task runs every ten milliseconds without difficulty; when eight busy threads start
+beside it, it misses 2909 of its 3000 deadlines. An operator then grants that
+program two milliseconds of processor time in every ten. Budgetd reads
+that program's processor clock on every tick, and once the allowance is spent it
+lowers every thread of the program to a background priority until the next window
+begins.
 
 ## 3. The result (1:15 to 2:00)
 
-With the cap on, the same loop ran twelve thousand times and never missed a
-deadline, and its longest wait to start was about four milliseconds. The sneakiest attack is
-a neighbour that does almost nothing itself and asks a shared server to do the
-work. Capping the neighbour fails, and so does capping the server, because the
-next message lifts it back up. Lowering the threads that are waiting
-on the server works, and the loop missed nothing. And if Budgetd is killed in
-the middle of all this, a journal puts every thread back when it starts again.
+With the cap in place, the task ran sixty thousand times without missing a
+deadline, and its longest delay in starting was 1.4 milliseconds. The hardest
+case is a program that does little itself and asks a shared server to
+work for it. Limiting the program does not help, and neither does limiting the
+server, because each message raises the server to the priority of its sender.
+Lowering the waiting senders removes the problem: the task then missed none of
+twelve thousand deadlines. A journal restores every lowered thread if Budgetd is
+killed mid-test.
 
 ## 4. What is specific to QNX (2:00 to 2:25)
 
-None of this needs a kernel module or a change to the program. Budgetd reads
-another process's processor clock, changes its thread priorities from outside,
-and watches processes come and go, all through interfaces QNX already has. My
-first plan used a kernel timer, but on QNX it fired up to two and a half
-milliseconds late, so now Budgetd simply looks at the clock on every tick.
+None of this needs a kernel module or a change to the program. Budgetd
+relies on three interfaces that QNX already provides: the clock of another
+process, the setting of thread priorities from outside, and notification when
+processes start and end. The first design used a kernel timer on that clock, but
+QNX can fire it 2.58 milliseconds late, so Budgetd now reads the clock on every
+tick.
 
 ## 5. The measured numbers (2:25 to 2:55)
 
-These numbers come from a PC that was shared with other work, so I call them
-development numbers. Budgetd uses under one percent of a processor for
-one group, and under three percent for sixteen. Of ten programs an AI model
-wrote to break it, none got through, and of ten random ones, one did. I have not
-yet found out why, and I would rather tell you than hide it.
+These figures come from a virtual machine, QEMU with KVM inside Windows 11, with no
+other guest running. Budgetd used 1.4 percent of one processor for a single group
+and 4.75 percent for sixteen. Of ten programs written by an AI model,
+none succeeded, and neither did any of ten random programs. Late releases
+examined in the kernel's trace came from the host's timer delivery or the
+guest's network stack, not from Budgetd.
 
 ## Source of every number
 
 | Spoken | Value | Where it comes from |
 |--------|-------|---------------------|
-| a hundred times every second | 10 ms period | design 5.3, `target/tools/loop.c` |
-| twenty-nine hundred and nine of three thousand | 2909 of 3000 | `evidence/dev-2026-11-30b/summary.csv`, row S1 (`misses`, `releases`) |
-| two milliseconds in every ten | 2 ms per 10 ms | `evidence/dev-2026-11-30b/S2/run.txt`, `bound.txt` |
-| twelve thousand times, without missing | 12000 releases, 0 misses | row S2 |
-| about four milliseconds | longest start delay 4.09 ms | row S2 (`max_delay_ns`) |
-| busy with other work at the same time | other guests on the PC | `evidence/dev-2026-11-30b/host.txt` |
-| capping the neighbour fails, and so does capping the server | 11908 of 12000 missed in each | rows S11a and S11b |
-| the loop missed nothing | 0 of 12000 | row S11c |
-| a journal puts every thread back | threads at priority 5 after the kill 3, restored 3, after the restart 0 | `S8/verdict.txt` |
-| up to two and a half milliseconds late | 2.58 ms worst, process timer | `evidence/day1/p4_timergrid.txt` (check `overshoot method=process_timer`) |
-| less than one percent / under three percent | 0.73% for 1 group, 2.91% for 16 | rows S9/1 and S9/16 (`budgetd_cpu_percent`) |
-| ten programs an AI model wrote, none got through | 10 judged, 0 breaches | `model.csv` (column `breach`) |
-| ten random ones, one did | 10 judged, 1 breach (r03) | `random.csv` |
-| I have not yet found why | design 5.3.4, "What is not explained" | `docs/design.md` |
+| once every ten milliseconds | 10 ms period | design 5.3, `target/tools/loop.c` |
+| 2909 of its 3000 deadlines | 2909 misses, 3000 releases | `evidence/final/summary.csv`, row S1 |
+| two milliseconds in every ten | 2 ms per 10 ms | `evidence/final/S2/run.txt`, `bound.txt` |
+| sixty thousand times, no missed deadline | 60000 releases, 0 misses | row S2 |
+| longest delay in starting, 1.4 milliseconds | 1.39 ms (1391582 ns) | row S2 (`max_delay_ns`) |
+| none of twelve thousand deadlines | 0 misses of 12000 | row S11c |
+| limiting the program does not help, nor limiting the server | 11908 of 12000 missed in each | rows S11a and S11b |
+| a journal restores every lowered thread | threads at priority 5 after the kill 3, restored 3, after the restart 0 | `evidence/final/S8/verdict.txt` |
+| 2.58 milliseconds late | 2.58 ms worst (max_ns=2577656), process timer, 2 ms budget | `evidence/day1/p4_timergrid.txt` (`overshoot method=process_timer`) |
+| 1.4 percent, 4.75 percent | 1.40% for 1 group, 4.75% for 16 | rows S9/1 and S9/16 (`budgetd_cpu_percent`) |
+| ten programs written by an AI model, none succeeded | 10 judged, 0 breaches | `evidence/final/model.csv` (column `breach`) |
+| ten random programs, none succeeded | 10 judged, 0 breaches | `evidence/final/random.csv` |
+| no other guest running | 0 other QEMU guests | `evidence/final/host.txt` |
+| late releases examined in the trace, none from Budgetd | 3 of 112528 releases over 3 ms in 20 traced runs, all the machine's; 6 of 6 runs of the loop alone had one too | `evidence/defects/residual_after_hold.txt` |
 
-The words "adaptive partitioning dropped in QNX 8.0" and "what is left works
-per thread" are documented in `docs/research.md` section 1 and design 1 and 4
-(probe D6: eight threads with small budgets took 73% of a CPU).
+The statements that adaptive partitioning was removed in QNX 8.0 and that what
+remains works per thread are documented in `docs/research.md` section 1 and design
+1 and 4 (probe D6: eight threads with small budgets took 73% of a CPU).
