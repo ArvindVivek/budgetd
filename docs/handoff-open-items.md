@@ -64,7 +64,7 @@ The shape of the guest's lateness is the machine's, not budgetd's: `evidence/def
 |--------|-------|-------------------|----------|
 | 1. `random-03` and `x1` made up to 31% of the loop's releases late | a sender restored to a high priority queued behind the busy server and lifted it for the rest of the message (probe D13); the senders are now held low while a server has a message in hand (design 6.2) | fixed in budgetd. Residual measured: 3 of 112 528 releases over 3 ms, longest 4.34 ms, none by a lifted server; all three traced to the host's timer delivery and to `io-sock` at priority 21, and the same happens with no budgetd on the guest | `evidence/defects/residual_after_hold.txt`, `residual_traces/`, `r03_trace_with_hold_residual.txt` |
 | 2. Overshoot above 1.5 ms in about one window in five | the periodic wake timer was served every second tick on some boots; a one-shot timer re-armed every tick, half a tick early, fixed it. What is left is the machine stalling budgetd's CPU (L11) | fixed in budgetd: on the bad boot 98.2% over 1.5 ms before, 0.06% after; 300 s run, 30 003 exhaustions, 36 over (0.12%), 0 unexplained by the CPU-0 canary | `evidence/defects/overshoot_poll_cadence.txt`, `overshoot_s2_300s_after_fix.txt` |
-| 3a. Two `io-sock` crashes | a deadlock inside QNX's network stack (callout lock, `per_cpu_timers=1` on two vCPUs), reproduced on this guest in 2 of 2 runs at the default, 0 of 1 at 0; core of the hung `io-sock` read with gdb | external (QNX); avoided: the scripts set `per_cpu_timers=0` at every deploy and full run | `evidence/defects/io_sock_root_cause.txt`, `io_sock_hang_*.txt`; valkey-qnx `evidence/vm/hang/` |
+| 3a. Two `io-sock` crashes | a deadlock inside QNX's network stack (callout lock, `per_cpu_timers=1` on two vCPUs), reproduced on this guest in 2 of 2 runs at the default, 0 of 1 at 0; core of the hung `io-sock` read with gdb | external (QNX); avoided: the scripts set `per_cpu_timers=0` at every deploy and full run. The origin of the two core files: every candidate tried, none a cause (below) | `evidence/defects/io_sock_root_cause.txt`, `io_sock_hang_*.txt`; valkey-qnx `evidence/vm/hang/` |
 | 3b. A pipeline hung once on the `pipe` server | three ssh `dd` streams streaming while pipelines are created stops them for good (3 of 3 reproductions, controls clean); budgetd not running | external (QNX `pipe`/`sshd`); the evidence run starts no such streams | `evidence/defects/pipe_hang_root_cause.txt`, `pipe_hang_repro_*.txt` |
 
 What is stated and not fixed, with its measurement: leak L14 (process creation
@@ -72,10 +72,13 @@ rate costs budgetd 30 to 43% of a CPU at hundreds of processes a second,
 `evidence/defects/process_churn.txt`). It was found on the last evening and is
 a registered limit (design 2, 5.3.4 item 7).
 
-What the cause is not known of, exactly: how the two original `io-sock` core
-files of the first heavy runs were written. A hung `io-sock` writes none by
-itself (none in 7 minutes of hang), the files and the console of that boot were
-not kept, and no later run produced one.
+The two original `io-sock` core files (55 MB: a dump cut off by the full 64 MB disk;
+a full dump is 84 MB) were looked into once more: no signal or call of ours can dump
+(`evidence/defects/io_sock_root_cause.txt`, items 1 to 4), a hung `io-sock` does not dump in
+34 minutes, nine hangs ended in no fault, and stopping the guest or filling the disk makes
+none. The records of those two events were not kept, so what asked for the dump is an
+inference (the earlier session's own `dumper -p` while diagnosing the hang), and it
+cannot occur in the evidence run, which has the sysctl at 0 and no step that dumps.
 
 ## 4. Things the pass found, in the order it found them
 

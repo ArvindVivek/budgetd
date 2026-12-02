@@ -1,0 +1,8 @@
+== A: qnx-guest.sh stop on a healthy guest, with a short soak just ended
+DONE 5 iterations
+budgetd: stopped
+dumper after: []
+== B: the same stop on a hung guest (default sysctl, soak until the ssh stops answering)
+hung: 22:40:00
+budgetd: stopped
+dumper after: []

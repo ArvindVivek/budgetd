@@ -48,9 +48,36 @@ the start of every full run (scripts/qnx/full_run.sh), and the run records the s
 the end and the files in /data/var/dumper (iosock.txt, host.txt). The sysctl is not persistent: it is lost at every boot,
 which is why it sits in the scripts and not in the guest image.
 
-What is not established, and exactly why: how the two core files of the first runs were written. Cores are written by
-`dumper` when a process takes a fatal signal or is asked for one (`dumper -p`, as here); a hung io-sock takes no fatal signal on
-its own (a core was not written in 7 minutes of hang), so a signal or a dumper request came from outside while the network was
-already down. The files were deleted to free the disk and the console log of that boot was overwritten by the next boot, so
-neither the signal nor its sender can be recovered; nothing budgetd or its attack programs run can send a signal to io-sock
-(they signal only their own children, by pid, and `slay -p hog`).
+The core files (follow-up, 2026-12-01 late evening). Every way that a core of io-sock could come from this project or from the
+hang was tried, in the order of the coordinator's list; none produced one. What the first events' core size says is that it was
+cut off by the full disk, not that io-sock was in a different state:
+
+  Size. A dump of a healthy, idle io-sock (`dumper -p`) is 83 709 952 bytes; of the hung one 84 840 448. The core of the first
+  events was "55 MB" on a disk with about 52 MB free: it is a dump that ran into ENOSPC, and the disk filling was its effect.
+  The dump itself was therefore a full dump of io-sock that something had asked for or that a fatal signal had caused.
+
+  1. Signals sent by our software. Read: every kill, slay, ThreadCtl and SchedSet of probes/, target/, the generated programs (the
+     hog language has no kill or signal and sets only its own threads' priorities) and `git log -p` of scripts/ since 2026-11-29:
+     only SIGKILL (kill -9, slay -s KILL) and slay's default SIGTERM, aimed at pids taken from `slay -p hog` and at the names hog,
+     loop, canary, budget, budgetd, srv, tracelogger, redteam_judge and sh. slay matches whole names only (`slay -p sock` and
+     `slay -p io-soc` find nothing, c8 run). SIGKILL and SIGTERM do not dump. The ad hoc commands of the first evening are not
+     recorded anywhere, except in the scripts that survive in the scratch directory, which contain no dumper call and no
+     core-dumping signal. Not the cause, as far as the records go.
+  2. A hung io-sock left for 34 minutes (io_sock_hang_30min_dumper_watch.txt, 17 samples two minutes apart, written by a
+     priority-60 watchdog): the same process, no core, dumper directory empty. No QNX watchdog or HAM dumps it.
+  3. Six more reproductions at the default (io_sock_hang_6_more_reproductions.txt): 6 of 6 hung (iteration 54, 16, 44, 14, 10,
+     54), 0 crashes, 0 cores after each restart. With the three earlier ones that is 9 hangs and no core: the deadlock does not
+     end in a fault.
+  4. Stopping the guest: `qnx-guest.sh stop` after a healthy soak, and after a hang (io_sock_stop_under_hang.txt): 0 cores after the
+     next boot. Many more stops of the quiet run and of the whole evening: 0 cores. A full disk (59 MB dd, 60 KB free) with the
+     network soak running: io-sock unaffected, no core. valkey-qnx's four hangs left no io-sock core either (its core files are the
+     gtest binary's, `evidence/vm/gtest/cmdflags-crash-qnx.txt`).
+
+What the records cannot give: the pid, the console log and the file name of those two events were not kept (the previous session's
+transcript keeps only its summary), so which process wrote the 55 MB file, and what asked for it, cannot be shown. A dump of io-sock
+is made by `dumper -p` or by a fatal signal; nothing in this project does either (1), a hung io-sock does not do it by itself (2, 3),
+and neither does stopping the guest (4). The most probable origin is the diagnosis of the hang by the earlier session itself, which
+is how this session took its core (a watchdog calling `dumper -p`); that is an inference, labelled as such. Whatever it was, it
+cannot recur in the evidence run: the scripts set per_cpu_timers=0 so that the deadlock does not occur (0 stops in 300 iterations;
+the whole quiet run), the dumper directory is checked at the end of every run (host.txt: 0 files), and no step of the run asks
+for a dump.

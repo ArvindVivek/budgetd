@@ -1,0 +1,24 @@
+== cycle 1 22:25:21
+io-sock 163853 1 system/bin/io-soc
+result: hang | last good poll: iter 54/300 ok: 100000 round trips in 2.0 s 06:27:06 io-sock 163853 1 system/bin/io-soc 
+dumper after restart: []
+== cycle 2 22:28:12
+io-sock 163853 1 system/bin/io-soc
+result: hang | last good poll: iter 16/300 ok: 100000 round trips in 1.9 s 06:28:43 io-sock 163853 1 system/bin/io-soc 
+dumper after restart: []
+== cycle 3 22:29:50
+io-sock 163853 1 system/bin/io-soc
+result: hang | last good poll: iter 44/300 ok: 100000 round trips in 1.9 s 06:31:14 io-sock 163853 1 system/bin/io-soc 
+dumper after restart: []
+== cycle 4 22:32:19
+io-sock 163853 1 system/bin/io-soc
+result: hang | last good poll: iter 14/300 ok: 100000 round trips in 2.0 s 06:32:47 io-sock 163853 1 system/bin/io-soc 
+dumper after restart: []
+== cycle 5 22:33:54
+io-sock 163853 1 system/bin/io-soc
+result: hang | last good poll: iter 10/300 ok: 100000 round trips in 2.0 s 06:34:14 io-sock 163853 1 system/bin/io-soc 
+dumper after restart: []
+== cycle 6 22:35:20
+io-sock 163853 1 system/bin/io-soc
+result: hang | last good poll: iter 54/300 ok: 100000 round trips in 1.9 s 06:37:04 io-sock 163853 1 system/bin/io-soc 
+dumper after restart: []

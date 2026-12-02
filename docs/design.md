@@ -730,11 +730,18 @@ with gdb captures and four hangs (`valkey-qnx/evidence/vm/hang/README.md`).
 It is QNX's, and not budgetd's: no budgetd code ran. The scripts now set the
 sysctl to 0 at every deploy and every full run, which is also what valkey-qnx
 does, and the run records the setting, the pid of `io-sock` at the start and at
-the end, and the dumper directory. What is not known is how the two original
-core files were written: a hung `io-sock` writes none by itself (none in 7
-minutes), the files and the console log of that boot are gone, and the 72
-heavy runs and 3 more rounds of the heaviest programs with ssh load did not
-produce another.
+the end, and the dumper directory. The two original core files (55 MB, on a disk with about 52 MB free,
+against 84 MB for a full dump of `io-sock`: a dump cut off by the full disk) were
+not kept, so what asked for them cannot be shown, but every source that this
+project or the hang could have was tried
+(`evidence/defects/io_sock_root_cause.txt`): the signals and calls of all our
+software and the history of the scripts (only SIGKILL and SIGTERM, which do not dump);
+a hung `io-sock` left for 34 minutes (no core, no watchdog); nine hangs in all, none
+ending in a fault; stopping the guest healthy and hung, and a full disk (no core). A
+dump is made by `dumper -p` or by a fatal signal, and nothing here does either; the
+likely origin is the earlier session's own diagnosis of the hang, which is how this
+session took its core (inferred). The deadlock itself does not occur with the sysctl at 0, which
+is what the scripts set, so no dump is asked for in the evidence run.
 
 **6. A shell pipeline hung once on QNX's `pipe` server
 (`evidence/defects/pipe_hang_root_cause.txt`).** Reproduced three times on
