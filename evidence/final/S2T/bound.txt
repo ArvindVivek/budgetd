@@ -1,0 +1,8 @@
+tick P = 1.000 ms, reaction cap R = 0.500 ms, rescan S = 0.000 ms
+group 0: C = 2.000 ms, Bc = 0.000 ms, W = 10.000 ms, kernel timer -> leak L = 4.500 ms per window
+loop: T = 10.000 ms, e = 1.000 ms, J0 = 4.539 ms
+wakeup bound B = 18.039 ms (x = J0 + sum (ceil(x/W)+1) * L)
+response bound = 19.039 ms -> MISSES the deadline
+escape allowance S + P + R = 1.500 ms
+CPU share of capped groups 450000 ppm + loop 100000 ppm -> admitted
+J0 = 4538477 ns (used as 4539 us), B = 18039000 ns, escape rule = 19539000 ns

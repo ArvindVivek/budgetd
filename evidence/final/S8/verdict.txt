@@ -1,0 +1,1 @@
+S8: hog threads at priority 5 after the kill 3, journal replay restored 3, at priority 5 after the restart 0: PASS

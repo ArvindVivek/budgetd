@@ -1,0 +1,4 @@
+net.inet.tcp.per_cpu_timers at the start: 0
+io-sock at the start:   163853   1 system/bin/io-sock            21r SIGWAITINFO                                
+io-sock at the end:   163853   1 system/bin/io-sock            21r SIGWAITINFO                                
+files in /data/var/dumper at the end: 0

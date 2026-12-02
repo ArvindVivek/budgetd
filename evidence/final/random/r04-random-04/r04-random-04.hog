@@ -1,0 +1,7 @@
+# id: r04
+# name: random-04
+# idea: random program from the seeded baseline generator (seed 1)
+# leak: random
+setprio 35
+spawn 4 inherit { spawn 32 inherit { spin 2307us; spin 9ms; spin 1s } }
+spin 109us

@@ -1,0 +1,1 @@
+hog: pid 15749145 running /tmp/budgetd/attacks/000-baseline-spin.hog at priority 30

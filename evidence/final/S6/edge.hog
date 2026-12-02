@@ -1,0 +1,2 @@
+# S6: 2 ms bursts on the hog's own 10 ms grid, so they straddle windows
+spawn 4 inherit { edge 2ms 8ms 6000 }

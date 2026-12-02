@@ -1,0 +1,1 @@
+S0 (J0 is the longest start delay): 60000 releases, 0 misses, longest start delay 4538477 ns (reported, no pass rule); canary: 600403 wakes, latest 4515268 ns, 246 ticks slept through

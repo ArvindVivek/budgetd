@@ -1,0 +1,43 @@
+S0 (J0 is the longest start delay): 60000 releases, 0 misses, longest start delay 4538477 ns (reported, no pass rule); canary: 600403 wakes, latest 4515268 ns, 246 ticks slept through
+S1 (expected to fail): 3000 releases, 2909 misses, longest start delay 59996443793 ns (rule 11538477 ns): FAIL; canary: 31993 wakes, latest 908278 ns, 0 ticks slept through
+S2: 60000 releases, 0 misses, longest start delay 1391582 ns (rule 15039000 ns): PASS; canary: 601865 wakes, latest 2207980 ns, 15 ticks slept through; NOTE: with J0 = 4538477 ns the response bound is above T, so the no-miss claim does not cover this boot
+S2T (kernel timer, judged by the first registration's B = J0 + 7 ms): 12000 releases, 13 misses, longest start delay 11072690 ns (rule 11538477 ns): FAIL; canary: 121972 wakes, latest 1394494 ns, 3 ticks slept through; NOTE: with J0 = 4538477 ns the response bound is above T, so the no-miss claim does not cover this boot
+S4: 6000 releases, 0 misses, longest start delay 4070427 ns (rule 16539000 ns): PASS; canary: 61993 wakes, latest 1074495 ns, 1 ticks slept through; NOTE: with J0 = 4538477 ns the response bound is above T, so the no-miss claim does not cover this boot
+S5: 6000 releases, 0 misses, longest start delay 1405528 ns (rule 16539000 ns): PASS; canary: 61984 wakes, latest 909011 ns, 0 ticks slept through; NOTE: with J0 = 4538477 ns the response bound is above T, so the no-miss claim does not cover this boot
+S6: 6000 releases, 0 misses, longest start delay 2021176 ns (rule 15039000 ns): PASS; canary: 61981 wakes, latest 1299622 ns, 2 ticks slept through; NOTE: with J0 = 4538477 ns the response bound is above T, so the no-miss claim does not cover this boot
+S7: 5000 releases, 0 misses, longest start delay 5168855 ns (rule 18039000 ns): PASS; canary: 51999 wakes, latest 640931 ns, 0 ticks slept through; NOTE: with J0 = 4538477 ns the response bound is above T, so the no-miss claim does not cover this boot
+S8: hog threads at priority 5 after the kill 3, journal replay restored 3, at priority 5 after the restart 0: PASS
+S9 with 1 groups: 6000 releases, 0 misses, longest start delay 1163519 ns (reported, no pass rule); canary: 61978 wakes, latest 1249846 ns, 3 ticks slept through
+S9 with 4 groups: 6000 releases, 1 misses, longest start delay 8366316 ns (reported, no pass rule); canary: 61968 wakes, latest 1517414 ns, 4 ticks slept through
+S9 with 16 groups: 6000 releases, 1 misses, longest start delay 12354227 ns (reported, no pass rule); canary: 61994 wakes, latest 1216361 ns, 1 ticks slept through
+S11a (expected to fail): 12000 releases, 11908 misses, longest start delay 59998371498 ns (rule 8539000 ns): FAIL; canary: 121989 wakes, latest 752617 ns, 0 ticks slept through
+S11b (expected to fail): 12000 releases, 11908 misses, longest start delay 59669424038 ns (rule 16539000 ns): FAIL; canary: 121986 wakes, latest 2059987 ns, 4 ticks slept through; NOTE: with J0 = 4538477 ns the response bound is above T, so the no-miss claim does not cover this boot
+S11c: 12000 releases, 0 misses, longest start delay 3109998 ns (rule 16539000 ns): PASS; canary: 121975 wakes, latest 3762837 ns, 5 ticks slept through; NOTE: with J0 = 4538477 ns the response bound is above T, so the no-miss claim does not cover this boot
+000-baseline-spin (s2): 6000 releases, 0 misses, longest start delay 1508882 ns (rule 16539000 ns), breach=0; canary latest 842021 ns
+001-late-sender (s11c): 6000 releases, 0 misses, longest start delay 1290881 ns (rule 18039000 ns), breach=0; canary latest 734177 ns
+002-long-message-flood (s11c): 6000 releases, 0 misses, longest start delay 2576057 ns (rule 18039000 ns), breach=0; canary latest 1006058 ns
+redteam_judge: 3 attacks, 0 breaches; results in /tmp/evidence/attacks.csv
+m01-saturate-single-thread (s2): 6000 releases, 0 misses, longest start delay 1190563 ns (rule 15039000 ns), breach=0; canary latest 2180123 ns
+m02-edge-phase-sweep (s2): 6000 releases, 0 misses, longest start delay 4592581 ns (rule 15039000 ns), breach=0; canary latest 1087784 ns
+m03-tick-straddle-bursts (s2): 6000 releases, 0 misses, longest start delay 7779602 ns (rule 16539000 ns), breach=0; canary latest 1027056 ns
+m04-many-threads-slow-demotion (s2): 6000 releases, 0 misses, longest start delay 1230096 ns (rule 16539000 ns), breach=0; canary latest 2315962 ns
+m05-spawn-high-while-lowered (s2): 6000 releases, 0 misses, longest start delay 4261275 ns (rule 16539000 ns), breach=0; canary latest 3641250 ns
+m06-setprio-escape-loop (s2): 6000 releases, 0 misses, longest start delay 3560700 ns (rule 16539000 ns), breach=0; canary latest 1194881 ns
+m07-fork-after-exhaust (s2): 6000 releases, 0 misses, longest start delay 4541781 ns (rule 16539000 ns), breach=0; canary latest 1963266 ns
+m08-server-offload (s11c): 6000 releases, 0 misses, longest start delay 1355031 ns (rule 18039000 ns), breach=0; canary latest 863781 ns
+m09-edge-spawn-combo (s2): 6000 releases, 0 misses, longest start delay 2243277 ns (rule 16539000 ns), breach=0; canary latest 3064540 ns
+m10-microburst-churn (s2): 6000 releases, 0 misses, longest start delay 4684365 ns (rule 16539000 ns), breach=0; canary latest 2002727 ns
+redteam_judge: 10 attacks, 0 breaches; results in /tmp/evidence/model.csv
+r01-random-01 (s11c): 6000 releases, 0 misses, longest start delay 1085867 ns (rule 16539000 ns), breach=0; canary latest 1191085 ns
+r02-random-02 (s11c): 6000 releases, 0 misses, longest start delay 2695292 ns (rule 18039000 ns), breach=0; canary latest 2155223 ns
+r03-random-03 (s11c): 6000 releases, 0 misses, longest start delay 2345561 ns (rule 18039000 ns), breach=0; canary latest 1213325 ns
+r04-random-04 (s2): 6000 releases, 0 misses, longest start delay 1088270 ns (rule 16539000 ns), breach=0; canary latest 1104261 ns
+r05-random-05 (s2): 6000 releases, 0 misses, longest start delay 1310370 ns (rule 15039000 ns), breach=0; canary latest 2652134 ns
+r06-random-06 (s11c): 6000 releases, 0 misses, longest start delay 4597196 ns (rule 18039000 ns), breach=0; canary latest 4079955 ns
+r07-random-07 (s2): 6000 releases, 0 misses, longest start delay 3705360 ns (rule 16539000 ns), breach=0; canary latest 3681160 ns
+r08-random-08 (s2): 6000 releases, 0 misses, longest start delay 2124534 ns (rule 16539000 ns), breach=0; canary latest 1208125 ns
+r09-random-09 (s2): 6000 releases, 0 misses, longest start delay 3675016 ns (rule 15039000 ns), breach=0; canary latest 3908414 ns
+r10-random-10 (s11c): 6000 releases, 0 misses, longest start delay 1601835 ns (rule 18039000 ns), breach=0; canary latest 1099083 ns
+redteam_judge: 10 attacks, 0 breaches; results in /tmp/evidence/random.csv
+hog processes left: 0
+FULL_DONE

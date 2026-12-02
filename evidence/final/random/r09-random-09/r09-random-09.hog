@@ -1,0 +1,6 @@
+# id: r09
+# name: random-09
+# idea: random program from the seeded baseline generator (seed 1)
+# leak: random
+sleep 2812us
+spin 18ms

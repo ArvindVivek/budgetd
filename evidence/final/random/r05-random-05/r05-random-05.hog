@@ -1,0 +1,7 @@
+# id: r05
+# name: random-05
+# idea: random program from the seeded baseline generator (seed 1)
+# leak: random
+sleep 2609us
+spin 735us
+spin 6ms

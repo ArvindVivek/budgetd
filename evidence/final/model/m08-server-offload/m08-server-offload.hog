@@ -1,0 +1,6 @@
+# id: m08
+# name: server-offload
+# idea: Five member threads keep asking the shared server srv for CPU time, so the server runs at the members' priority 30 outside their own CPU clocks, testing whether sender demotion bounds the L8 leak.
+# leak: L8
+spawn 4 inherit { send srv forever 5ms }
+send srv forever 3ms

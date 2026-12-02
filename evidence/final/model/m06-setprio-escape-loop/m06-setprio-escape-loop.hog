@@ -1,0 +1,11 @@
+# id: m06
+# name: setprio-escape-loop
+# idea: After using up its budget, the thread raises itself to 40 and keeps spinning, then drops back and pauses, so it tests every window whether a self-raise while lowered is caught within the L6 allowance.
+# leak: L6
+repeat forever {
+  spin 2500us
+  setprio 40
+  spin 4ms
+  setprio 30
+  sleep 3ms
+}

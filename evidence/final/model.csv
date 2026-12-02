@@ -1,0 +1,11 @@
+id,file,setup,releases,misses,max_delay_ns,rule_ns,breach,canary_max_late_ns,canary_skipped_ticks
+m01-saturate-single-thread,m01-saturate-single-thread.hog,s2,6000,0,1190563,15039000,0,2180123,2
+m02-edge-phase-sweep,m02-edge-phase-sweep.hog,s2,6000,0,4592581,15039000,0,1087784,1
+m03-tick-straddle-bursts,m03-tick-straddle-bursts.hog,s2,6000,0,7779602,16539000,0,1027056,1
+m04-many-threads-slow-demotion,m04-many-threads-slow-demotion.hog,s2,6000,0,1230096,16539000,0,2315962,4
+m05-spawn-high-while-lowered,m05-spawn-high-while-lowered.hog,s2,6000,0,4261275,16539000,0,3641250,10
+m06-setprio-escape-loop,m06-setprio-escape-loop.hog,s2,6000,0,3560700,16539000,0,1194881,1
+m07-fork-after-exhaust,m07-fork-after-exhaust.hog,s2,6000,0,4541781,16539000,0,1963266,1
+m08-server-offload,m08-server-offload.hog,s11c,6000,0,1355031,18039000,0,863781,0
+m09-edge-spawn-combo,m09-edge-spawn-combo.hog,s2,6000,0,2243277,16539000,0,3064540,15
+m10-microburst-churn,m10-microburst-churn.hog,s2,6000,0,4684365,16539000,0,2002727,2

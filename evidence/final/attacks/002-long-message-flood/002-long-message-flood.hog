@@ -1,0 +1,11 @@
+# 002-long-message-flood - two threads send 24 ms messages to the shared server
+# in turn (random program r03 reduced to its core; attack "x1" of the guest
+# runs, design 5.3.4). The server runs a whole message at the priority of the
+# sender it has taken it from, and on QNX 8.0 a second sender that queues behind
+# it at a higher priority raises it for the rest of that message, whatever
+# budgetd does to the senders afterwards (probe D13).
+#
+# Before the hold of design 6.2: 4 to 12% of the loop's releases late on the
+# guest, up to 24 ms; the simulator (inherit_follow 2) shows the same. Now the
+# senders stay lowered while the server is mid-message.
+spawn 2 inherit { send srv 100 24ms }

@@ -1,0 +1,2 @@
+# S11: the work runs on srv, not on the hog
+spawn 2 inherit { send budsrv forever 2ms }

@@ -1,0 +1,5 @@
+# id: r08
+# name: random-08
+# idea: random program from the seeded baseline generator (seed 1)
+# leak: random
+thread { sleep 11ms; repeat 5 { spin 26ms } }

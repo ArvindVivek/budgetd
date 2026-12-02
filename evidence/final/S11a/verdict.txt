@@ -1,0 +1,1 @@
+S11a (expected to fail): 12000 releases, 11908 misses, longest start delay 59998371498 ns (rule 8539000 ns): FAIL; canary: 121989 wakes, latest 752617 ns, 0 ticks slept through

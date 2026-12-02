@@ -1,0 +1,12 @@
+t=1664224660102 group=- event=replay restored=0 skipped=0
+t=1665232194248 group=hungry event=create window_us=1000000 budget_us=100000 critical_us=0 bg=5
+t=1665236707465 group=hungry event=join pid=8962072 kind=process
+t=1665337351505 group=hungry event=exhausted used_us=100148 overshoot_us=148 reaction_us=61 threads=3 senders=0 poll_late_us=280
+t=1666233295541 group=hungry event=window used_us=995262 restored=3 stalled=0 late_us=264 changed=0 held=0
+t=1666334322325 group=hungry event=exhausted used_us=100966 overshoot_us=966 reaction_us=50 threads=3 senders=0 poll_late_us=263
+t=1667233295214 group=hungry event=window used_us=999017 restored=3 stalled=0 late_us=264 changed=0 held=0
+t=1667333342203 group=hungry event=exhausted used_us=100000 overshoot_us=0 reaction_us=47 threads=3 senders=0 poll_late_us=290
+t=1668233295678 group=hungry event=window used_us=998984 restored=3 stalled=0 late_us=264 changed=0 held=0
+t=1668336325120 group=hungry event=exhausted used_us=100447 overshoot_us=447 reaction_us=43 threads=3 senders=0 poll_late_us=271
+budgetd killed with SIGKILL
+t=1670347986868 group=- event=replay restored=3 skipped=0

@@ -1,0 +1,7 @@
+# id: r03
+# name: random-03
+# idea: random program from the seeded baseline generator (seed 1)
+# leak: random
+thread { spawn 16 prio 41 { spin 24ms; fork 2 { spawn 4 inherit { sleep 28ms; send srv 10 24ms }; spawn 2 prio 57 { setprio 43; spin 1660us; spin 16ms }; spin 20ms } }; repeat 3 { edge 1ms 4ms 50 } }
+setprio 57
+thread { send srv 10 28ms; spawn 32 prio 50 { setprio 51 }; send srv forever 16ms }

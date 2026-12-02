@@ -1,0 +1,1 @@
+hog: pid 20516889 running /tmp/budgetd/model/m05-spawn-high-while-lowered.hog at priority 30
