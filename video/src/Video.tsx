@@ -10,7 +10,7 @@ import { S1Problem } from './scenes/S1Problem';
 import { S2Live } from './scenes/S2Live';
 import { S3Result } from './scenes/S3Result';
 import { S4Qnx } from './scenes/S4Qnx';
-import { S5Numbers } from './scenes/S5Numbers';
+import { Outro, S5Numbers } from './scenes/S5Numbers';
 
 // Scene id -> picture. Scene changes are a hard cut on a tick (the first frame of a window), so no fade.
 const pictures: Record<string, { C: React.FC }> = {
@@ -19,6 +19,7 @@ const pictures: Record<string, { C: React.FC }> = {
   result: { C: S3Result },
   qnx: { C: S4Qnx },
   numbers: { C: S5Numbers },
+  outro: { C: Outro },
 };
 
 export const totalFrames = Math.round(scenes[scenes.length - 1].end * FPS);

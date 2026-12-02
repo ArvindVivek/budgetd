@@ -6,9 +6,9 @@ import { color, font, lerp, space, tw, type } from './theme';
 
 export const fmt = (v: number, decimals = 0) => v.toLocaleString('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
 
-export const Counter: React.FC<{ value: number; decimals?: number; start: number; dur?: number; prefix?: string; suffix?: string; style?: React.CSSProperties }> = ({ value, decimals = 0, start, dur = 28, prefix = '', suffix = '', style }) => {
+export const Counter: React.FC<{ value: number; decimals?: number; start: number; /** Frame by which the count has landed on the true value (the cue of its spoken word); overrides `start`. */ by?: number; dur?: number; prefix?: string; suffix?: string; style?: React.CSSProperties }> = ({ value, decimals = 0, start, by, dur = 28, prefix = '', suffix = '', style }) => {
   const frame = useCurrentFrame();
-  const p = tw(frame, start, dur);
+  const p = tw(frame, by === undefined ? start : by - dur, dur);
   return (
     <span style={{ fontVariantNumeric: 'tabular-nums', ...style }}>
       {prefix}
@@ -49,7 +49,7 @@ export const StatCard: React.FC<{
 
 export type BarRow = { label: string; sub?: string; value: number; decimals?: number; suffix?: string; tone?: string; tag?: string };
 
-export const BarChart: React.FC<{ rows: BarRow[]; max: number; width: number; labelW: number; start: number; stagger?: number; rowH?: number; starts?: number[]; valueW?: number }> = ({ rows, max, width, labelW, start, stagger = 14, rowH = 112, starts, valueW = 340 }) => {
+export const BarChart: React.FC<{ rows: BarRow[]; max: number; width: number; labelW: number; start: number; stagger?: number; rowH?: number; starts?: number[]; valueW?: number; countDur?: number }> = ({ rows, max, width, labelW, start, stagger = 14, rowH = 112, starts, valueW = 340, countDur = 30 }) => {
   const frame = useCurrentFrame();
   const barMax = width - labelW - valueW;
   return (
@@ -70,7 +70,7 @@ export const BarChart: React.FC<{ rows: BarRow[]; max: number; width: number; la
             </div>
             <div style={{ width: valueW, boxSizing: 'border-box', paddingLeft: 26, display: 'flex', alignItems: 'baseline', gap: 16 }}>
               <span style={{ fontSize: 54, fontWeight: 700, color: tone, fontVariantNumeric: 'tabular-nums' }}>
-                <Counter value={r.value} decimals={r.decimals ?? 0} suffix={r.suffix ?? ''} start={s + 4} dur={30} />
+                <Counter value={r.value} decimals={r.decimals ?? 0} suffix={r.suffix ?? ''} start={s + 4} dur={countDur} />
               </span>
               {r.tag ? <span style={{ fontFamily: font.mono, fontSize: type.small, fontWeight: 700, color: tone }}>{r.tag}</span> : null}
             </div>

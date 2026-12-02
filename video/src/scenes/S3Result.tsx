@@ -18,6 +18,8 @@ const s = scene('result');
 const TERM_TITLE = 'host terminal, driving the QNX 8.0 guest over ssh';
 const cCap = cue(s, 'With the cap');
 const cDelay = cue(s, 'its longest delay');
+const c60k = cue(s, 'sixty thousand');
+const c14 = cue(s, '1.4 milliseconds');
 const cHardest = onTick(cue(s, 'The hardest case'));
 const cLimit = cue(s, 'Limiting the program');
 const cInherit = cue(s, 'because each message');
@@ -26,7 +28,7 @@ const cNone = cue(s, 'the task then');
 const cJournal = cue(s, 'A journal restores');
 
 const P1_OUT = cHardest - 4;
-const BARS = onTick(cNone + 12); // the three rows of the attack
+const BARS = onTick(cNone); // the three rows of the attack
 const BARS_OUT = cJournal + 4;
 
 const DIAG_H = S3.diag.h;
@@ -51,19 +53,19 @@ export const S3Result: React.FC = () => {
         <div style={{ display: 'flex', gap: 40 }}>
           <div style={panel({ width: cardW, height: 216 })}>
             <BigNumber tone={color.accent2}>
-              <Counter value={numbers.cap.releases} start={cCap + 4} dur={40} />
+              <Counter value={numbers.cap.releases} start={0} by={c60k} dur={Math.min(40, c60k - 2)} />
             </BigNumber>
             <Cap>releases of the control loop</Cap>
           </div>
           <div style={panel({ width: cardW, height: 216, borderColor: color.pass })}>
             <BigNumber tone={color.pass}>
-              <Counter value={numbers.cap.missed} start={cCap + 4} dur={10} />
+              <Counter value={numbers.cap.missed} start={0} by={c60k} dur={10} />
             </BigNumber>
             <Cap>missed deadlines</Cap>
           </div>
-          <div style={panel({ width: cardW, height: 216, opacity: tw(frame, cDelay - 12, 14) })}>
+          <div style={panel({ width: cardW, height: 216, opacity: 0.4 + 0.6 * tw(frame, c14 - 40, 14) })}>
             <BigNumber tone={color.accent}>
-              <Counter value={numbers.cap.maxDelayMs} decimals={2} suffix=" ms" start={cDelay} dur={30} />
+              {frame < c14 - Math.min(30, c14 - cDelay + 10) ? '–' : <Counter value={numbers.cap.maxDelayMs} decimals={2} suffix=" ms" start={0} by={c14} dur={Math.min(30, c14 - cDelay + 10)} />}
             </BigNumber>
             <Cap>longest start delay</Cap>
           </div>
@@ -144,7 +146,8 @@ export const S3Result: React.FC = () => {
             valueW={560}
             max={A.releases}
             start={BARS + 10}
-            stagger={18}
+            stagger={4}
+            countDur={12}
             rows={A.rows.map((r) => ({
               label: r.label,
               value: r.missed,
