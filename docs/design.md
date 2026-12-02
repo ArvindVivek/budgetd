@@ -149,12 +149,14 @@ Pulse codes (offsets from `_PULSE_CODE_MINAVAIL`, `plat.h`):
 | 3 `RESCAN` | the wake timer, an entry for the next tick while DEMOTED | look for escaped threads |
 | 4 `POLL` | the wake timer, an entry for the next tick while not DEMOTED | read every member's CPU clock |
 
-Codes 1, 3 and 4 share one `CLOCK_MONOTONIC` timer in the QNX layer. It is a
-one-shot while the earliest entry is more than a tick away, and a periodic
-timer with the tick as its interval while that entry is the next tick (which
-is always the case once a group has a member), so that a tick costs no
-`timer_settime` (probe D7). A POLL or RESCAN entry is served at the tick pulse
-nearest to it (section 5.3.2).
+Codes 1, 3 and 4 share one `CLOCK_MONOTONIC` one-shot timer in the QNX layer,
+armed for the earliest entry. A POLL or RESCAN entry is asked for at "the
+next tick", and the timer for it is armed half a tick earlier, in the middle
+of the interval, which the next tick edge serves whichever side of the multiple
+it falls; such an entry is served at the tick pulse nearest to it (section
+5.3.2). Until 2026-12-01 the timer was periodic with the tick as its interval,
+to save a `timer_settime` per tick (probe D7); a kernel trace showed that on
+some boots it was served every second tick, and it was replaced.
 
 Identity: a member is `(pid, start_time)` from `DCMD_PROC_INFO`, so a reused
 pid is never mistaken for an old member.
@@ -438,14 +440,15 @@ What it did and what was changed:
   tick each wake came after the one before (`target/tools/canary.c`). The
   earlier lateness figures of the canary, from before 2026-12-01, count up to
   one tick of phase and are not comparable with the new ones.
-- **Budgetd.** The wake timer is periodic while the next wakeup is the next
-  tick (probe D7 gives the reason in 5.3.3), so the cadence of polls is one
-  per tick whatever the phase. A POLL or RESCAN entry is served at the tick
-  pulse nearest to it, not only at one strictly after it: before, on a boot
-  whose ticks fall just before the multiple, every second tick was skipped
-  and S2's overshoot at exhaustion had a median of 1.82 ms (limit P + R_cap =
-  1.5 ms); after, 0.85 ms (30 s runs, same boot, numbers printed in the
-  commit message `2ce4c2c`, not archived). WINDOW entries keep the strict rule.
+- **Budgetd.** A POLL or RESCAN entry is served at the tick pulse nearest to
+  it, not only at one strictly after it: before, on a boot whose ticks fall
+  just before the multiple, every second tick was skipped and S2's overshoot
+  at exhaustion had a median of 1.82 ms (limit P + R_cap = 1.5 ms); after,
+  0.85 ms (30 s runs, same boot, numbers printed in the commit message
+  `2ce4c2c`, not archived). WINDOW entries keep the strict rule. That was not
+  the whole story: the periodic wake timer that served those entries had a
+  second fault of the same family, found on 2026-12-01 and described under
+  "Overshoot at exhaustion" below.
 - **The run.** `scripts/host/quiet_run.sh` checks 5 s of the canary after the
   guest has booted and stops if the guest is not running steadily.
 
@@ -504,13 +507,14 @@ group on the guest, for a process of one thread:
 | Part | Cost |
 |---|---|
 | open `/proc/<pid>/ctl`, walk the threads, close | 8.3 us (3.1 us on a descriptor kept open) |
-| re-arm a one-shot wake timer and take its pulse | 12.1 us of CPU (4.4 us for a periodic timer armed once) |
+| re-arm a one-shot wake timer and take its pulse | 12.1 us of CPU (4.4 us for a periodic timer armed once; the periodic timer was dropped on 2026-12-01, see 5.3.2) |
 | read the member's CPU clock | 0.36 us |
 
 The 0.3% estimate had counted the walk (3 us in D2) and not the open or the
 timer. The QNX layer now keeps one `/proc` descriptor per member (dropped
-when a call fails or a process has no thread) and uses a periodic timer for
-tick wakeups. Before and after, S9 with one group, 30 s each, four pairs run
+when a call fails or a process has no thread) and used a periodic timer for
+tick wakeups until 2026-12-01 (it is a one-shot per tick again, section
+5.3.2, for about 0.8% of a CPU more than the figures below). Before and after, S9 with one group, 30 s each, four pairs run
 alternately on one boot (`scripts/qnx/cost.sh`, `evidence/dev-2026-11-30b/cost_ab.txt`):
 2.54, 2.61, 2.90 and 3.51% of one CPU before; 0.97, 1.05, 1.38 and 1.40% after.
 Runs in which the host stalled the guest count the stall as CPU time, which
@@ -1283,8 +1287,9 @@ and 2, `random --seed 4242 --count 500` over seed 1; 10 s each):
   microseconds for 13 threads". S9 measured 2.2% of one CPU with one group
   (the estimate had left out opening `/proc/<pid>/ctl` and re-arming the wake
   timer on every tick; section 5.3.3). After keeping the descriptors and using a
-  periodic timer it is 0.97 to 1.40% for one group in the A/B runs; the
-  numbers for 1, 4 and 16 groups are the S9 rows of the evidence run.
+  periodic timer it was 0.97 to 1.40% for one group in the A/B runs (a
+  one-shot per tick again since 2026-12-01, section 5.3.2); the numbers for 1,
+  4 and 16 groups are the S9 rows of the evidence run.
   What is not covered: a program that escapes again in every tick gets the
   allowance once per escape caught, as before; the simulator's rule adds it
   per rescan that caught one. The stress-test prompt `prompts/redteam_v1.md`
