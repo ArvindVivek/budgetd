@@ -1,0 +1,7 @@
+node_modules/
+out/*
+!out/budgetd-demo-draft.mp4
+public/
+src/generated/
+# The narration is recorded on the Mac and dropped in; commit it only on purpose.
+voiceover.mp3

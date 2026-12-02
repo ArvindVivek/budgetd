@@ -1,0 +1,14 @@
+{
+  "output": "out/budgetd-demo-draft.mp4",
+  "thumbnail": "../media/thumbnail.png",
+  "voiceover": "voiceover.mp3",
+  "brandDir": "assets/brand",
+  "clips": [
+    { "id": "hog", "file": "clips/hog.cast", "cols": 100 },
+    { "id": "cap", "file": "clips/cap.cast", "cols": 100 },
+    { "id": "flood", "file": "clips/flood.cast", "cols": 100 },
+    { "id": "restore", "file": "clips/restore.cast", "cols": 100 },
+    { "id": "status", "file": "clips/status.cast", "cols": 100 }
+  ],
+  "flames": []
+}
