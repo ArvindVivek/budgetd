@@ -29,3 +29,6 @@ qnxsdp-env.*
 *.swp
 .vscode/
 .idea/
+
+# Video project dependencies
+node_modules/
