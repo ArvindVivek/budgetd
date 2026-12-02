@@ -1,6 +1,13 @@
 # Build plan
 
 **State of the QNX phase: `docs/handoff-open-items.md`. The status sections below are in date order, newest last.**
+**Status 2026-12-02: the Windows phase is finished; resume on the Mac.** The QNX work and the demo
+video are done. The no-voice draft `video/out/budgetd-demo-draft.mp4` (2:55) includes the fixes from the
+final review (`qnx-hackathon/docs/14-final-review.md`); the screenshots are regenerated from it and
+`video/src/voice-timing.json` is `{}`. What remains is on the Mac: record `video/voiceover.mp3` as one
+file with a pause of about 2 s between paragraphs, run `npm run render` in `video/` (see "Record and
+rebuild on the Mac" in `video/README.md`), upload the video, and submit from `docs/submission-form.md`.
+
 
 Deadline: 2026-12-15, 2:00 pm ET. One builder, no target hardware.
 
