@@ -14,15 +14,15 @@ bg_prio=5
 mode=demote
 bankrupt=log
 demote_senders=0
-members=6864922
+members=2093082
 windows=300
 exhausted=301
-demotions=1433
+demotions=1409
 escapes=0
-used_us=4843
-last_window_us=10015
-max_overshoot_us=1359
-max_reaction_us=174
+used_us=5523
+last_window_us=9954
+max_overshoot_us=1102
+max_reaction_us=285
 
 # Every group at a glance.
 $ budget show -l
@@ -36,21 +36,21 @@ bg_prio=5
 mode=demote
 bankrupt=log
 demote_senders=0
-members=6864922
+members=2093082
 windows=300
 exhausted=301
-demotions=1433
+demotions=1409
 escapes=0
-used_us=6881
-last_window_us=10015
-max_overshoot_us=1359
-max_reaction_us=174
+used_us=7245
+last_window_us=9954
+max_overshoot_us=1102
+max_reaction_us=285
 
 # The last events: a window ends, the budget is spent, threads are lowered.
 $ tail -n 6 events
-t=331307153573 group=hungry event=exhausted used_us=2022 overshoot_us=22 reaction_us=43 threads=6 senders=0
-t=331315172850 group=hungry event=window used_us=10034 restored=6 stalled=0 late_us=121 changed=0
-t=331318154516 group=hungry event=exhausted used_us=2977 overshoot_us=977 reaction_us=45 threads=6 senders=0
-t=331325179856 group=hungry event=window used_us=10015 restored=6 stalled=0 late_us=151 changed=0
-t=331328204336 group=hungry event=exhausted used_us=2996 overshoot_us=996 reaction_us=43 threads=6 senders=0
-t=331335159028 group=hungry event=window used_us=8752 restored=6 stalled=0 late_us=133 changed=0
+t=60839087055 group=hungry event=exhausted used_us=2990 overshoot_us=990 reaction_us=45 threads=6 senders=0 poll_late_us=32
+t=60846061854 group=hungry event=window used_us=9986 restored=6 stalled=0 late_us=33 changed=0 held=0
+t=60849084390 group=hungry event=exhausted used_us=2994 overshoot_us=994 reaction_us=43 threads=6 senders=0 poll_late_us=32
+t=60856085390 group=hungry event=window used_us=9954 restored=6 stalled=0 late_us=52 changed=0 held=0
+t=60859101414 group=hungry event=exhausted used_us=2968 overshoot_us=968 reaction_us=49 threads=6 senders=0 poll_late_us=43
+t=60866091509 group=hungry event=window used_us=8793 restored=6 stalled=0 late_us=59 changed=0 held=0
