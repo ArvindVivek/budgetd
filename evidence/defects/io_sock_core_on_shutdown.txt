@@ -1,0 +1,55 @@
+Does `shutdown -b` of a live, busy io-sock make it dump core?  (2026-12-02, budgetd guest, QEMU/KVM, 2 vCPUs)
+
+Hypothesis (from the timeline of the first evening): the 55 MB io-sock core appeared at guest time 10:25, within a minute of
+`qnx-guest.sh stop budgetd` (ssh `sync; shutdown -b`, sleep 2, kill QEMU), run at the start of quiet_run.sh, with the guest at the
+default net.inet.tcp.per_cpu_timers=1 and the attack run (srv + hog flood, redteam_judge.sh) finished a minute earlier. Nothing in
+the transcripts ran `dumper -p` on io-sock, so the earlier inference "the earlier session's own dumper -p" is withdrawn.
+
+Method. One script per arm (scratch only), for each iteration: boot the guest (~/bin/qnx-guest.sh start budgetd 2302); on the guest
+`rm -rf /data/var/dumper/*; sync; df -k /data` (about 58 MB free, 20 MB required) and `pidin ar | grep dumper` (dumper -U 30:30 -d
+/data/var/dumper -M 1000 -D cores is running); set and read back `sysctl net.inet.tcp.per_cpu_timers`; run the workload; check that
+ssh still answers; stop with `~/bin/qnx-guest.sh stop budgetd` (exactly: ssh 'sync; shutdown -b', sleep 2, kill QEMU); wait for QEMU
+to exit; boot again; `ls -la /data/var/dumper`, `slog2info | grep -i -E 'io-sock|dumper|sig'` (without the usbdi connect lines,
+which io-sock produces every second) and the sysctl; count the files in /data/var/dumper; delete them; stop. (sloginfo does not
+exist on this image; slog2info does.) The host's commit charge was 19 to 25% of the limit (memlog.csv) before every batch; only the
+budgetd guest ran.
+
+  Arm A  per_cpu_timers=1 (scripts/host/guest.sh deploy is NOT used: it sets 0), three parallel `dd if=/dev/zero bs=64k | ssh root@guest
+         'cat > /dev/null'` streams through the guest's network stack, in flight when the shutdown command is sent.
+         The sysctl was read back as 1 in every iteration.
+  Arm B  per_cpu_timers=1 (deploy, then sysctl set to 1 and read back as 1), then the 10:24 workload:
+         `J0_NS=1000000 ATTACK_SECS=15 sh /tmp/budgetd/scripts/redteam_judge.sh /tmp/q` with x1.hog = tests/attacks/002-long-message-flood.hog
+         (`spawn 2 inherit { send srv 100 24ms }`) and x2.hog = the same with `spawn 16`; each iteration: 2 attacks, 3000 releases,
+         0 misses, 0 breaches (longest start delay 0.29 to 2.46 ms against the rule 10.5 ms); stop sent after the run had finished.
+  Arm D  as B, but the attack runs for 60 s per file and the shutdown is sent 21 s into the first one, with the flood still running.
+  Arm C  (control at per_cpu_timers=0) was not needed: no arm produced a core, so there is nothing to compare against.
+  Plain `shutdown` against `shutdown -b` was likewise not run, for the same reason.
+
+Results (CORES = files in /data/var/dumper after the next boot):
+  Arm A   5 iterations   CORES=0 x5   (one more A stop on the first image, run as a smoke test: 0)
+  Arm B   5 iterations   CORES=0 x5
+  Arm D   5 iterations   CORES=0 x5
+  15 of 15 stops at per_cpu_timers=1 (the guest still answering ssh at the moment of the shutdown in every one) left no core and no
+  io-sock, dumper or signal line in the system log. Verified: the counts, the sysctl read-backs, the workload results above.
+  The shutdown did not reproduce the core. What is bounded: `shutdown -b` of a live io-sock at per_cpu_timers=1, with traffic in
+  flight, after the attack workload, or during it, does not dump in 15 of 15 tries. No core was produced, so no gdb read was possible.
+
+Conclusion for the two original cores. The cause is not shown. Every route tried now (our signals, a 34 minute hang, nine hangs, stops
+of a healthy and of a hung guest, a full disk, and these 15 stops) gives no core. The `dumper -p` inference is wrong (no transcript
+runs it) and is removed from the docs; what remains is that the core appeared within a minute of that stop, at the default setting,
+and that it is not reproducible. It cannot occur in the evidence run: the scripts set per_cpu_timers=0, the run asks for no dump,
+and the dumper directory is checked at the end (host.txt).
+
+Side finding, root-caused: the guest image stopped booting three times, and this was first taken to be a disk corruption caused by the stops.
+  Symptom: console.log "mount: Can't mount /boot|/system|/data (type qnx6) ... Invalid argument ... No system file system, giving
+  up", three times, each after 19 starts of the image (output.bad.1796185961 at 20:25, output.bad.arm_a_iter2 at 22:47 in arm A, and
+  the image rebuilt at 22:48, at 23:05 in the first arm B attempt; the descriptor of each had 20 parentCID lines, the last the original ffffffff).
+  Cause: QEMU's vmdk driver rewrites the 512 byte descriptor output/disk-qemu.vmdk at every writable open and adds one
+  `parentCID=xxxxxxxx` line each time. After 19 added lines the descriptor no longer fits in its 512 bytes: the extent line is cut
+  (`RW 306897 F` instead of `RW 306897 FLAT "disk-qemu" 0`), QEMU presents a disk with no extent and devb finds no qnx6
+  partitions. The data (output/disk-qemu, a raw image with an intact MBR: partition table 55aa, same bytes in good and bad images)
+  was untouched: after pointing QEMU at the raw file the same "bad" disk image booted and mounted /data (58 MB free).
+  Fix: ~/bin/qnx-guest.sh start now uses `-drive file=output/disk-qemu,format=raw,if=ide,id=drv0` instead of disk-qemu.vmdk.
+  Verified by: cat of both descriptors (20 parentCID lines each, truncated extent), the second rebuilt image (failed at 23:05), then the same disk
+  booting and mounting with format=raw, and 20 more boots on it (arms B and D).
+  The stop did not cause this: it happens at the 20th open of the descriptor (the 20th line fills the 512 bytes), whatever the stop does.

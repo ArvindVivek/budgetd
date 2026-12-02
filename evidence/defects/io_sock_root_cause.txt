@@ -73,11 +73,13 @@ cut off by the full disk, not that io-sock was in a different state:
      network soak running: io-sock unaffected, no core. valkey-qnx's four hangs left no io-sock core either (its core files are the
      gtest binary's, `evidence/vm/gtest/cmdflags-crash-qnx.txt`).
 
-What the records cannot give: the pid, the console log and the file name of those two events were not kept (the previous session's
-transcript keeps only its summary), so which process wrote the 55 MB file, and what asked for it, cannot be shown. A dump of io-sock
-is made by `dumper -p` or by a fatal signal; nothing in this project does either (1), a hung io-sock does not do it by itself (2, 3),
-and neither does stopping the guest (4). The most probable origin is the diagnosis of the hang by the earlier session itself, which
-is how this session took its core (a watchdog calling `dumper -p`); that is an inference, labelled as such. Whatever it was, it
-cannot recur in the evidence run: the scripts set per_cpu_timers=0 so that the deadlock does not occur (0 stops in 300 iterations;
-the whole quiet run), the dumper directory is checked at the end of every run (host.txt: 0 files), and no step of the run asks
-for a dump.
+What the records cannot give: the pid, the console log and the file name of those two events were not kept, so which process wrote the
+55 MB file, and what asked for it, cannot be shown. A dump of io-sock is made by `dumper -p` or by a fatal signal; nothing in this
+project does either (1), a hung io-sock does not do it by itself (2, 3), and neither does stopping the guest healthy or hung (4).
+No transcript of the earlier session runs `dumper -p` on io-sock, so the earlier inference that its own diagnosis made the core is
+withdrawn. The records do show that the core appeared within the minute of the `qnx-guest.sh stop` that began the quiet run, with
+per_cpu_timers at the default 1 and the attack run finished a minute before; 15 repetitions of that stop (network streams in flight,
+after the attack workload, during it) made no core (io_sock_core_on_shutdown.txt). The cause is therefore not shown and the event does
+not reproduce. It cannot recur in the evidence run: the scripts set per_cpu_timers=0 so that the deadlock does not occur (0 stops in
+300 iterations; the whole quiet run), the dumper directory is checked at the end of every run (host.txt: 0 files), and no step of
+the run asks for a dump.
