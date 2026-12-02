@@ -6,54 +6,64 @@ minute: 417 words, under three minutes. The picture for each scene is in
 `evidence/final/`, the run of 2026-12-01 on a quiet machine, and is in the
 source table at the end.
 
-## 1. The problem (0:00 to 0:35)
+## Recording note
 
-On a packaging line, a robot arm is steered by a control task that must run once
-every ten milliseconds, and for months it does so without a late cycle. Then a
-vision package, supplied by another company as a binary, is installed
-on the same controller. During the first busy shift its image search consumes
-every processor cycle it can obtain, and the arm begins to hesitate. QNX 7 could confine a program to a fixed share of the processor
-with adaptive partitioning; QNX 8.0 removed that facility, and the controls that
-remain affect only threads that agree to be limited. This package will not agree.
+Record the whole script as one file, `video/voiceover.mp3`, and pause about 2 seconds between paragraphs. Each
+paragraph under "The script" is one scene of the video, so one paragraph is read straight through without a
+long pause inside it. The build finds the gaps, cuts the paragraphs, times the scenes and the subtitles to the
+voice, and checks the length: see `video/README.md`, "Record and rebuild on the Mac".
 
-## 2. Live on QNX (0:35 to 1:15)
+## The script
 
-Budgetd restores the guarantee from the outside. The control
-task runs every ten milliseconds without difficulty; when eight busy threads start
-beside it, it misses 2909 of its 3000 deadlines. An operator then grants that
-program two milliseconds of processor time in every ten. Budgetd reads
-that program's processor clock on every tick, and once the allowance is spent it
-lowers every thread of the program to a background priority until the next window
-begins.
+### Scene 1. The problem (0:00 to 0:35)
 
-## 3. The result (1:15 to 2:00)
+> On a packaging line, a robot arm is steered by a control task that must run once every ten
+> milliseconds, and for months it does so without a late cycle. Then a vision package,
+> supplied by another company as a binary, is installed on the same controller. During the
+> first busy shift its image search consumes every processor cycle it can obtain, and the
+> arm begins to hesitate. QNX 7 could confine a program to a fixed share of the processor
+> with adaptive partitioning; QNX 8.0 removed that facility, and the controls that remain
+> affect only threads that agree to be limited. This package will not agree.
 
-With the cap in place, the task ran sixty thousand times without missing a
-deadline, and its longest delay in starting was 1.4 milliseconds. The hardest
-case is a program that does little itself and asks a shared server to
-work for it. Limiting the program does not help, and neither does limiting the
-server, because each message raises the server to the priority of its sender.
-Lowering the waiting senders removes the problem: the task then missed none of
-twelve thousand deadlines. A journal restores every lowered thread if Budgetd is
-killed mid-test.
 
-## 4. What is specific to QNX (2:00 to 2:25)
+### Scene 2. Live on QNX (0:35 to 1:15)
 
-None of this needs a kernel module or a change to the program. Budgetd
-relies on three interfaces that QNX already provides: the clock of another
-process, the setting of thread priorities from outside, and notification when
-processes start and end. The first design used a kernel timer on that clock, but
-QNX can fire it 2.58 milliseconds late, so Budgetd now reads the clock on every
-tick.
+> Budgetd restores the guarantee from the outside. The control task runs every ten
+> milliseconds without difficulty; when eight busy threads start beside it, it misses 2909
+> of its 3000 deadlines. An operator then grants that program two milliseconds of processor
+> time in every ten. Budgetd reads that program's processor clock on every tick, and once
+> the allowance is spent it lowers every thread of the program to a background priority
+> until the next window begins.
 
-## 5. The measured numbers (2:25 to 2:55)
 
-These figures come from a virtual machine, QEMU with KVM inside Windows 11, with no
-other guest running. Budgetd used 1.4 percent of one processor for a single group
-and 4.75 percent for sixteen. Of ten programs written by an AI model,
-none succeeded, and neither did any of ten random programs. Late releases
-examined in the kernel's trace came from the host's timer delivery or the
-guest's network stack, not from Budgetd.
+### Scene 3. The result (1:15 to 2:00)
+
+> With the cap in place, the task ran sixty thousand times without missing a deadline, and
+> its longest delay in starting was 1.4 milliseconds. The hardest case is a program that
+> does little itself and asks a shared server to work for it. Limiting the program does not
+> help, and neither does limiting the server, because each message raises the server to the
+> priority of its sender. Lowering the waiting senders removes the problem: the task then
+> missed none of twelve thousand deadlines. A journal restores every lowered thread if
+> Budgetd is killed mid-test.
+
+
+### Scene 4. What is specific to QNX (2:00 to 2:25)
+
+> None of this needs a kernel module or a change to the program. Budgetd relies on three
+> interfaces that QNX already provides: the clock of another process, the setting of thread
+> priorities from outside, and notification when processes start and end. The first design
+> used a kernel timer on that clock, but QNX can fire it 2.58 milliseconds late, so Budgetd
+> now reads the clock on every tick.
+
+
+### Scene 5. The measured numbers (2:25 to 2:55)
+
+> These figures come from a virtual machine, QEMU with KVM inside Windows 11, with no other
+> guest running. Budgetd used 1.4 percent of one processor for a single group and 4.75
+> percent for sixteen. Of ten programs written by an AI model, none succeeded, and neither
+> did any of ten random programs. Late releases examined in the kernel's trace came from the
+> host's timer delivery or the guest's network stack, not from Budgetd.
+
 
 ## Source of every number
 
