@@ -8,7 +8,7 @@ Budgetd: CPU budget caps for whole processes on QNX 8.0 (QNX Global Hackathon)
 
 Budgetd is a small service for QNX 8.0 that caps how much CPU a whole program may use, including programs you didn't write and can't change. You give a group a budget such as 2 ms of CPU every 10 ms, and on every clock tick Budgetd reads each member's CPU-time clock, so once the budget is spent it lowers all of the program's threads to a background priority until the next window starts.
 
-Everything in this video runs on QNX 8.0 in a QEMU/KVM virtual machine inside WSL2 on a Windows 11 PC, not on device hardware. In that run a 10 ms control loop next to an 8-thread CPU hog missed 2909 of 3000 deadlines without Budgetd and 0 of 60 000 with it, and every number is in the repo's evidence folder.
+Everything in this video runs on QNX 8.0 in a QEMU/KVM virtual machine inside WSL2 on a Windows 11 PC, not on device hardware. In that run a 10 ms control loop next to an 8-thread CPU hog missed 2,909 of 3,000 deadlines without Budgetd and 0 of 60,000 with it, and every number is in the repo's evidence folder.
 
 Source, build steps and evidence: https://github.com/ArvindVivek/budgetd
 
@@ -26,7 +26,7 @@ QNX, QNX 8.0, QNX SDP 8.0, real-time, RTOS, CPU scheduling, embedded systems, re
 
 **Thumbnail:** `media/thumbnail.png` (1280x720, 16:9)
 
-**Subtitles:** upload `video/out/budgetd-demo-draft.srt` (English) with the video.
+**Subtitles:** upload `video/out/budgetd-demo-draft-nosubs.mp4` as the video and add `video/out/budgetd-demo-draft.srt` (English) as its captions.
 
 ## Owner steps
 
@@ -38,8 +38,12 @@ Node 20 or newer is the only prerequisite (see `video/README.md`, "Record and re
 Read the section "The script" of `docs/voiceover-script.md` aloud in one take, from Scene 1 to Scene 5, and pause
 about 2 seconds between paragraphs (one paragraph is one scene; keep pauses inside a paragraph under a second).
 Leave about a second of silence at the start and the end. If a sentence goes wrong, pause 2 seconds and read the
-whole paragraph again, then cut the bad take out. Save the file as `video/voiceover.mp3` (wav or m4a also work
-with `npm --prefix video run voice -- --input <file>`; drag a Voice Memos recording to Downloads first).
+whole paragraph again, then cut the bad take out. Save the file as `video/voiceover.mp3`. If the recording is an m4a or wav, drag it from Voice Memos to Downloads
+first and convert it (replace `Recording.m4a` with the real file name):
+
+```sh
+ffmpeg -i ~/Downloads/Recording.m4a -codec:a libmp3lame -q:a 2 "/Users/arvind/Documents/Hackathons/QNX Global Hackathon 2026/budgetd/video/voiceover.mp3"
+```
 
 ### 2. Build the video
 
@@ -50,8 +54,9 @@ npm --prefix video run render
 
 `render` runs the voice step first: it checks the recording against the script, splits it at the paragraph
 gaps, levels it, times every scene to the voice and stops if the film would run over 2:58. If it reports the
-wrong number of paragraphs, follow "Fix a mis-split" in `video/README.md`
-(`npm --prefix video run voice -- --min-silence 1.4`, then render again).
+wrong number of paragraphs, run `npm --prefix video run voice -- --min-silence 1.4` until it passes, then add
+`"voice": { "minSilence": 1.4 }` to `video/kit.config.json`, because render runs the voice step again without the
+flag, and render again.
 
 Outputs:
 
