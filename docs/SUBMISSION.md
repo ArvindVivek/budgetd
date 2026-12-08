@@ -16,7 +16,7 @@ Budgetd: CPU budget caps for whole processes on QNX 8.0
 
 **Elevator pitch** (200 characters max)
 
-A small QNX 8.0 service that caps how much CPU a whole program may use, even one you didn't write: it reads the program's CPU clock every tick and lowers its threads once the budget is spent.
+A QNX 8.0 resource manager that caps how much CPU a whole program may use, even one you didn't write: it reads the program's CPU clock every tick and lowers its threads once the budget is spent.
 
 **Thumbnail**
 
@@ -33,31 +33,31 @@ QNX 7 let you fence a program into a fixed share of the CPU with adaptive partit
 
 ### What it does
 
+On the quiet run, the 10 ms loop next to an uncapped 8-thread hog missed 2,909 of 3,000 deadlines. Under a 2 ms in 10 ms cap it missed 0 of 60,000, with a longest start delay of 1.39 ms. In the IPC flood, capping the hog alone missed 11,908 of 12,000, capping the server too also missed 11,908, and lowering the senders as well missed 0 of 12,000.
+
 Budgetd is a resource manager (a QNX server that owns a path in the file system and answers `open`, `read` and `devctl` on it) at `/dev/budget`. You create a group with a budget per window, such as `budget create hungry -w 10ms -b 2ms` for 2 ms of CPU every 10 ms, and then add running processes or start one with `budget run -g hungry -- ./someone-elses-program`. On every clock tick Budgetd reads each member's CPU-time clock, and once the group has spent its budget for the window it lowers every member thread to a background priority (5) until the window ends, then puts them back where they were. Children follow their parent into the group, and while a group is lowered it is rescanned on every tick, so threads that raise themselves back up or were just created get caught too.
 
 It also handles the attack that beats a plain CPU cap, which I call the IPC flood: a program that does almost nothing itself and sends messages to a shared server, which then runs at the sender's priority because of QNX's priority inheritance in message passing. If Budgetd dies, everything keeps running (fail open), and a journal in `/dev/shmem` puts every lowered thread back on restart. `budget bound` prints the wakeup bound for a loop given the groups that exist, and `cat /dev/budget/hungry` shows what Budgetd is doing to a group.
-
-On the quiet run, the 10 ms loop next to an uncapped 8-thread hog missed 2909 of 3000 deadlines. Under a 2 ms in 10 ms cap it missed 0 of 60 000, with a longest start delay of 1.39 ms. In the IPC flood, capping the hog alone missed 11 908 of 12 000, capping the server too also missed 11 908, and lowering the senders as well missed 0 of 12 000.
 
 ### How I built it
 
 All the policy lives in a portable C11 core (`target/core/`) behind a small platform interface, so the same code runs in two places: on a discrete-event simulator of a QNX node that I wrote for the laptop (`host/sim/`), and on QNX 8.0 through `target/qnx/plat_qnx.c`, which uses `clock_getcpuclockid` to read another process's CPU time, `SchedSet` with `SCHED_SETPRIO` to change another process's thread priorities, procfs `DCMD_PROC_TIDSTATUS` to walk its threads, `procmgr_event_notify` for process create and death events, `procmgr_ability` to drop privileges, and the resource-manager framework for `/dev/budget`. The cross-build is `qcc -Vgcc_ntox86_64` with `-Werror` from SDP 8.0, and the target is a QNX 8.0.0 guest under QEMU/KVM inside WSL2 on a Windows 11 PC, since I don't have QNX hardware.
 
-Before the first run on QNX I committed the bound as a formula (a response-time analysis that treats each group as a periodic interferer) in commit `8751de4`, with every input fixed except the loop's own idle jitter J0, which the guest measures first; for the demo it works out to B = J0 + 7 ms. The first registered mechanism was a kernel CPU-time timer per member, and probe D4 showed it firing up to 2.58 ms late against the 1.5 ms the registration needed, so before any scenario ran I registered again with a different mechanism that reads every clock on every tick (at most 1.03 ms late in the same probe). The old mechanism is still there as `budgetd -m timer`, and its own scenario (S2T) failed its rule with 13 misses in 12 000 releases, which is in the results table because that claim was mine and it was wrong on this system.
+Before the first run on QNX I committed the bound as a formula (a response-time analysis that treats each group as a periodic interferer) in commit `8751de4`, with every input fixed except the loop's own idle jitter J0, which the guest measures first; with the 4.54 ms J0 of the quiet run, the rule for the capped loop works out to 15.04 ms. The first registered mechanism was a kernel CPU-time timer per member, and probe D4 showed it firing up to 2.58 ms late against the 1.5 ms the registration needed, so before any scenario ran I registered again with a different mechanism that reads every clock on every tick (at most 1.03 ms late in the same probe). The old mechanism is still there as `budgetd -m timer`, and its own scenario (S2T) failed its rule with 13 misses in 12,000 releases, which is in the results table because that claim was mine and it was wrong on this system.
 
 For stress testing, a model writes workloads in a small hog language for my own scheduler and a seeded random generator writes the same number next to it. Each program is parsed by a C checker, pre-screened in the simulator and judged on the guest against the rule registered in advance, and every confirmed failure becomes a regression program in `tests/attacks/`.
 
 ### Challenges I ran into
 
-Honestly the hardest part was the IPC flood, because the obvious fixes both fail and I could only see why with the kernel's own event trace. Capping the hog does nothing since it spends almost no CPU, and capping the server fails too because the next message lifts it straight back to the sender's priority. A sender that queues behind a busy server lifts the server for the rest of that message and nothing from outside lowers it (probe D13), so Budgetd now keeps the senders of a capped server low while the server has a message in hand. In the two programs that used to break the loop, 0 of 112 528 releases were delayed by a lifted server after that change.
+Honestly the hardest part was the IPC flood, because the obvious fixes both fail and I could only see why with the kernel's own event trace. Capping the hog does nothing since it spends almost no CPU, and capping the server fails too because the next message lifts it straight back to the sender's priority. A sender that queues behind a busy server lifts the server for the rest of that message and nothing from outside lowers it (probe D13), so Budgetd now keeps the senders of a capped server low while the server has a message in hand. In the two programs that used to break the loop, 0 of 112,528 releases were delayed by a lifted server after that change.
 
-The other big one was timing on a virtual machine inside a virtual machine, where the host can take a virtual CPU away and the guest never sees it. So a small program called the canary sleeps to every tick next to every scenario, and each late release is reported as one of three kinds (the canary was late too, Budgetd's own events were late, or neither, which is blamed on the capped group) instead of being excused. The guest also turned up bugs in Budgetd itself, including a restore that read the whole thread list once per thread and made the loop miss 5813 of 6000 deadlines with 250 threads (now 0 of 6000).
+The other big one was timing on a virtual machine inside a virtual machine, where the host can take a virtual CPU away and the guest never sees it. So a small program called the canary sleeps to every tick next to every scenario, and each late release is reported as one of three kinds (the canary was late too, Budgetd's own events were late, or neither, which is blamed on the capped group) instead of being excused. The guest also turned up bugs in Budgetd itself, including a restore that read the whole thread list once per thread and made the loop miss 5,813 of 6,000 deadlines with 250 threads (now 0 of 6,000).
 
 ### Accomplishments that I'm proud of
 
-I'm proud that the bound was written down before the first QNX run, so when the guest proved one of my assumptions wrong the record shows it and the failed mechanism is still runnable with its failing number next to it. The README lists fourteen named leaks, the things Budgetd does not cap, and measures the ones it can.
+What I'm proudest of is that the bound was written down before the first QNX run, so when the guest proved one of my assumptions wrong the record shows it and the failed mechanism is still runnable with its failing number next to it. The README lists fourteen named leaks, the things Budgetd does not cap, and measures the ones it can.
 
-I'm also happy with the cost work. The first S9 run measured 2.2% of one CPU for one group, and probe D7 showed that re-arming a 1 ms timer every tick and reopening `/proc/<pid>/ctl` for every rescan cost more than the work itself, so I switched to a periodic wake timer and kept the descriptors open. In the quiet run Budgetd used 1.40%, 2.07% and 4.75% of one CPU for 1, 4 and 16 groups.
+The cost work pleased me too. The first S9 run measured 2.2% of one CPU for one group, and probe D7 showed that re-arming a 1 ms timer every tick and reopening `/proc/<pid>/ctl` for every rescan cost more than the work itself, so I switched to a periodic wake timer and kept the descriptors open. In the quiet run Budgetd used 1.40%, 2.07% and 4.75% of one CPU for 1, 4 and 16 groups.
 
 ### What I learned
 
@@ -69,7 +69,7 @@ I also learned to trust the kernel's event trace over guesses. It showed a sende
 
 The first leak I want to close is mutex priority inheritance (leak L9 in the design), where a lowered thread holding a lock that a higher-priority thread wants is lifted for as long as it holds the lock. Right now that is documented and out of scope, but a vendor library sharing a mutex with the control loop is exactly the kind of program Budgetd is meant for, so I'd like to account that time to the group that held the lock and put it into the bound.
 
-After that I want a sliding window in place of the fixed one, because the window-edge term in the bound (L3) is the price of fixed windows, and per-thread CPU timers across processes if a later 8.x release delivers them on time, which would let Budgetd wait for the budget to run out instead of reading every clock on every tick. I also want to run the whole evidence set on real QNX hardware, because every number here comes from a QEMU/KVM guest nested under Hyper-V, and the canary columns show how much of the remaining lateness belongs to that machine.
+Once that is done, I want to try a sliding window in place of the fixed one, because the window-edge term in the bound (L3) is the price of fixed windows, and per-thread CPU timers across processes if a later 8.x release delivers them on time, which would let Budgetd wait for the budget to run out instead of reading every clock on every tick. I also want to run the whole evidence set on real QNX hardware, because every number here comes from a QEMU/KVM guest nested under Hyper-V, and the canary columns show how much of the remaining lateness belongs to that machine.
 ```
 
 **Built with** (25 tags max)
@@ -187,7 +187,7 @@ Very likely
 
 A lot
 
-**Which AI tools have you leveraged?**
+**Which AI tools have you leveraged while working on this project?** (the form's own label)
 
 I used Claude Code for planning, writing the C core and the QNX layer, the tests, the docs and the demo video, and I checked its work the same way I check my own, with the test gate, `qcc -Werror` and runs on the QNX guest. Budgetd also has one AI feature of its own: a stress-test generator (`host/redteam/`) that calls the Claude API (claude-opus-5-5) to write workloads meant to break my scheduler, next to a seeded random generator as the baseline. Nothing the model writes is trusted, because every program is parsed by a C checker, pre-screened in the simulator and judged on the guest against the rule registered in advance; in the final run all 10 model programs and all 10 random ones stayed within the rule. The evidence run replays the saved batch of 2026-11-29 and makes no API call.
 

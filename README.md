@@ -10,7 +10,7 @@ cat /dev/budget/hungry
 ```
 
 QNX 8.0 discontinued adaptive partitioning. What is left, `SCHED_SPORADIC`,
-works one thread at a time: we measured eight threads that were each given a
+works one thread at a time: I measured eight threads that were each given a
 small budget taking 73% of a CPU, against a target of 20%
 ([design 4](docs/design.md#4-group-state-machine-and-demotion-policy)).
 Budgetd works on whole processes from the outside. Every tick it reads each
@@ -36,10 +36,10 @@ by up to 4.5 ms in the idle loop (J0 = 4.54 ms), which every rule includes.
 |----------|-------|
 | What does it guarantee? | A wakeup bound B for a protected loop. The formula and every input except the loop's own idle jitter J0 were committed before the first run on QNX, in commit `8751de4` ([design 5.3](docs/design.md#53-pre-registered-demo-numbers)). For the demo, B = J0 + 7 ms; J0 is measured on the guest in S0 |
 | Did the registered mechanism survive? | No, and that is in the record. The first registration used a kernel CPU-time timer per member. Probe D4 measured it firing up to 2.58 ms late, and the registration was made again before any scenario ran: the clock is read on every tick instead. The old mechanism still runs as `budgetd -m timer`, against its own rule, so its result is on the record too: 13 misses in 12 000 releases, longest start delay 11.07 ms ([design 5.3.1](docs/design.md#531-what-was-registered-again-on-2026-11-30-and-why)) |
-| What does it not guarantee? | Fourteen named leaks. Each one is named; the ones we can measure are measured ([design 2](docs/design.md#2-what-it-caps-and-what-leaks-the-honest-map)) |
+| What does it not guarantee? | Fourteen named leaks. Each one is named; the ones I can measure are measured ([design 2](docs/design.md#2-what-it-caps-and-what-leaks-the-honest-map)) |
 | What QNX technology does it use? | CPU-time clocks across processes, pulses and timers, `SchedSet`, procfs thread status, process events, abilities, resmgr and devctl ([design 8](docs/design.md#8-qnx-80-apis-used-with-documentation-urls)) |
 | The attack that beats CPU caps? | IPC flood through priority inheritance, three arms, two of them predicted to fail, run on the guest ([design 6](docs/design.md#6-named-scenario-the-ipc-flood-s11)) |
-| Where does AI come in? | A model writes stress-test workloads for our own scheduler, compared against a random baseline. The guest judges them, and every confirmed failure becomes a regression test ([design 12](docs/design.md#12-the-ai-red-team)) |
+| Where does AI come in? | A model writes stress-test workloads for my own scheduler, compared against a random baseline. The guest judges them, and every confirmed failure becomes a regression test ([design 12](docs/design.md#12-the-ai-red-team)) |
 | Who else did related work? | [research 4](docs/research.md#4-prior-art-in-this-hackathon) |
 
 ## Results
@@ -53,7 +53,7 @@ carries the machine's own lateness for the same seconds. A late release is
 reported as one of three kinds: the canary was late too, Budgetd's own events
 were late, or neither, in which case it is attributable to the capped group.
 No result is excused; the split says what to look at. These are results
-against our own pre-registered bound, not QNX performance claims, and we
+against my own pre-registered bound, not QNX performance claims, and I
 compare them with no other system.
 
 <!-- results:begin -->
