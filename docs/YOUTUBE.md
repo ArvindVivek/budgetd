@@ -1,0 +1,74 @@
+# YouTube upload sheet: Budgetd
+
+**Title** (under 100 characters)
+
+Budgetd: CPU budget caps for whole processes on QNX 8.0 (QNX Global Hackathon)
+
+**Description**
+
+Budgetd is a small service for QNX 8.0 that caps how much CPU a whole program may use, including programs you didn't write and can't change. You give a group a budget such as 2 ms of CPU every 10 ms, and on every clock tick Budgetd reads each member's CPU-time clock, so once the budget is spent it lowers all of the program's threads to a background priority until the next window starts.
+
+Everything in this video runs on QNX 8.0 in a QEMU/KVM virtual machine inside WSL2 on a Windows 11 PC, not on device hardware. In that run a 10 ms control loop next to an 8-thread CPU hog missed 2909 of 3000 deadlines without Budgetd and 0 of 60 000 with it, and every number is in the repo's evidence folder.
+
+Source, build steps and evidence: https://github.com/ArvindVivek/budgetd
+
+Built for the QNX Global Hackathon.
+
+**Tags**
+
+QNX, QNX 8.0, QNX SDP 8.0, real-time, RTOS, CPU scheduling, embedded systems, resource manager, QEMU, KVM, C, hackathon
+
+**Visibility:** Public (Devpost rejects unlisted and private videos)
+
+**Category:** Science & Technology
+
+**Made for kids:** No
+
+**Thumbnail:** `media/thumbnail.png` (1280x720, 16:9)
+
+**Subtitles:** upload `video/out/budgetd-demo-draft.srt` (English) with the video.
+
+## Owner steps
+
+All commands run on the Mac from the repo root, `/Users/arvind/Documents/Hackathons/QNX Global Hackathon 2026/budgetd`.
+Node 20 or newer is the only prerequisite (see `video/README.md`, "Record and rebuild on the Mac").
+
+### 1. Record the voice
+
+Read the section "The script" of `docs/voiceover-script.md` aloud in one take, from Scene 1 to Scene 5, and pause
+about 2 seconds between paragraphs (one paragraph is one scene; keep pauses inside a paragraph under a second).
+Leave about a second of silence at the start and the end. If a sentence goes wrong, pause 2 seconds and read the
+whole paragraph again, then cut the bad take out. Save the file as `video/voiceover.mp3` (wav or m4a also work
+with `npm --prefix video run voice -- --input <file>`; drag a Voice Memos recording to Downloads first).
+
+### 2. Build the video
+
+```sh
+npm --prefix video ci
+npm --prefix video run render
+```
+
+`render` runs the voice step first: it checks the recording against the script, splits it at the paragraph
+gaps, levels it, times every scene to the voice and stops if the film would run over 2:58. If it reports the
+wrong number of paragraphs, follow "Fix a mis-split" in `video/README.md`
+(`npm --prefix video run voice -- --min-silence 1.4`, then render again).
+
+Outputs:
+
+- `video/out/budgetd-demo-draft-nosubs.mp4`: upload this one, with `video/out/budgetd-demo-draft.srt`.
+- `video/out/budgetd-demo-draft.mp4`: the same film with subtitles burned in (a fallback if you skip the .srt).
+
+### 3. Check the length (must be under 3:00)
+
+```sh
+ffprobe -v error -show_entries format=duration -of default=nw=1:nk=1 video/out/budgetd-demo-draft-nosubs.mp4
+```
+
+The number printed is seconds and must be below 180.
+
+### 4. Upload
+
+Upload `video/out/budgetd-demo-draft-nosubs.mp4` to YouTube with the title, description, tags and thumbnail
+above, add the `.srt` under Subtitles, set Visibility to **Public**, then paste the URL into "Demo video" in
+`docs/SUBMISSION.md` and on Devpost. Commit `video/voiceover.mp3` and `video/src/voice-timing.json` so the repo
+rebuilds the same film.

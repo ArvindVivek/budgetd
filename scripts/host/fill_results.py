@@ -9,10 +9,9 @@ evidence/dev-2026-11-30b). The script rewrites the text between
 
     <!-- results:begin -->  ...  <!-- results:end -->
 
-in README.md and docs/submission-form.md, so that every number in those two
-files is copied from summary.csv, attacks.csv/model.csv/random.csv and the S8
-verdict, not typed. With --check it changes nothing and exits 1 if the files
-are not up to date with the evidence. Nothing here judges a result: pass and
+in README.md, so that every number in that table is copied from summary.csv,
+attacks.csv/model.csv/random.csv and the S8 verdict, not typed. With --check it
+changes nothing and exits 1 if the file is not up to date with the evidence. Nothing here judges a result: pass and
 fail words come from the run's own verdict.txt.
 """
 import argparse
@@ -120,29 +119,6 @@ def table(ev, kind):
     return "\n".join(out)
 
 
-def paragraph(ev, kind):
-    r = load(ev)
-    s0, s1, s2 = r.get("S0"), r.get("S1"), r.get("S2")
-    c = [r.get("S11" + k) for k in "abc"]
-    parts = []
-    if s0:
-        parts.append("S0 measured J0 = %s." % ms(s0["max_delay_ns"]))
-    if s1:
-        parts.append("Without Budgetd the hog made the loop miss %s of %s deadlines." % (s1["misses"], s1["releases"]))
-    if s2:
-        parts.append("With a 2 ms in 10 ms cap, S2 had %s misses in %s releases and a longest start delay of %s; "
-                     "%s of the late releases came with the guest's own canary late, %s with Budgetd's own "
-                     "events late, %s are attributable to the capped group."
-                     % (s2["misses"], s2["releases"], ms(s2["max_delay_ns"]), s2["late_with_canary"] or "0",
-                        s2["late_budgetd_events_late"] or "0", s2["late_attributable_to_group"] or "0"))
-    if all(c):
-        parts.append("In the IPC flood, capping the hog alone missed %s of %s deadlines, capping the server too "
-                     "missed %s of %s, and lowering the senders as well missed %s of %s."
-                     % (c[0]["misses"], c[0]["releases"], c[1]["misses"], c[1]["releases"], c[2]["misses"],
-                        c[2]["releases"]))
-    return " ".join(parts)
-
-
 def rewrite(path, block, check):
     text = path.read_text(encoding="utf-8")
     if BEGIN not in text or END not in text:
@@ -179,7 +155,6 @@ def main(argv=None):
                 "own clock was late at times (the canary column of `summary.md` says when). Every number is in "
                 "%s. The final run on a quiet machine goes to `evidence/final/` and replaces these." % where)
     ok = rewrite(ROOT / "README.md", head + "\n\n" + table(ev, kind), a.check)
-    ok = rewrite(ROOT / "docs" / "submission-form.md", head + "\n\n" + paragraph(ev, kind), a.check) and ok
     return 0 if ok else 1
 
 

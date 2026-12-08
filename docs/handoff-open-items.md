@@ -12,7 +12,7 @@ heavy on the PC (`evidence/final/host.txt`).
 Gate: 165/165 C test cases (12 746 checks) plain and under ASan/UBSan, 126 Python tests, `make check-qnx` over 22 files, `make qnx` with `-Werror`. Branch `main`. The quiet run (`scripts/host/quiet_run.sh`,
 commit `e99e5b3`) is in `evidence/final/` (summary in `summary.md`), its chart
 data in `media/final/`, and the demo clips in `video/clips/` were recorded on
-the same boot. The README and `docs/submission-form.md` carry its numbers
+the same boot. The README table carries its numbers
 (written by `scripts/host/fill_results.py`), and the narration is in
 `docs/voiceover-script.md` (words 417, numbers from `evidence/final/`). The
 guest is stopped. There is no open item: section 3 gives, for each defect that

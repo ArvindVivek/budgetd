@@ -79,7 +79,7 @@ that stops them on QNX's `pipe` server (`evidence/defects/pipe_hang_root_cause.t
 The guest's disk is 64 MB: a kept trace is 5 to 8 MB, keep few.
 
 After the run: read `evidence/final/summary.md`, put its numbers into the
-README table and `docs/submission-form.md` in place of the development
+README table (`scripts/host/fill_results.py`) and `docs/SUBMISSION.md` in place of the development
 numbers, and commit `evidence/final/` and `media/final/`.
 
 The pieces, if one has to be run by hand:

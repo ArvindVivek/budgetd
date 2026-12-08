@@ -7,7 +7,7 @@ video are done. The no-voice draft `video/out/budgetd-demo-draft.mp4` (2:55) inc
 final review (`qnx-hackathon/docs/14-final-review.md`); the screenshots are regenerated from it and
 `video/src/voice-timing.json` is `{}`. What remains is on the Mac: record `video/voiceover.mp3` as one
 file with a pause of about 2 s between paragraphs, run `npm run render` in `video/` (see "Record and
-rebuild on the Mac" in `video/README.md`), upload the video, and submit from `docs/submission-form.md`.
+rebuild on the Mac" in `video/README.md`), upload the video, and submit from `docs/SUBMISSION.md` (YouTube sheet in `docs/YOUTUBE.md`).
 
 
 Deadline: 2026-12-15, 2:00 pm ET. One builder, no target hardware.
@@ -167,7 +167,7 @@ plain and the same under ASan/UBSan, 115 Python tests OK, 4 scripts through
 | ID | Task | Check |
 |----|------|-------|
 | M25 | README for judges: what it is, the honest map, how to run, results table placeholder | links resolve |
-| M26 | Video script, submission form draft, Codelab outline (backup) | under the word limits in `submission-form.md` |
+| M26 | Video script, submission form draft, Codelab outline (backup) | under the field limits in `SUBMISSION.md` |
 
 ## [WIN] tasks
 
@@ -198,7 +198,7 @@ from a shared host unless a row says `evidence/final/`):
 | W7 | done | S11 (a) and (b) fail, (c) passes, on the guest |
 | W8 | development pass done | the saved 2026-11-29 batch (10 model programs and 10 random ones) and 2 regression programs judged on the guest; no live generation run (needs the owner's go-ahead and money) |
 | W9 | clips and chart data recorded | `video/clips/`, `media/`; the animated video is built later |
-| W10 | with the owner | `docs/submission-form.md` is ready except for the final numbers |
+| W10 | with the owner | `docs/SUBMISSION.md` is ready except for the video URL |
 
 Status (2026-12-01, end of the Windows phase): the quiet-machine run is done
 (`evidence/final/`, commit `e99e5b3`, `scripts/host/quiet_run.sh`, about 62
