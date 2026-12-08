@@ -171,6 +171,31 @@ path needs `pip install -r requirements.txt`.
 
 ## Run it on QNX 8.0
 
+- **QNX version:** QNX SDP 8.0 (QNX OS 8.0.0), free non-commercial license.
+- **Target:** a QNX 8.0 x86_64 guest under QEMU 10.2 with KVM, built with the
+  SDP's `mkqnximage --type=qemu` (2 vCPUs, 1 GB), inside WSL2 Ubuntu on a
+  Windows 11 PC. No hardware.
+- **Toolchain:** `qcc -Vgcc_ntox86_64 -std=gnu11 -Wall -Wextra -Werror -O2`
+  from the Linux-host SDP 8.0, here in WSL2. The host gate needs only `cc`,
+  `make` and `python3`.
+
+```sh
+make test                      # host gate on Linux or macOS
+make check-qnx                 # QNX sources parsed against the QNX 8.0 prototypes
+. ~/qnx800/qnxsdp-env.sh       # then, on a machine with QNX SDP 8.0:
+make qnx                       # budgetd, budget, the tools and the probes, into build/qnx/
+scripts/host/guest.sh deploy   # copy build/qnx/ and scripts/qnx/ to /tmp/budgetd on the guest
+```
+
+On the target (`scripts/host/guest.sh ssh` opens a shell on it):
+
+```sh
+sh /tmp/budgetd/scripts/run_scenario.sh S0    # the loop alone: measures J0
+sh /tmp/budgetd/scripts/demo.sh hog           # the loop next to an uncapped 8-thread hog
+sh /tmp/budgetd/scripts/demo.sh cap           # the same hog under 2 ms of CPU every 10 ms
+sh /tmp/budgetd/scripts/run_scenario.sh S2    # the full S2 run, into /tmp/evidence/S2/
+```
+
 See [docs/windows-runbook.md](docs/windows-runbook.md). Start with the
 [day-1 probes](docs/day1-probes.md). With the guest up, the whole evidence
 run is `scripts/host/quiet_run.sh`.
