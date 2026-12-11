@@ -51,6 +51,8 @@ export const band = {
   contentTop: 116,
   contentBottom: 900,
   captionTop: 916,
+  // The take stage ends here (demo.tsx STAGE_H): the bottom 151 px stay free for subtitles.
+  stageBottom: 929,
   captionBottom: 1056,
 };
 export const contentH = band.contentBottom - band.contentTop;

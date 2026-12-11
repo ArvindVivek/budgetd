@@ -159,3 +159,6 @@ fs.writeFileSync(path.join(gen, 'clips.json'), JSON.stringify(clips));
 fs.writeFileSync(path.join(gen, 'flames.json'), JSON.stringify(flames));
 fs.writeFileSync(path.join(gen, 'manifest.json'), JSON.stringify({ voiceover, brand }, null, 1));
 console.log(`prep: ${Object.keys(clips).length} clips, ${Object.keys(flames).length} flame graphs, brand [${brand.join(', ')}], voiceover ${voiceover ? 'present (out/voice-clean.wav)' : 'absent (captions on)'}`);
+
+// The take: fit footage/EDL.json to the voiced timeline (writes src/generated/take.json).
+await (await import('./take.mjs')).runTake();

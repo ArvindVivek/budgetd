@@ -5,6 +5,7 @@ import { Audio, Sequence, staticFile, useCurrentFrame } from 'remotion';
 import { product, scenes } from './data';
 import { FPS } from './kit/theme';
 import { sceneFrames, sceneFrom } from './kit/timing';
+import { LayoutAudit } from './kit/Audit';
 import { Backdrop, Captions, hasVoiceover, Header } from './kit/UI';
 import { S1Problem } from './scenes/S1Problem';
 import { S2Live } from './scenes/S2Live';
@@ -24,9 +25,9 @@ const pictures: Record<string, { C: React.FC }> = {
 
 export const totalFrames = Math.round(scenes[scenes.length - 1].end * FPS);
 
-export type VideoProps = { captions: 'auto' | 'on' | 'off' };
+export type VideoProps = { captions: 'auto' | 'on' | 'off'; audit?: boolean };
 
-export const Video: React.FC<VideoProps> = ({ captions }) => {
+export const Video: React.FC<VideoProps> = ({ captions, audit }) => {
   const frame = useCurrentFrame();
   const current = scenes.find((s) => frame >= sceneFrom(s) && frame < sceneFrom(s) + sceneFrames(s)) ?? scenes[scenes.length - 1];
   const showCaptions = captions === 'on' || (captions === 'auto' && !hasVoiceover);
