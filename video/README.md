@@ -1,14 +1,20 @@
 # Demo video
 
-The demo video is a program: [Remotion](https://www.remotion.dev) (React) draws every frame from the real
-inputs in this repo, and one command renders the MP4. Nothing is edited by hand.
+The film is "Three attacks": a control loop on QNX 8.0 is attacked by a busy neighbour, by killing the guard
+itself, and by a flood sent through a shared server, and each round ends on the loop's own count of missed
+deadlines. It is a program: [Remotion](https://www.remotion.dev) (React) draws every frame, and one command
+renders the MP4. Nothing is edited by hand.
 
-- `clips/*.cast`: terminal recordings made against the QNX 8.0 guest. They are replayed as text.
-- `src/data.ts`: the timeline, the narration (copied exactly from `../docs/voiceover-script.md`) and every
-  number on screen, each mapped to its evidence file in a comment. No file name, path, commit hash or source
-  caption is drawn in the picture (owner rule, 2026-12-01).
-- `src/scenes/`: one component per scene; `src/kit/`: the reusable pieces (terminal replay, window strip,
-  stacked bar with markers, time axis, text-fit checks).
+- `footage/take.mp4`: one continuous screen recording (156 s) of three shells on the QNX 8.0 guest, typed by
+  `take/demo.sh`. It is never cut or trimmed; `footage/take.events.json` logs its keystrokes and marks (with the
+  values read off the screen), and `footage/EDL.json` says which stretch each paragraph shows. How it was
+  recorded, and how to record it again: [take/README.md](take/README.md).
+- `src/data.ts`: the timeline, the narration (copied exactly from `../docs/voiceover-script.md`) and the
+  evidence numbers of the graphic scenes, each mapped to its evidence file in a comment. Numbers over the take
+  are the take's own. No file name, path, commit hash or source caption is drawn in the picture.
+- `src/scenes/`: the six take scenes (`takes.tsx`, `takeParts.tsx`) and the four graphic scenes
+  (`graphics.tsx`); `src/kit/`: the reusable pieces (take player, camera, callouts, window strip, text-fit
+  checks).
 
 ## Render it (macOS, Linux or Windows)
 
@@ -29,7 +35,9 @@ npm run studio        # optional: preview and scrub in the browser
 
 ## Record and rebuild on the Mac
 
-Everything the build needs is committed. On the Mac: clone the repo, record one file, run one command.
+Everything the build needs is committed, including the take: it was recorded on the Windows PC that runs the
+QNX guest, and the Mac does not need the guest. On the Mac: record the voice, run `npm run voice`, then
+`npm run render`. To record the take again on the Windows PC, follow [take/README.md](take/README.md).
 
 ### 1. Prerequisites
 
@@ -61,8 +69,13 @@ take. One paragraph is one scene.
 
 ```
 cd video
-npm run render
+npm run voice         # cut, level and time the recording; writes src/voice-timing.json
+npm run render        # runs the voice step again, then renders
 ```
+
+The take scenes stretch to the voice: `scripts/take.mjs` fits each paragraph's stretches of the take to the
+paragraph's length (typing and results at 0.9 to 1.15x, waits up to 12x with a speed badge) and stops with a
+message if one cannot fit. Read each paragraph at an even pace and they fit.
 
 `npm run render` runs the voice step (`scripts/voice.mjs`) and then renders. To run only the voice step and look
 at what it found, without rendering: `npm run voice`. To review the whole cut before recording, with a
@@ -124,7 +137,9 @@ stops with "voice-timing.json is stale" otherwise. To go back to estimated times
 
 ### 6. What was tested where
 
-Tested on Windows 11 with a synthetic voice (next section), not with a human recording. The pipeline uses only Node and
+The film "Three attacks" was checked on Windows 11 with the placeholder voice (`npm run voice -- --say`): 2:55.4,
+take share 63 %, every take paragraph fits, `npm test` and `npm run audit` pass, and a contact sheet of stills
+was reviewed. The voice step itself was tested with a synthetic voice (next section), not with a human recording. The pipeline uses only Node and
 Remotion's own ffmpeg, so it is meant to behave the same on macOS; the macOS-specific parts (the `say` placeholder, the
 arm64 ffmpeg package) have not been run on a Mac. Measured with the test voice (about 2 s between 5 paragraphs, room
 noise): the step found 4 gaps for 5 paragraphs, the film came out at 2:54.0 (limit 2:58), 44 subtitle cues were written,
@@ -162,22 +177,15 @@ thumbnail.
 
 ## The worst-case bound is not in the video
 
-The clip of scene 2 originally ran on to `budget bound`, which prints `response bound = 16.039 ms -> MISSES the
-deadline`: a worst case fixed before any run (commit 8751de4), not a measurement. The final review (docs/14 in
-the planning repo) found that a ledger drawn for it appeared while the voice was describing how budgetd lowers
-threads, so "exceeds the 10 ms deadline" sat on screen with no explanation. The choice was between cutting the
-ledger and adding a spoken sentence for it. The ledger is cut, for two reasons: the narration is held to 390 to
-420 words, and a sentence about a bound that is not met would take the end of scene 2 away from what the scene
-is for (the cap working live). The picture therefore never shows the bound. `prep.mjs` replays `cap.cast` only up
-to the `$ budget bound` line (`cutFrom` in `kit.config.json`; the `.cast` file itself is unchanged) and shortens
-the recorded comment above `cat /dev/budget/hungry` to "What budgetd did." The bound, the formula and its
-inputs stay in `docs/design.md` (5.3), the README and `evidence/`.
+The bound that `budget bound` prints for this loop (16.039 ms, over the 10 ms deadline) is a worst case fixed
+before any run, not a measurement, and explaining it would take a paragraph away from the three rounds. The film
+does not show it; the bound, the formula and its inputs are in `docs/design.md` (5.3), the README and
+`evidence/`.
 
 ## Rules the kit enforces
 
 - No word is ever broken, hyphenated or split: every text container sets `overflow-wrap: normal; hyphens:
-  none; word-break: keep-all; text-wrap: balance`, the terminal clips are word-wrapped at 100 columns by
-  `scripts/prep.mjs`, and `src/kit/fit.ts` measures text with the bundled fonts. A string that does not fit
+  none; word-break: keep-all; text-wrap: balance`, and `src/kit/fit.ts` measures text with the bundled fonts. A string that does not fit
   its box stops the render with a message naming it.
 - Label slots: `src/scenes/layout.ts` holds the slot table; two slots in a scene may not overlap or sit
   closer than 24 px, checked when the scene loads.
@@ -198,9 +206,9 @@ longer in the narration stops the render with a message naming it.
 
 ## Change a number
 
-Every number on screen is in `src/data.ts` under `numbers`, with its evidence file. The terminal clips show
-their own live values; the card beside them ("times lowered: 10,579") is labelled "the cap, as budgetd holds it",
-in plain words, and no device path is drawn.
+Every number in a graphic scene is in `src/data.ts` under `numbers`, with its evidence file. Numbers over the
+take (the scoreboard, the window strip) are read from `footage/take.events.json` at its marks; to change them,
+record the take again.
 
 ## Brand art
 
@@ -211,16 +219,21 @@ used; "QEMU", "KVM" and "Windows 11" are plain text.
 ## Layout of the project
 
 ```
-kit.config.json     which clips to load, and the output names
-scripts/prep.mjs    casts -> screen snapshots (via a terminal emulator, word-wrapped), assets -> public/
+kit.config.json     the output names
+footage/            the take, its events log and the edit list (EDL.json)
+take/               the take's script (demo.sh) and how to record it again
+clips/              terminal recordings from the first film, no longer drawn; kept because two
+                    sources in src/data.ts cite them (budget bound, the journal restore)
+scripts/prep.mjs    footage and assets -> public/, then checks the take fits (scripts/take.mjs)
+scripts/take.mjs    fits every take paragraph's stretches to its length and prints the result
 scripts/voice.mjs   the voice step: split, cut, level, time the words, subtitles
 scripts/dev/        Windows-only test harness for the voice step
 scripts/render.mjs  prep, then render
 scripts/frames.mjs  review frames from the MP4
-src/kit/            reusable: theme, timing, Terminal, Charts (StackedBar with markers), WindowStrip,
-                    TimeAxis, ArchDiagram, UI, fit
+src/kit/            reusable: theme, timing, take player and overlays (demo.tsx, edl.ts), Charts,
+                    WindowStrip, TimeAxis, ArchDiagram, UI, fit
 src/data.ts         entry-specific: scenes, narration, numbers, sources
-src/scenes/         entry-specific: one file per scene, the end card and the thumbnail
+src/scenes/         entry-specific: take scenes, graphic scenes, the end card and the thumbnail
 src/voice-timing.json  written by the voice step; committed
 src/Video.tsx       scenes in order, header, captions or voiceover
 ```
