@@ -15,8 +15,8 @@ HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
 # ---------- look (doc 15 section 2.2 and video/src/kit/theme.ts) ----------
 TAKE_FONT="Roboto Mono"
-TAKE_FONT_SIZE=27           # 128 x 32 cells of 22 x 49 px on the 2880 x 1620 display. At the full line height
-                            # every glyph fits its cell: at 30 with scaleHeight 0.9 (118 x 32 cells of 24 x 49)
+TAKE_FONT_SIZE=27           # 128 x 32 cells of 22 x 48 px on the 2880 x 1620 display. At the full line height
+                            # every glyph fits its cell: at 30 with scaleHeight 0.9 (118 x 32 cells)
                             # the descenders overhung the row below and left fragments where text was redrawn.
 TAKE_SCALE_HEIGHT=1.0
 TAKE_BG="#141414"

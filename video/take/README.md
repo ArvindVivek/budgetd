@@ -81,7 +81,7 @@ Where the take differs from doc 15, section 2.2, and why.
   stay responsive on the others.
 - **Pane A on top, full width; B and C below.** Doc 15 puts A at the left in 62 columns, but the loop's
   result line is about 100 characters and would wrap.
-- **Roboto Mono at 27 px, line height 1.0, 128 by 32 cells of 22 by 49 px.** At 30 px with the line height cut
+- **Roboto Mono at 27 px, line height 1.0, 128 by 32 cells of 22 by 48 px.** At 30 px with the line height cut
   to 0.9 (118 by 32 cells) the descenders of p and y overhung the row below, and pane C's rewrites and pane
   A's scrolling left fragments of them on screen. At line height 1.0 every glyph fits its cell.
 - **Pane C counts only busy threads (READY or RUNNING) and rewrites its line in place.** Doc 15's counter

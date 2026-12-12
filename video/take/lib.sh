@@ -155,9 +155,11 @@ take_start() {
   take_log "display $TAKE_DISPLAY ${TAKE_W}x${TAKE_H}, terminal ${now}, cell ${TAKE_CW}x${TAKE_CH} px"
 }
 
-# Pixel geometry: cell size from the xterm's text area and the tmux client size.
+# Pixel geometry. The cell size is xterm's own resize increment (WM_NORMAL_HINTS): xterm draws whole cells and
+# leaves the remainder of a resized window blank, so dividing the window by the tmux size overstates the cell
+# (1572 / 32 rows gave 49 px for 48 px rows, and the boxes drifted a pixel per row). The division is the fallback.
 _take_geometry() {
-  local ww wh cols rows
+  local ww wh cols rows inc
   ww=$(_x xwininfo -id "$TAKE_WID" | awk '/Width:/ {print $2}')
   wh=$(_x xwininfo -id "$TAKE_WID" | awk '/Height:/ {print $2}')
   [ "$ww" = "$TAKE_W" ] && [ "$wh" = "$TAKE_H" ] || take_log "note: xterm window is ${ww}x${wh}, screen ${TAKE_W}x${TAKE_H}"
@@ -165,6 +167,8 @@ _take_geometry() {
   rows=$(tm display -p -t take '#{client_height}')
   TAKE_CW=$(( (ww - 2 * TAKE_BORDER) / cols ))
   TAKE_CH=$(( (wh - 2 * TAKE_BORDER) / rows ))
+  inc=$(_x xprop -id "$TAKE_WID" WM_NORMAL_HINTS 2>/dev/null | awk '/resize increment/ {print $5, $7}')
+  if [ -n "$inc" ]; then TAKE_CW=${inc% *}; TAKE_CH=${inc#* }; else take_log "note: no xterm size hints; cell size from the window"; fi
   TAKE_X0=$TAKE_BORDER
   TAKE_Y0=$TAKE_BORDER
   TAKE_ROW_OFF=0
