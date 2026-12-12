@@ -50,7 +50,7 @@ export const TargetBadge: React.FC<{ before?: string; after: string; style?: Rea
 );
 
 export const Header: React.FC<{ product: string; label: string; target: string; opacity?: number }> = ({ product, label, target, opacity = 1 }) => (
-  <div style={{ position: 'absolute', left: space.margin, right: space.margin, top: band.headerY, height: band.headerH, display: 'flex', alignItems: 'center', justifyContent: 'space-between', opacity }}>
+  <div data-audit="chrome" style={{ position: 'absolute', left: space.margin, right: space.margin, top: band.headerY, height: band.headerH, display: 'flex', alignItems: 'center', justifyContent: 'space-between', opacity }}>
     <div style={{ display: 'flex', alignItems: 'baseline', gap: 18, whiteSpace: 'nowrap' }}>
       <span style={{ fontFamily: font.mono, fontWeight: 700, fontSize: 32, color: color.accent }}>{product}</span>
       <span style={{ fontSize: type.small, color: color.muted, fontWeight: 500 }}>{label}</span>
@@ -108,7 +108,7 @@ export const Captions: React.FC<{ scenes: SceneSpec[] }> = ({ scenes }) => {
   if (!c) return null;
   const a = Math.min(tw(frame, c.from, 5), 1 - tw(frame, c.to - 4, 4));
   return (
-    <div style={{ position: 'absolute', left: 0, width: W, top: band.captionTop, height: band.captionBottom - band.captionTop, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+    <div data-audit="chrome" style={{ position: 'absolute', left: 0, width: W, top: band.captionTop, height: band.captionBottom - band.captionTop, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
       <div style={{ maxWidth: 1500, textAlign: 'center', fontFamily: font.sans, fontSize: 40, fontWeight: 500, lineHeight: '58px', color: color.ink, background: `${color.bg}99`, padding: '4px 28px', borderRadius: 10, opacity: a, ...noBreak, whiteSpace: 'pre-line' } as React.CSSProperties}>{c.text}</div>
     </div>
   );
