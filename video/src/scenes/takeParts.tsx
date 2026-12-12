@@ -9,7 +9,7 @@ import { AbsoluteFill, interpolate } from 'remotion';
 import { DEMO, useTake } from '../kit/demo';
 import { resolveTime } from '../kit/edl';
 import type { TakeEvent } from '../kit/edl';
-import { color, font, type } from '../kit/theme';
+import { color, font, type, W as W_FILM } from '../kit/theme';
 
 export const BADGE_POS = { left: 1440, top: 140 };
 export const TIMER_POS = { left: 1440, top: 212 };
@@ -55,18 +55,68 @@ export const TakeChip: React.FC<{ at: number | string; dur: number; text: string
   );
 };
 
-/** A coloured band that sweeps across a line of the take (left to right), then fades after `hold` seconds. */
-export const Sweep: React.FC<{ at: number | string; box: [number, number, number, number]; tone: string; hold?: number }> = ({ at, box, tone, hold = 2.2 }) => {
-  const { sceneTime, toScreen, px } = useTake();
+// ---------- panes and the annotation style: a row sweep with a flush-right tag ----------
+type Box = [number, number, number, number];
+/** The three tmux panes in take pixels (rows are 48 px from y 24, characters 22 px; column 0 is 24 px in). Pane A
+ * starts below the status row (y 24 to 72), so a zoom on pane A dims that row too. */
+export const PANES: Record<'A' | 'B' | 'C', Box> = { A: [0, 72, 2880, 528], B: [0, 600, 1606, 1020], C: [1606, 600, 1274, 1020] };
+const inBox = (b: Box, x: number, y: number) => x >= b[0] && x < b[0] + b[2] && y >= b[1] && y < b[1] + b[3];
+export const paneOf = (x: number, y: number): Box => (Object.values(PANES).find((b) => inBox(b, x, y)) ?? PANES.A);
+
+/**
+ * While the camera is zoomed, everything outside the pane it is zoomed on is dimmed, so no cut words from a
+ * neighbouring pane compete with the line. It follows the camera: the pane is the one the camera is heading
+ * for, the strength follows the current zoom. Put it first among a scene's overlays.
+ */
+export const PaneDim: React.FC = () => {
+  const { cam, camTo, toScreen, area } = useTake();
+  const k = clamp((cam.s - 1) / 0.35, 0, 1);
+  if (camTo.s < 1.01 || k <= 0) return null;
+  const p = paneOf(camTo.cx, camTo.cy);
+  const [x0, y0] = toScreen(p[0], p[1]);
+  const [x1, y1] = toScreen(p[0] + p[2], p[1] + p[3]);
+  const L = area.x, T = area.y, R = area.x + area.w, B = area.y + area.h;
+  const cx0 = clamp(x0, L, R), cx1 = clamp(x1, L, R), cy0 = clamp(y0, T, B), cy1 = clamp(y1, T, B);
+  const shade: React.CSSProperties = { position: 'absolute', background: `rgba(12,12,12,${(0.74 * k).toFixed(3)})` };
+  return (
+    <AbsoluteFill>
+      <div style={{ ...shade, left: L, top: T, width: R - L, height: cy0 - T }} />
+      <div style={{ ...shade, left: L, top: cy1, width: R - L, height: B - cy1 }} />
+      <div style={{ ...shade, left: L, top: cy0, width: cx0 - L, height: cy1 - cy0 }} />
+      <div style={{ ...shade, left: cx1, top: cy0, width: R - cx1, height: cy1 - cy0 }} />
+    </AbsoluteFill>
+  );
+};
+
+/**
+ * Budgetd's one annotation: a band sweeps along the row from the pane's column 0 (0.45 s, left to right), the
+ * marked span is underlined, and, if there is `text`, a tag cuts in flush right in the pane (or at the edge of the
+ * view) when the sweep arrives. The band is inset 3 px inside the row, so it never touches the rows around it.
+ * It holds `hold` seconds (at least 1.8) and fades.
+ */
+export const Sweep: React.FC<{ at: number | string; box: Box; tone: string; hold?: number; text?: string }> = ({ at, box, tone, hold = 2.2, text }) => {
+  const { sceneTime, toScreen, px, area } = useTake();
   const s = useAt(at);
   if (s === null) return null;
-  const o = ramp(sceneTime, s, s + hold, 0.2);
+  const o = ramp(sceneTime, s, s + Math.max(1.8, hold), 0.2);
   if (o <= 0) return null;
+  const pane = paneOf(box[0] + 1, box[1] + 1);
+  const [x0, y] = toScreen(pane[0] + 18, box[1] + 3);
+  const [bx] = toScreen(box[0], box[1]);
+  const xr = Math.min(toScreen(pane[0] + pane[2], 0)[0], area.x + area.w) - 10;
+  const h = (box[3] - 6) * px;
   const p = clamp((sceneTime - s) / 0.45, 0, 1);
-  const [x, y] = toScreen(box[0], box[1]);
+  const left = Math.max(x0, area.x + 4);
+  const sweepR = left + (xr - left) * p;
   return (
     <AbsoluteFill style={{ opacity: o }}>
-      <div style={{ position: 'absolute', left: x - 6, top: y - 4, width: (box[2] * px + 12) * p, height: box[3] * px + 8, borderRadius: 6, background: `${tone}38`, borderBottom: `4px solid ${tone}` }} />
+      <div style={{ position: 'absolute', left, top: y, width: Math.max(0, sweepR - left), height: h, background: `${tone}2e` }} />
+      <div style={{ position: 'absolute', left: bx, top: y + h - 4, width: Math.max(0, Math.min(box[2] * px, sweepR - bx)), height: 4, background: tone }} />
+      {text && p >= 1 ? (
+        <div style={{ position: 'absolute', right: W_FILM - xr, top: y + h / 2 - 22, height: 44, padding: '0 16px', display: 'flex', alignItems: 'center', background: tone, color: '#141414', fontFamily: font.sans, fontSize: type.small, fontWeight: 700, whiteSpace: 'nowrap', letterSpacing: 0.2 }}>
+          {text}
+        </div>
+      ) : null}
     </AbsoluteFill>
   );
 };
@@ -101,6 +151,7 @@ export function scoreRows(): { attack: string; before: Cell; after: Cell }[] {
 
 /** Column widths at k = 1: the attack's name, then the two value columns ("572 missed", "stuck at 5"). */
 export const BOARD = { nameW: 196, cellW: 200, pad: 14 };
+const NOTE_H = 32;
 export const boardWidth = (k = 1) => (BOARD.nameW + 2 * BOARD.cellW + 2 * BOARD.pad) * k;
 
 /**
@@ -113,6 +164,7 @@ export const Scoreboard: React.FC<{ rows: ScoreRow[]; show: number[][]; k?: numb
   const cellW = BOARD.cellW * k;
   const size = Math.max(type.small, 28 * k);
   const pad = BOARD.pad * k;
+  const noteSize = Math.max(type.small, 24 * k);
   const anyNote = rows.some((r, i) => r.after?.note && (show[i]?.[2] ?? 0) > 0);
   return (
     <div style={{ position: 'absolute', width: nameW + 2 * cellW + 2 * pad, padding: `${pad}px ${pad}px ${anyNote ? 4 * k : pad}px`, boxSizing: 'content-box', borderRadius: 14 * k, background: INK, boxShadow: '0 12px 32px rgba(0,0,0,0.45), inset 0 0 0 2px rgba(255,255,255,0.12)', fontFamily: font.sans, ...style }}>
@@ -120,12 +172,12 @@ export const Scoreboard: React.FC<{ rows: ScoreRow[]; show: number[][]; k?: numb
         const [a = 0, b = 0, c = 0] = show[i] ?? [];
         if (a <= 0) return null;
         return (
-          <div key={r.attack} style={{ position: 'relative', height: rowH + (r.after?.note && c > 0 ? 34 * k : 0), opacity: a, borderTop: i ? `2px solid rgba(255,255,255,0.1)` : undefined }}>
+          <div key={r.attack} style={{ position: 'relative', height: rowH + (r.after?.note && c > 0 ? (NOTE_H + 2) * k : 0), opacity: a, borderTop: i ? `2px solid rgba(255,255,255,0.1)` : undefined }}>
             <div style={{ position: 'absolute', left: 0, top: 0, width: nameW, height: rowH, display: 'flex', alignItems: 'center', fontSize: size, fontWeight: 600, color: color.muted, whiteSpace: 'nowrap' }}>{r.attack}</div>
             {r.before && b > 0 ? <Value cell={r.before} p={b} left={nameW} w={cellW} h={rowH} size={size} /> : null}
             {r.after && c > 0 ? <Value cell={r.after} p={c} left={nameW + cellW} w={cellW} h={rowH} size={size} /> : null}
             {r.after?.note && c > 0 ? (
-              <div style={{ position: 'absolute', left: nameW, top: rowH - 6 * k, fontSize: Math.max(type.small, 24 * k), fontWeight: 600, color: color.accent, whiteSpace: 'nowrap', opacity: c }}>{r.after.note}</div>
+              <div style={{ position: 'absolute', left: nameW, top: rowH - 4 * k, height: NOTE_H * k, lineHeight: `${NOTE_H * k}px`, fontSize: noteSize, fontWeight: 600, color: color.accent, whiteSpace: 'nowrap', opacity: c }}>{r.after.note}</div>
             ) : null}
           </div>
         );
