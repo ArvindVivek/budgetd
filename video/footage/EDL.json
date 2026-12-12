@@ -2,12 +2,11 @@
   "scenes": {
     "neighbour": [
       { "from": "base-start", "to": "base-done", "kind": "wait" },
-      { "from": "base-done", "to": "hog-prio+2.4", "kind": "action" },
-      { "from": "hog-prio+2.4", "to": "hog-stop-1", "kind": "wait" },
-      { "from": "hog-stop-1", "to": "r1-done+2", "kind": "action", "freeze": 0.333 }
+      { "from": "base-done", "to": "hog-stop-1", "kind": "action" },
+      { "from": "hog-stop-1", "to": "r1-done+3.1", "kind": "action", "freeze": 0.4 }
     ],
     "cap": [
-      { "from": "r1-done+2", "to": "cap-create-2.9", "kind": "wait" },
+      { "from": "r1-done+3.1", "to": "cap-create-2.9", "kind": "wait" },
       { "from": "cap-create-2.9", "to": "cap-create+2.8", "kind": "action" },
       { "from": "cap-create+2.8", "to": "r1b-loop-1.1", "kind": "wait" },
       { "from": "r1b-loop-1.1", "to": "r1b-loop+1", "kind": "action" },
@@ -25,23 +24,23 @@
     "kill": [
       { "from": "flip12+0.3", "to": "kill9+2.5", "kind": "action" },
       { "from": "kill9+2.5", "to": "stuck-end", "kind": "wait" },
-      { "from": "stuck-end", "to": "no-group+3", "kind": "action" }
+      { "from": "stuck-end", "to": "no-group+3.6", "kind": "action" }
     ],
     "flood": [
-      { "from": "no-group+3", "to": "flood-file-0.3", "kind": "wait" },
+      { "from": "no-group+3.6", "to": "flood-file-0.3", "kind": "wait" },
       { "from": "flood-file-0.3", "to": "flood-file+3", "kind": "action" },
       { "from": "flood-file+3", "to": "flood-run", "kind": "wait" },
       { "from": "flood-run", "to": "r2-loop+0.5", "kind": "action" },
       { "from": "r2-loop+0.5", "to": "flood-stop-1", "kind": "wait" },
-      { "from": "flood-stop-1", "to": "r2-done+2", "kind": "action" }
+      { "from": "flood-stop-1", "to": "r2-done+3.15", "kind": "action", "freeze": 0.4 }
     ],
     "senders": [
-      { "from": "r2-done+2", "to": "senders-4.3", "kind": "wait" },
+      { "from": "r2-done+3.15", "to": "senders-4.3", "kind": "wait" },
       { "from": "senders-4.3", "to": "senders+2.8", "kind": "action" },
       { "from": "senders+2.8", "to": "r2b-loop-1", "kind": "wait" },
       { "from": "r2b-loop-1", "to": "r2b-loop+0.5", "kind": "action" },
       { "from": "r2b-loop+0.5", "to": "r2b-done-0.3", "kind": "wait" },
-      { "from": "r2b-done-0.3", "to": "r2b-done+3", "kind": "action" }
+      { "from": "r2b-done-0.3", "to": "r2b-done+3.5", "kind": "action", "freeze": 0.4 }
     ]
   }
 }
