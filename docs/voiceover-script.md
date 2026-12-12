@@ -1,6 +1,6 @@
 # Voice-over script
 
-One narration for the film "Three attacks", to be read aloud at a natural pace: ten paragraphs, 435 words,
+One narration for the film "Three attacks", to be read aloud at a natural pace: ten paragraphs, 438 words,
 under three minutes. The picture for each paragraph is in [video-script.md](video-script.md). Paragraphs 2,
 3, 4, 6, 7 and 8 describe the recorded take (`video/footage/take.mp4`) in the order it shows them, and the
 numbers they speak are the ones the take printed. Paragraphs 5 and 9 speak numbers from `evidence/`; the
@@ -32,8 +32,8 @@ hundred and seventy-two" and "395" as "three hundred and ninety-five".
 ### Scene 3. The cap
 
 > Budgetd is started, and the operator allows that program two milliseconds of processor time in every ten.
-> The same eight threads are started again inside that group, where they now spend most of their time at
-> priority five. This time the task misses none of its thousand deadlines.
+> The same eight threads, started again inside that group, now switch between priority thirty and priority
+> five as each window's allowance runs out. This time the task misses none of its thousand deadlines.
 
 
 ### Scene 4. The window, slowed down

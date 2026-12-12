@@ -51,7 +51,7 @@ const baseScenes: SceneSpec[] = [
     start: 30,
     end: 49,
     narration:
-      "Budgetd is started, and the operator allows that program two milliseconds of processor time in every ten. The same eight threads are started again inside that group, where they now spend most of their time at priority five. This time the task misses none of its thousand deadlines.",
+      "Budgetd is started, and the operator allows that program two milliseconds of processor time in every ten. The same eight threads, started again inside that group, now switch between priority thirty and priority five as each window's allowance runs out. This time the task misses none of its thousand deadlines.",
   },
   {
     id: 'window',
