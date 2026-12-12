@@ -13,6 +13,8 @@ rebuild on the Mac" in `video/README.md`), upload the video, and submit from `do
 
 **Status 2026-12-11, later: revised after the final review.** Zooms now keep column 0 in frame, the annotations are row sweeps with flush-right tags, a zoom dims the other panes, and the scoreboard note fits its card at every size. The take's cell size (22 x 48 px) is now read from xterm's size hints, and the recorded boxes are corrected to match. The closing line is new. The old tracked draft render is removed, and git ignores `video/out/`. `npm test` (18 pass) and `npm run audit` are clean; the screenshots, gallery and thumbnails are re-rendered.
 
+**Status 2026-12-12: sync and readability pass.** On the placeholder voice, each value the narration names (572, 395, none, priority 5, the window, the kill) is on screen, boxed by a row sweep and zoomed to at least 40 px when its word is spoken. To get there, the sentences now name results after they appear, the scenes have longer tails, and the zooms hold through the words. The cut runs 2:55 (175.1 s) with 435 words. `npm test` (18 pass) and `npm run audit` are clean.
+
 
 Deadline: 2026-12-15, 2:00 pm ET. One builder, no target hardware.
 
