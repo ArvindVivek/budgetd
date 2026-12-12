@@ -91,7 +91,9 @@ export function sceneOf(pieces: Piece[], t: number): number | null {
 
 // ---------- camera ----------
 /** A zoom at a take time or mark. `box` (take pixels) overrides the mark's box; with neither it zooms the centre. */
-export type Zoom = { at: number | string; box?: [number, number, number, number]; scale?: number; hold?: number };
+/** `anchor: 'left'` keeps the box's left edge (a pane's column 0) at the left of the view, so the start of a line
+ * stays on screen and only its tail is cropped. */
+export type Zoom = { at: number | string; box?: [number, number, number, number]; scale?: number; hold?: number; anchor?: 'left' };
 export type CameraProps = { auto?: boolean; zooms?: Zoom[] };
 /** Zoom and pan on the take. Renders nothing itself: <DemoTake> reads its props (keep it a direct child). */
 export const Camera: React.FC<CameraProps> = () => null;
@@ -123,7 +125,9 @@ function cameraKeys(props: CameraProps | null, pieces: Piece[], ev: TakeEvents):
       if (t === null) continue;
       const mark = typeof z.at === 'string' ? ev.events.find((e) => e.kind === 'mark' && e.id === z.at) : undefined;
       const box = z.box ?? (mark?.kind === 'mark' ? mark.box : undefined);
-      const cam = box ? { cx: box[0] + box[2] / 2, cy: box[1] + box[3] / 2, s: z.scale ?? boxScale(box[2], box[3], ev) } : { cx: full.cx, cy: full.cy, s: z.scale ?? ZOOM };
+      const s = box ? z.scale ?? boxScale(box[2], box[3], ev) : z.scale ?? ZOOM;
+      const cx = box ? (z.anchor === 'left' ? box[0] - 12 + ev.width / (2 * Math.max(1, s)) : box[0] + box[2] / 2) : full.cx;
+      const cam = box ? { cx, cy: box[1] + box[3] / 2, s } : { cx: full.cx, cy: full.cy, s };
       targets.push({ t, last: t, cam, hold: Math.max(MIN_HOLD, z.hold ?? MIN_HOLD) });
     }
   } else if (props.auto) {
@@ -173,6 +177,12 @@ function camAt(keys: CamKey[], frame: number, tw: number, th: number): Cam {
   }
   return clampCam(mix(from, to, prog(frame - t0)), tw, th);
 }
+/** Where the camera is heading at this frame (the last key it has passed). */
+function camTarget(keys: CamKey[], frame: number, tw: number, th: number): Cam {
+  let to: Cam = keys[0] ?? { cx: tw / 2, cy: th / 2, s: 1 };
+  for (let k = 1; k < keys.length && keys[k].at * FPS <= frame; k++) to = keys[k];
+  return clampCam(to, tw, th);
+}
 
 // ---------- context ----------
 type TakeCtx = {
@@ -186,6 +196,8 @@ type TakeCtx = {
   area: Rect;
   outer: Rect;
   cam: Cam;
+  /** Where the camera is heading (the current zoom's target, or the full take). */
+  camTo: Cam;
   /** Screen pixels per take pixel at the current zoom. */
   px: number;
   pieces: Piece[];
@@ -216,7 +228,7 @@ export const DemoTake: React.FC<{ scene?: string; fit?: Fit; frame?: FrameKind; 
   const k = area.w / ev.width;
   const px = k * cam.s;
   const toScreen = (x: number, y: number): [number, number] => [area.x + area.w / 2 + (x - cam.cx) * px, area.y + area.h / 2 + (y - cam.cy) * px];
-  const value: TakeCtx = { takeTime: take, rate, toScreen, events: ev, sceneTime, sceneOf: (t) => sceneOf(fit.pieces, t), area, outer, cam, px, pieces: fit.pieces };
+  const value: TakeCtx = { takeTime: take, rate, toScreen, events: ev, sceneTime, sceneOf: (t) => sceneOf(fit.pieces, t), area, outer, cam, camTo: camTarget(keys, f, ev.width, ev.height), px, pieces: fit.pieces };
   const src = staticFile(`footage/${ev.take}`);
   const last = fit.pieces[fit.pieces.length - 1];
   const holdFrom = Math.round(last.sceneTo * FPS);
