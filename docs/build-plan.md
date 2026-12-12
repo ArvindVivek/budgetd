@@ -9,6 +9,8 @@ final review (`qnx-hackathon/docs/14-final-review.md`); the screenshots are rege
 file with a pause of about 2 s between paragraphs, run `npm run render` in `video/` (see "Record and
 rebuild on the Mac" in `video/README.md`), upload the video, and submit from `docs/SUBMISSION.md` (YouTube sheet in `docs/YOUTUBE.md`).
 
+**Status 2026-12-11: the film is now "Three attacks".** It is cut from one continuous recording on the QNX 8.0 guest (`video/footage/take.mp4`, 2:36, three shells), with graphics for the metronome, the three interfaces, the full runs and the close. The draft cut runs 2:55 with a 63 % take share; `npm test` (18) and `npm run audit` pass, and the screenshots, gallery and thumbnails are rendered from it. The Mac steps are unchanged: record the voice, `npm run voice`, `npm run render` (see `video/README.md`).
+
 
 Deadline: 2026-12-15, 2:00 pm ET. One builder, no target hardware.
 
