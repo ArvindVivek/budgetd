@@ -1,6 +1,6 @@
 # Voice-over script
 
-One narration for the film "Three attacks", to be read aloud at a natural pace: ten paragraphs, 439 words,
+One narration for the film "Three attacks", to be read aloud at a natural pace: ten paragraphs, 435 words,
 under three minutes. The picture for each paragraph is in [video-script.md](video-script.md). Paragraphs 2,
 3, 4, 6, 7 and 8 describe the recorded take (`video/footage/take.mp4`) in the order it shows them, and the
 numbers they speak are the ones the take printed. Paragraphs 5 and 9 speak numbers from `evidence/`; the
@@ -24,9 +24,9 @@ hundred and seventy-two" and "395" as "three hundred and ninety-five".
 
 ### Scene 2. Attack one: a neighbour
 
-> Alone, the task runs five hundred jobs and misses no deadline. Eight busy threads then start beside it, and
-> the task misses 572 of its next thousand deadlines. QNX 8.0 no longer has adaptive partitioning, and what
-> remains limits only threads that agree to be limited.
+> Alone, the task runs five hundred jobs and misses no deadline. QNX 8.0 no longer has adaptive partitioning,
+> and what remains limits only threads that agree to be limited. Eight busy threads then start beside the
+> task, and of its next thousand deadlines it misses 572.
 
 
 ### Scene 3. The cap
@@ -52,7 +52,7 @@ hundred and seventy-two" and "395" as "three hundred and ninety-five".
 
 ### Scene 6. Attack two: the guard is killed
 
-> The guard itself is killed while the program is lowered. Its threads stay at priority five, because nothing
+> While the program is lowered, the guard itself is killed. Its threads stay at priority five, because nothing
 > remains to raise them. When Budgetd is started again, it replays its journal and restores them to thirty,
 > but the group is gone and has to be created again.
 
@@ -60,15 +60,15 @@ hundred and seventy-two" and "395" as "three hundred and ninety-five".
 ### Scene 7. Attack three: a flood
 
 > The hardest case does little work itself and asks a shared server to work for it instead. The program and
-> the server are both capped, yet the task misses 395 of its five hundred deadlines, because each message
-> lifts the server to the priority of the thread that sent it.
+> the server are both capped, yet each message lifts the server to the priority of the thread that sent it, so
+> of its five hundred deadlines the task misses 395.
 
 
 ### Scene 8. The senders, lowered
 
-> The server's group is created again with one more option, which tells Budgetd to lower the threads waiting
-> to send to it as well. The same flood is started, and beside it the task misses none of its five hundred
-> deadlines, where before it missed 395.
+> Budgetd can also lower the threads that are waiting to send to a server, so the server's group is created
+> again with that option. The same flood is started again, and this time, of its five hundred deadlines, the
+> task misses none.
 
 
 ### Scene 9. The full runs

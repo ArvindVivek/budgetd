@@ -43,7 +43,7 @@ const baseScenes: SceneSpec[] = [
     start: 12,
     end: 30,
     narration:
-      "Alone, the task runs five hundred jobs and misses no deadline. Eight busy threads then start beside it, and the task misses 572 of its next thousand deadlines. QNX 8.0 no longer has adaptive partitioning, and what remains limits only threads that agree to be limited.",
+      "Alone, the task runs five hundred jobs and misses no deadline. QNX 8.0 no longer has adaptive partitioning, and what remains limits only threads that agree to be limited. Eight busy threads then start beside the task, and of its next thousand deadlines it misses 572.",
   },
   {
     id: 'cap',
@@ -75,7 +75,7 @@ const baseScenes: SceneSpec[] = [
     start: 85,
     end: 101,
     narration:
-      "The guard itself is killed while the program is lowered. Its threads stay at priority five, because nothing remains to raise them. When Budgetd is started again, it replays its journal and restores them to thirty, but the group is gone and has to be created again.",
+      "While the program is lowered, the guard itself is killed. Its threads stay at priority five, because nothing remains to raise them. When Budgetd is started again, it replays its journal and restores them to thirty, but the group is gone and has to be created again.",
   },
   {
     id: 'flood',
@@ -83,7 +83,7 @@ const baseScenes: SceneSpec[] = [
     start: 101,
     end: 121,
     narration:
-      "The hardest case does little work itself and asks a shared server to work for it instead. The program and the server are both capped, yet the task misses 395 of its five hundred deadlines, because each message lifts the server to the priority of the thread that sent it.",
+      "The hardest case does little work itself and asks a shared server to work for it instead. The program and the server are both capped, yet each message lifts the server to the priority of the thread that sent it, so of its five hundred deadlines the task misses 395.",
   },
   {
     id: 'senders',
@@ -91,7 +91,7 @@ const baseScenes: SceneSpec[] = [
     start: 121,
     end: 138,
     narration:
-      "The server's group is created again with one more option, which tells Budgetd to lower the threads waiting to send to it as well. The same flood is started, and beside it the task misses none of its five hundred deadlines, where before it missed 395.",
+      "Budgetd can also lower the threads that are waiting to send to a server, so the server's group is created again with that option. The same flood is started again, and this time, of its five hundred deadlines, the task misses none.",
   },
   {
     id: 'runs',
