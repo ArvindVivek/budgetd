@@ -1,26 +1,33 @@
-// The whole video: one Sequence per scene from data.ts, a persistent header, and either the
-// recorded voiceover (when video/voiceover.mp3 exists) or burned-in captions (when it does not).
+// The whole film: one Sequence per scene from data.ts and either the recorded voiceover (when
+// video/voiceover.mp3 exists) or burned-in captions (when it does not). Graphic scenes carry the header (name,
+// scene, "running on QNX 8.0"); scenes on the take give the stage the whole top of the frame. The stage leaves
+// only 54 px of margin at each side, too little for a badge, so take scenes carry no header; the disclosure chip
+// and the header of the graphic scenes on either side name the target.
+// Scene changes are a hard cut on a tick (the first frame of a window), so there is no fade between scenes.
 import React from 'react';
 import { Audio, Sequence, staticFile, useCurrentFrame } from 'remotion';
-import { product, scenes } from './data';
+import { product, scenes, takeScenes } from './data';
+import { LayoutAudit } from './kit/Audit';
 import { FPS } from './kit/theme';
 import { sceneFrames, sceneFrom } from './kit/timing';
-import { LayoutAudit } from './kit/Audit';
 import { Backdrop, Captions, hasVoiceover, Header } from './kit/UI';
-import { S1Problem } from './scenes/S1Problem';
-import { S2Live } from './scenes/S2Live';
-import { S3Result } from './scenes/S3Result';
-import { S4Qnx } from './scenes/S4Qnx';
-import { Outro, S5Numbers } from './scenes/S5Numbers';
+import { Close, EndCard, Interfaces, Metronome, Runs } from './scenes/graphics';
+import { Cap, Flood, Kill, Neighbour, Senders, Window } from './scenes/takes';
 
-// Scene id -> picture. Scene changes are a hard cut on a tick (the first frame of a window), so no fade.
-const pictures: Record<string, { C: React.FC }> = {
-  problem: { C: S1Problem },
-  live: { C: S2Live },
-  result: { C: S3Result },
-  qnx: { C: S4Qnx },
-  numbers: { C: S5Numbers },
-  outro: { C: Outro },
+const End: React.FC = () => <EndCard start={-10} />;
+
+const pictures: Record<string, React.FC> = {
+  metronome: Metronome,
+  neighbour: Neighbour,
+  cap: Cap,
+  window: Window,
+  interfaces: Interfaces,
+  kill: Kill,
+  flood: Flood,
+  senders: Senders,
+  runs: Runs,
+  close: Close,
+  end: End,
 };
 
 export const totalFrames = Math.round(scenes[scenes.length - 1].end * FPS);
@@ -31,20 +38,23 @@ export const Video: React.FC<VideoProps> = ({ captions, audit }) => {
   const frame = useCurrentFrame();
   const current = scenes.find((s) => frame >= sceneFrom(s) && frame < sceneFrom(s) + sceneFrames(s)) ?? scenes[scenes.length - 1];
   const showCaptions = captions === 'on' || (captions === 'auto' && !hasVoiceover);
+  const header = current.label && !takeScenes.includes(current.id);
   return (
     <Backdrop>
-      {scenes.map((s) => {
-        const p = pictures[s.id];
-        if (!p) throw new Error(`no picture for scene "${s.id}"`);
-        const dur = sceneFrames(s);
-        return (
-          <Sequence key={s.id} from={sceneFrom(s)} durationInFrames={dur} name={s.id}>
-            <p.C />
-          </Sequence>
-        );
-      })}
-      {current.label ? <Header product={product.name} label={current.label} target={product.target} /> : null}
-      {showCaptions ? <Captions scenes={scenes} /> : null}
+      <div id="budgetd-root" style={{ position: 'absolute', inset: 0 }}>
+        {scenes.map((s) => {
+          const C = pictures[s.id];
+          if (!C) throw new Error(`no picture for scene "${s.id}"`);
+          return (
+            <Sequence key={s.id} from={sceneFrom(s)} durationInFrames={sceneFrames(s)} name={s.id}>
+              <C />
+            </Sequence>
+          );
+        })}
+        {header ? <Header product={product.name} label={current.label} target={product.target} /> : null}
+        {showCaptions ? <Captions scenes={scenes} /> : null}
+        {audit ? <LayoutAudit rootId="budgetd-root" /> : null}
+      </div>
       {hasVoiceover ? <Audio src={staticFile('voiceover.wav')} /> : null}
     </Backdrop>
   );

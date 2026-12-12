@@ -40,14 +40,10 @@ export function assertSlots(scene: string, slots: Record<string, Slot>, bottom =
   }
 }
 
-// Scene 2: terminal on top, the strip and a card beside it below.
-export const S2 = {
-  term: { y: TOP, h: 386 },
-  strip: { y: TOP + 386 + GUTTER, h: 290, x: X0, w: 1100 },
-  card: { y: TOP + 386 + GUTTER, h: 290, x: X0 + 1100 + 40, w: W0 - 1100 - 40 },
-};
-assertSlots('live', S2, CHIP_Y - GUTTER);
+// The full runs (P9): title, the capped strip, one row of three cards, the disclosure chip.
+export const RUNS = { strip: { y: 290, h: 202 }, cards: { y: 520, h: 230 } };
+assertSlots('runs', RUNS, CHIP_Y - GUTTER);
 
-// Scene 3: the server diagram above the terminal (chip below).
-export const S3 = { diag: { y: TOP, h: 300 }, term: { y: TOP + 300 + GUTTER, h: CHIP_Y - GUTTER - (TOP + 300 + GUTTER) } };
-assertSlots('result', S3, CHIP_Y - GUTTER);
+// The three interfaces (P5): the diagram, then the timer axis.
+export const IFACE = { diag: { y: 300, h: 260 }, axis: { y: 590, h: 240 } };
+assertSlots('interfaces', IFACE);

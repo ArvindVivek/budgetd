@@ -3,12 +3,6 @@
   "thumbnail": "../media/thumbnail.png",
   "voiceover": "voiceover.mp3",
   "brandDir": "assets/brand",
-  "clips": [
-    { "id": "hog", "file": "clips/hog.cast", "cols": 100 },
-    { "id": "cap", "file": "clips/cap.cast", "cols": 100, "cutFrom": "$ budget bound", "rename": [["What budgetd did, and the bound it promises for this loop (J0 = 4539 us on this boot).", "What budgetd did."]] },
-    { "id": "flood", "file": "clips/flood.cast", "cols": 100 },
-    { "id": "restore", "file": "clips/restore.cast", "cols": 100 },
-    { "id": "status", "file": "clips/status.cast", "cols": 100 }
-  ],
+  "clips": [],
   "flames": []
 }

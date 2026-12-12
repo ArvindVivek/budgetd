@@ -1,12 +1,11 @@
 // Everything entry-specific that is not picture: the timeline, the narration and every number on screen.
-// Each number names the file it came from (paths are relative to the repo root). All of them are the final
-// quiet-machine run of 2026-12-01 in evidence/final/ unless a line says otherwise.
-import clipsJson from './generated/clips.json';
-import type { ClipData } from './kit/Terminal';
+// The film is "Three attacks" (qnx-hackathon docs/15-demo-take-films.md, section 2): ten paragraphs, six of them
+// on the recorded take (footage/take.mp4, fitted by footage/EDL.json). Numbers shown over the take are the
+// take's own (values read at its marks, footage/take.events.json); the evidence numbers below appear only in
+// the graphic scenes. Each evidence number names the file it came from (paths from the repo root); all of them
+// are the final quiet-machine run of 2026-12-01 in evidence/final/ unless a line says otherwise.
 import { withVoice, type SceneSpec } from './kit/timing';
 import voiceTiming from './voice-timing.json';
-
-export const clips = clipsJson as unknown as Record<'hog' | 'cap' | 'flood' | 'restore' | 'status', ClipData>;
 
 export const product = {
   name: 'budgetd',
@@ -18,51 +17,106 @@ export const product = {
   event: 'QNX Global Hackathon 2026',
 };
 
-// Scene times and words are copied from docs/voiceover-script.md. To re-time a scene, change its start and
-// end here (and the scenes after it); cues inside a scene follow the words automatically.
+/** Required on-screen text (doc 15, section 6.8): the disclosure chip. */
+export const captions = {
+  target: 'QNX 8.0 in a QEMU/KVM virtual machine, not device hardware',
+};
+export const targetCaption = captions.target;
+
+/** Scenes that show the take (they have an entry in footage/EDL.json); the others are graphic scenes. */
+export const takeScenes = ['neighbour', 'cap', 'window', 'kill', 'flood', 'senders'];
+
+// Scene times and words are copied from docs/voiceover-script.md. The times are the planned map (doc 15,
+// section 2.3); a recorded voice replaces them (npm run voice). Cues inside a scene follow the words.
 const baseScenes: SceneSpec[] = [
   {
-    id: "problem",
-    label: "The problem",
+    id: 'metronome',
+    label: 'The control task',
     start: 0,
-    end: 35,
+    end: 12,
     narration:
-      "On a packaging line, a robot arm is steered by a control task that must run once every ten milliseconds, and for months it does so without a late cycle. Then a vision package, supplied by another company as a binary, is installed on the same controller. Its image search consumes every processor cycle it can obtain, and the arm begins to hesitate. QNX 7 could confine a program to a fixed share of the processor with adaptive partitioning; QNX 8.0 removed that facility, and the controls that remain affect only threads that agree to be limited. This package will not agree.",
+      "On a packaging line, a robot arm is steered by a control task that must run once every ten milliseconds. A vision package from another company is then installed on the same controller.",
   },
   {
-    id: "live",
-    label: "Live on QNX 8.0",
-    start: 35,
-    end: 75,
+    id: 'neighbour',
+    label: 'Attack one: a neighbour',
+    start: 12,
+    end: 30,
     narration:
-      "Budgetd restores the guarantee from the outside. The control task runs every ten milliseconds without difficulty; when eight busy threads start beside it, it misses 2909 of its 3000 deadlines. An operator then grants that program two milliseconds of processor time in every ten. Budgetd reads that program's processor clock on every tick, and once the allowance is spent it lowers every thread of the program to a background priority until the next window begins.",
+      "Alone, the task runs five hundred jobs and misses no deadline. Eight busy threads then start beside it, and the task misses 572 of its next thousand deadlines. QNX 8.0 no longer has adaptive partitioning, and what remains limits only threads that agree to be limited.",
   },
   {
-    id: "result",
-    label: "The result",
-    start: 75,
-    end: 120,
+    id: 'cap',
+    label: 'The cap',
+    start: 30,
+    end: 49,
     narration:
-      "With the cap in place, the task ran sixty thousand times without missing a deadline, and its longest delay in starting was 1.4 milliseconds. The hardest case is a program that does little itself and asks a shared server to work for it. Limiting the program does not help, and neither does limiting the server, because each message raises the server to the priority of its sender. Lowering the waiting senders removes the problem: the task then missed none of twelve thousand deadlines. A journal restores every lowered thread if Budgetd is killed mid-test.",
+      "Budgetd is started, and the operator allows that program two milliseconds of processor time in every ten. The same eight threads are started again inside that group, where they now spend most of their time at priority five. This time the task misses none of its thousand deadlines.",
   },
   {
-    id: "qnx",
-    label: "What is specific to QNX",
-    start: 120,
-    end: 145,
+    id: 'window',
+    label: 'The window, slowed down',
+    start: 49,
+    end: 69,
     narration:
-      "None of this needs a kernel module or a change to the program. Budgetd relies on three interfaces that QNX already provides: the clock of another process, the setting of thread priorities from outside, and notification when processes start and end. The first design used a kernel timer on that clock, but QNX can fire it 2.58 milliseconds late, so Budgetd now reads the clock on every tick.",
+      "The group's status shows the threads at background priority five, lowered more than twenty thousand times but never stopped. The operator stretches the window to one second, with half of it allowed. The threads now run at priority thirty until the allowance is spent, then drop to five until the next window.",
   },
   {
-    id: "numbers",
-    label: "The measured numbers",
-    start: 145,
-    end: 169,
+    id: 'interfaces',
+    label: 'What QNX provides',
+    start: 69,
+    end: 85,
     narration:
-      "These figures come from a virtual machine, QEMU with KVM inside Windows 11, with no other guest running. Budgetd used 1.4 percent of one processor for a single group and 4.75 percent for sixteen. Ten programs written by an AI model to break out of the cap all failed to do so, and so did ten random programs. Late releases examined in the kernel's trace came from the host's timer delivery or the guest's network stack, not from Budgetd.",
+      "Budgetd needs no kernel module and no change to the program, only three QNX interfaces: another process's clock, priorities set from outside, and process start and end events. A timer on that clock fired late, so the clock is read on every tick.",
   },
-  // Silent end card after the last word.
-  { id: "outro", label: "", start: 169, end: 175, narration: "" },
+  {
+    id: 'kill',
+    label: 'Attack two: the guard is killed',
+    start: 85,
+    end: 101,
+    narration:
+      "The guard itself is killed while the program is lowered. Its threads stay at priority five, because nothing remains to raise them. When Budgetd is started again, it replays its journal and restores them to thirty, but the group is gone and has to be created again.",
+  },
+  {
+    id: 'flood',
+    label: 'Attack three: a flood',
+    start: 101,
+    end: 121,
+    narration:
+      "The hardest case does little work itself and asks a shared server to work for it instead. The program and the server are both capped, yet the task misses 395 of its five hundred deadlines, because each message lifts the server to the priority of the thread that sent it.",
+  },
+  {
+    id: 'senders',
+    label: 'The senders, lowered',
+    start: 121,
+    end: 138,
+    narration:
+      "The server's group is created again with one more option, which tells Budgetd to lower the threads waiting to send to it as well. The same flood is started, and beside it the task misses none of its five hundred deadlines, where before it missed 395.",
+  },
+  {
+    id: 'runs',
+    label: 'The full runs',
+    start: 138,
+    end: 156,
+    narration:
+      "In the full runs with the cap, the task completed sixty thousand releases without a miss, with a longest start delay of 1.39 milliseconds. Budgetd used 1.4 percent of one processor, and twenty attack programs failed to escape the cap.",
+  },
+  {
+    id: 'close',
+    label: 'Three attacks',
+    start: 156,
+    end: 171,
+    narration:
+      "Budgetd guards processor time for programs that cannot be trusted to limit themselves, without a kernel change. The code, the evidence and the scripts behind every number are public under the Apache 2.0 licence.",
+  },
+  {
+    id: 'end',
+    label: '',
+    start: 171,
+    end: 174,
+    narration:
+      "",
+  },
 ];
 
 // With a recording (npm run voice), every scene's start and end follow its real voice: see video/README.md.
@@ -117,4 +171,3 @@ export const numbers = {
   otherGuests: { value: 0, source: 'evidence/final/host.txt' },
 };
 
-export const targetCaption = 'QNX 8.0 in a QEMU/KVM virtual machine, not device hardware';
