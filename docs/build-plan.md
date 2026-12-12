@@ -3,13 +3,15 @@
 **State of the QNX phase: `docs/handoff-open-items.md`. The status sections below are in date order, newest last.**
 
 **Status 2026-12-02: the Windows phase is finished; resume on the Mac.** The QNX work and the demo
-video are done. The no-voice draft `video/out/budgetd-demo-draft.mp4` (2:55) includes the fixes from the
+video are done. The no-voice draft (2:55, an untracked local render) included the fixes from the
 final review (`qnx-hackathon/docs/14-final-review.md`); the screenshots are regenerated from it and
 `video/src/voice-timing.json` is `{}`. What remains is on the Mac: record `video/voiceover.mp3` as one
 file with a pause of about 2 s between paragraphs, run `npm run render` in `video/` (see "Record and
 rebuild on the Mac" in `video/README.md`), upload the video, and submit from `docs/SUBMISSION.md` (YouTube sheet in `docs/YOUTUBE.md`).
 
 **Status 2026-12-11: the film is now "Three attacks".** It is cut from one continuous recording on the QNX 8.0 guest (`video/footage/take.mp4`, 2:36, three shells), with graphics for the metronome, the three interfaces, the full runs and the close. The draft cut runs 2:55 with a 63 % take share; `npm test` (18) and `npm run audit` pass, and the screenshots, gallery and thumbnails are rendered from it. The Mac steps are unchanged: record the voice, `npm run voice`, `npm run render` (see `video/README.md`).
+
+**Status 2026-12-11, later: revised after the final review.** Zooms now keep column 0 in frame, the annotations are row sweeps with flush-right tags, a zoom dims the other panes, and the scoreboard note fits its card at every size. The take's cell size (22 x 48 px) is now read from xterm's size hints, and the recorded boxes are corrected to match. The closing line is new. The old tracked draft render is removed, and git ignores `video/out/`. `npm test` (18 pass) and `npm run audit` are clean; the screenshots, gallery and thumbnails are re-rendered.
 
 
 Deadline: 2026-12-15, 2:00 pm ET. One builder, no target hardware.
