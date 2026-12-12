@@ -82,11 +82,11 @@ c, c11, qnx, qnx-sdp-8.0, qnx-os-8.0, qcc, posix, resource-manager, procfs, qemu
 
 **Image gallery** (in this order)
 
-1. `media/devpost/gallery-01.png`: QNX 8.0 discontinued adaptive partitioning, and what remains works one thread at a time.
-2. `media/devpost/gallery-02.png`: The 10 ms loop on time next to a neighbor capped at 2 ms in every 10 ms, live on the QNX 8.0 guest.
-3. `media/devpost/gallery-03.png`: The measured numbers from the quiet run, every one from `evidence/final/`.
-4. `media/devpost/gallery-04.png`: The IPC flood, where capping the program and the shared server both still miss every deadline.
-5. `media/devpost/gallery-05.png`: The QNX interfaces Budgetd uses, and why it reads the CPU clock every tick instead of using a timer.
+1. `media/devpost/gallery-01.png`: Attack one, live on the QNX 8.0 guest: next to eight busy threads, the 10 ms control loop misses 572 of 1,000 deadlines.
+2. `media/devpost/gallery-02.png`: The same threads in a group capped at 2 ms in every 10 ms: Budgetd has lowered them to priority 5, and the loop misses none.
+3. `media/devpost/gallery-03.png`: The window stretched to 1 s, so the cap can be watched: the threads run at priority 30 until the allowance is spent, then drop to 5.
+4. `media/devpost/gallery-04.png`: Attack three, a flood sent through a shared server: with the waiting senders lowered too, the loop misses none of 500 deadlines, where before it missed 395.
+5. `media/devpost/gallery-05.png`: The three attacks and their counts from the one recorded take, without and with Budgetd.
 
 **Demo video**
 
@@ -165,7 +165,7 @@ Budgetd is a native QNX 8.0 program built with `qcc` from QNX SDP 8.0 and run on
 - **Priority inheritance in message passing.** This is both the attack (the IPC flood, scenarios S11a to S11c) and part of the fix, where Budgetd holds the senders of a capped server low (`holds_senders` and `begin_hold` in `target/core/group.c`).
 - **Shared memory.** The restart journal lives in `/dev/shmem` (`journal_open` in `target/qnx/plat_qnx.c`), and S8 kills Budgetd with SIGKILL while a group is lowered and shows the journal restoring all 3 threads (`evidence/final/S8/verdict.txt`).
 
-The evidence is in `evidence/final/summary.md` and `evidence/final/summary.csv`, with design section 8 (`docs/design.md`) listing every API with its documentation URL. In the demo video, approx. 0:35 to 1:15 (scene 2) shows the cap live on the guest, approx. 1:15 to 2:00 (scene 3) shows the IPC flood and the journal, and approx. 2:00 to 2:25 (scene 4) names the QNX interfaces and the timer finding (times from `docs/voiceover-script.md`).
+The evidence is in `evidence/final/summary.md` and `evidence/final/summary.csv`, with design section 8 (`docs/design.md`) listing every API with its documentation URL. The demo video is one continuous recording of three shells on the QNX 8.0 guest, cut only where the narration moves on. Approx. 0:12 to 1:11 shows the cap live (a neighbour's eight threads, then the same threads capped, then the window stretched to 1 s so the priority flips can be watched), approx. 1:11 to 1:29 names the three QNX interfaces and the timer finding, approx. 1:29 to 1:47 kills the guard and restarts it from its journal, and approx. 1:47 to 2:21 shows the IPC flood and the fix that lowers the waiting senders (times from the draft cut; the recorded voice moves them by a few seconds).
 
 **Upstream project URL**
 
