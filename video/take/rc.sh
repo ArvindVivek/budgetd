@@ -6,8 +6,10 @@ _guest_ssh=(-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLe
 # guest: one command on the QNX 8.0 guest.
 guest() { ssh -n "${_guest_ssh[@]}" root@127.0.0.1 "$@"; }
 # guest_shell: an interactive guest shell (sh -i over ssh -t) in the take's folder /tmp/take, with the
-# programs on PATH and the prompt "qnx# ". Every pane of the take is one of these.
+# programs on PATH and the prompt "qnx# ". Every pane of the take is one of these. The prompt comes 0.3 s after a
+# command returns (the shell runs the substitution in PS1), so the start line a program sent to the background
+# prints lands above the next prompt instead of after it.
 guest_shell() {
   ssh -tt "${_guest_ssh[@]}" root@127.0.0.1 \
-    "cd /tmp/take && PATH=/tmp/budgetd/bin:\$PATH PS1='qnx# ' TERM=xterm exec sh -i"
+    "cd /tmp/take && PATH=/tmp/budgetd/bin:\$PATH PS1='\$(sleep 0.3)qnx# ' TERM=xterm exec sh -i"
 }
