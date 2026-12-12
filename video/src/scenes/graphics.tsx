@@ -174,7 +174,7 @@ export const EndCard: React.FC<{ start?: number }> = ({ start = 0 }) => {
 export const Close: React.FC = () => {
   const frame = useCurrentFrame();
   const s = scene('close');
-  const cEnd = onTick(cue(s, 'The code, the'));
+  const cEnd = onTick(cue(s, 'Each number shown'));
   if (frame >= cEnd) return <EndCard start={cEnd - 10} />;
   const rows = scoreRows();
   const show = rows.map((_, i) => [tw(frame, i * 6, 8), tw(frame, i * 6, 8), tw(frame, i * 6, 8)]);

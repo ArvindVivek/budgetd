@@ -81,7 +81,8 @@ hundred and seventy-two" and "395" as "three hundred and ninety-five".
 ### Scene 10. Three attacks
 
 > Budgetd guards processor time for programs that cannot be trusted to limit themselves, without a kernel
-> change. The code, the evidence and the scripts behind every number are public under the Apache 2.0 licence.
+> change. Each number shown can be rebuilt from the published code, evidence and scripts, under the Apache 2.0
+> license.
 
 
 ## Source of every number

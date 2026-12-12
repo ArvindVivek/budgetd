@@ -107,7 +107,7 @@ const baseScenes: SceneSpec[] = [
     start: 156,
     end: 171,
     narration:
-      "Budgetd guards processor time for programs that cannot be trusted to limit themselves, without a kernel change. The code, the evidence and the scripts behind every number are public under the Apache 2.0 licence.",
+      "Budgetd guards processor time for programs that cannot be trusted to limit themselves, without a kernel change. Each number shown can be rebuilt from the published code, evidence and scripts, under the Apache 2.0 license.",
   },
   {
     id: 'end',
