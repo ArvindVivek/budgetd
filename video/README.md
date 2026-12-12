@@ -137,11 +137,11 @@ stops with "voice-timing.json is stale" otherwise. To go back to estimated times
 
 ### 6. What was tested where
 
-The film "Three attacks" was checked on Windows 11 with the placeholder voice (`npm run voice -- --say`): 2:55.4,
+The film "Three attacks" was checked on Windows 11 with the placeholder voice (`npm run voice -- --say`): 2:57.5,
 take share 63 %, every take paragraph fits, `npm test` and `npm run audit` pass, and a contact sheet of stills
 was reviewed. The voice step itself was tested with a synthetic voice (next section), not with a human recording. The pipeline uses only Node and
 Remotion's own ffmpeg, so it is meant to behave the same on macOS; the macOS-specific parts (the `say` placeholder, the
-arm64 ffmpeg package) have not been run on a Mac. Measured with the test voice (about 2 s between 5 paragraphs, room
+arm64 ffmpeg package) have not been run on a Mac. Measured on an earlier five-scene cut with the test voice (about 2 s between 5 paragraphs, room
 noise): the step found 4 gaps for 5 paragraphs, the film came out at 2:54.0 (limit 2:58), 44 subtitle cues were written,
 every scene showed the right picture at its cue times in the rendered frames, the soundtrack file measured -16.1 LUFS
 integrated at a true peak of -1.5 dB, and the rendered no-subtitles MP4 measured -16.09 LUFS integrated, true peak -4.56 dB
