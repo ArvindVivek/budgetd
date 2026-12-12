@@ -80,28 +80,29 @@ export const Cap: React.FC = () => (
     <Camera
       zooms={[
         { at: 'cap-create-2.6', box: row('cap-create'), anchor: 'left', scale: 1.8, hold: 5.4 },
-        { at: 'cap-run+1.2', box: PANE_C_LINE, scale: 1.6, hold: 5.6 },
+        { at: 'cap-run+1.2', box: PANE_C_LINE, scale: 1.6, hold: 8 },
         { at: 'r1b-done', box: row('r1b-line'), anchor: 'left', scale: 1.7, hold: 2.6 },
       ]}
     />
     <PaneDim />
     <SpeedBadge pos={BADGE_POS} />
-    <SweepAt at="cap-create" text="2 ms in every 10" hold={2.6} />
-    <Timer from="r1b-loop" to="r1b-done" hide="r1b-done+0.3" />
+    <SweepAt at="cap-create-0.4" line="cap-create" text="2 ms in every 10" hold={3} />
     {/* Over the empty lower rows of pane C while the loop runs; the scoreboard takes that corner after it. */}
-    <Between from="r1b-loop+0.4" to="r1b-loop+4.9">
+    <Between from="r1b-loop+0.4" to="r1b-done-0.2">
       <ArchPip
         title="Every tick"
         corner="bottom-right"
         steps={[
           { id: 'clock', label: 'read its clock', at: 'r1b-loop+0.8' },
-          { id: 'lower', label: 'spent: lower to 5', at: 'r1b-loop+1.8' },
-          { id: 'restore', label: 'new window: 30', at: 'r1b-loop+2.8' },
+          { id: 'lower', label: 'spent: lower to 5', at: 'r1b-loop+4.6' },
+          { id: 'restore', label: 'new window: 30', at: 'r1b-loop+6.6' },
         ]}
       />
     </Between>
-    {/* After the pip, while "priority five" is spoken. No tag: pane C can hold two groups (30f and 5f) on one long line. */}
-    <SweepAt at="r1b-loop+5.1" on={PANE_C_LINE} hold={1.8} />
+    {/* Pane C over the whole "switch between priority thirty and priority five" sentence: it flips between 30f and 5f
+        (and mixed lines) several times in this stretch. No tag: a mixed line runs the width of the pane. The pip and
+        this box are the two overlays, so this scene has no real-time timer. */}
+    <SweepAt at="r1b-loop+0.9" on={PANE_C_LINE} hold={4.8} />
     <SweepAt at="r1b-done" line="r1b-line" tone={color.pass} hold={2.6} />
     <TakeScoreboard cells={CELLS} from="r1b-done" />
   </DemoTake>
