@@ -34,8 +34,13 @@ const INK = 'rgba(20,20,20,0.94)';
 const DONE = 'rgba(30,78,44,0.96)';
 const SPRING = { damping: 200, stiffness: 110 }; // soft, no overshoot
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
-const fade = (t: number, start: number, end: number, ramp = 0.25) =>
-  interpolate(t, [start, start + ramp, Math.max(start + ramp, end - ramp), end], [0, 1, 1, 0], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
+// A window shorter than two ramps (a sped wait can play for a fraction of a second) gets shorter ramps, so the
+// input range stays strictly increasing (from valkey-qnx/video).
+const fade = (t: number, start: number, end: number, ramp = 0.25) => {
+  if (!(end > start)) return 0;
+  const r = Math.min(ramp, (end - start) / 3);
+  return interpolate(t, [start, start + r, end - r, end], [0, 1, 1, 0], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
+};
 
 type Rect = { x: number; y: number; w: number; h: number };
 type Cam = { cx: number; cy: number; s: number };

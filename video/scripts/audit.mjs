@@ -14,12 +14,19 @@ const require = createRequire(path.join(root, 'package.json'));
 const { bundle } = require('@remotion/bundler');
 const { renderMedia, selectComposition } = require('@remotion/renderer');
 
+// On Windows the renderer's browser cleanup can fail with kill EPERM after the browser has already exited; that
+// error is not the audit's and must not hide the render's own error.
+process.on('uncaughtException', (e) => {
+  if (e && e.code === 'EPERM' && e.syscall === 'kill') return;
+  throw e;
+});
 const range = process.argv[2]?.match(/^(\d+)-(\d+)$/);
 const serveUrl = await bundle({ entryPoint: path.join(root, 'src', 'index.ts') });
 const inputProps = { captions: 'on', audit: true };
 const composition = await selectComposition({ serveUrl, id: 'Demo', inputProps });
 const found = new Map();
 const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'audit-')), 'audit.mp4');
+try {
 await renderMedia({
   composition,
   serveUrl,
@@ -42,6 +49,10 @@ await renderMedia({
     found.set(key, e);
   },
 });
+} catch (e) {
+  console.error('audit: the render failed:', e?.message ?? e);
+  process.exit(2);
+}
 fs.rmSync(path.dirname(out), { recursive: true, force: true });
 const rows = [...found.entries()].sort((a, b) => a[1].first - b[1].first);
 for (const [msg, e] of rows) console.log(`frames ${e.first}-${e.last} (${(e.first / 30).toFixed(1)}s, ${e.n} frames): ${msg}`);
