@@ -1,6 +1,5 @@
 node_modules/
-out/*
-!out/budgetd-demo-draft.mp4
+out/
 public/
 src/generated/
 # voiceover.mp3 (the one recording), voice-splits.json and src/voice-timing.json ARE committed:

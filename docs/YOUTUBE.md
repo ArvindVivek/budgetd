@@ -60,7 +60,7 @@ wrong number of paragraphs, run `npm --prefix video run voice -- --min-silence 1
 `"voice": { "minSilence": 1.4 }` to `video/kit.config.json`, because render runs the voice step again without the
 flag, and render again.
 
-Outputs:
+Outputs (written by `npm run render` into `video/out/`, which git ignores; nothing there is committed):
 
 - `video/out/budgetd-demo-draft-nosubs.mp4`: upload this one, with `video/out/budgetd-demo-draft.srt`.
 - `video/out/budgetd-demo-draft.mp4`: the same film with subtitles burned in (a fallback if you skip the .srt).

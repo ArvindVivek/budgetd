@@ -103,7 +103,7 @@ The voice step:
 | `out/voice-clean.wav`: the soundtrack | `out/` | no, rebuilt from the mp3 on every run |
 | `out/budgetd-demo-draft.srt`: subtitles for YouTube | `out/` | no, rebuilt |
 
-The renders are `out/budgetd-demo-draft-nosubs.mp4` (upload this one to YouTube together with the `.srt`) and
+The renders (local files, never committed) are `out/budgetd-demo-draft-nosubs.mp4` (upload this one to YouTube together with the `.srt`) and
 `out/budgetd-demo-draft.mp4` (subtitles burned in; skip it with `--no-burned`). Subtitle cues are at most two
 lines of 42 characters, split between words only. Timing is by pauses, not by speech recognition, so it is
 accurate to a fraction of a second, not to the frame.
