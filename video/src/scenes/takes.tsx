@@ -41,6 +41,10 @@ const CELLS: [number, number, string][] = [
 const PANE_C_LINE: Box = [1630, 648, 600, 48];
 // The output row of "ls /dev/budget" (the no-group mark boxes the command and that row).
 const NO_GROUP_ROW: Box = [24, 1416, 240, 48];
+// The kill command and the shell's "Killed" line under it.
+const KILL_ROWS: Box = [24, 1128, 682, 96];
+// The two "budget create" lines of the flood: the program's group and the server's.
+const CAP_ROWS: Box = [24, 1032, 924, 96];
 const Timer: React.FC<{ from: string; to: string; hide: string }> = ({ from, to, hide }) => <LatencyTimer from={from} to={to} hide={hide} label="Real time" pos={TIMER_POS} />;
 
 // Zooms on panes A and B are anchored at column 0, so the start of a line stays on screen and its tail is
@@ -52,16 +56,20 @@ export const Neighbour: React.FC = () => (
     <Camera
       zooms={[
         { at: 'base-done', box: row('base-done'), anchor: 'left', scale: 1.7, hold: 2.6 },
-        { at: 'hog-prio', box: PANE_C_LINE, scale: 1.6, hold: 2.6 },
-        { at: 'r1-done', box: row('r1-line'), anchor: 'left', scale: 1.7, hold: 2.8 },
+        // the camera follows the typing: the loop, the attack file, then the threads in pane C
+        { at: 'r1-loop-1', box: row('r1-loop'), anchor: 'left', scale: 1.8, hold: 2.5 },
+        { at: 'hog-file-1.6', box: row('hog-file'), anchor: 'left', scale: 1.7, hold: 2.5 },
+        { at: 'hog-prio', box: PANE_C_LINE, scale: 1.6, hold: 4.6 },
+        { at: 'hog-stop-1', box: row('hog-stop'), anchor: 'left', scale: 1.8, hold: 2.5 },
+        { at: 'r1-done', box: row('r1-line'), anchor: 'left', scale: 1.7, hold: 3.4 },
       ]}
     />
     <PaneDim />
     <SpeedBadge pos={BADGE_POS} />
     <TakeChip at={0} dur={4.4} text={captions.target} />
-    <SweepAt at="hog-prio" on={PANE_C_LINE} text="eight threads at 30" hold={2.4} />
+    <SweepAt at="hog-prio" on={PANE_C_LINE} text="eight threads at 30" hold={3.4} />
     <Timer from="r1-loop" to="r1-done" hide="r1-done+0.3" />
-    <SweepAt at="r1-done" line="r1-line" tone={color.fail} hold={2.6} />
+    <SweepAt at="r1-done" line="r1-line" tone={color.fail} hold={3.2} />
     <TakeScoreboard cells={CELLS} from="r1-done" />
   </DemoTake>
 );
@@ -71,28 +79,29 @@ export const Cap: React.FC = () => (
   <DemoTake scene="cap">
     <Camera
       zooms={[
-        { at: 'cap-create', box: row('cap-create'), anchor: 'left', scale: 1.8, hold: 2.8 },
-        { at: 'cap-run+1.2', box: PANE_C_LINE, scale: 1.6, hold: 2.5 },
+        { at: 'cap-create-2.6', box: row('cap-create'), anchor: 'left', scale: 1.8, hold: 5.4 },
+        { at: 'cap-run+1.2', box: PANE_C_LINE, scale: 1.6, hold: 5.6 },
         { at: 'r1b-done', box: row('r1b-line'), anchor: 'left', scale: 1.7, hold: 2.6 },
       ]}
     />
     <PaneDim />
     <SpeedBadge pos={BADGE_POS} />
     <SweepAt at="cap-create" text="2 ms in every 10" hold={2.6} />
-    <SweepAt at="cap-run+1.2" on={PANE_C_LINE} text="lowered to 5" hold={2.2} />
     <Timer from="r1b-loop" to="r1b-done" hide="r1b-done+0.3" />
     {/* Over the empty lower rows of pane C while the loop runs; the scoreboard takes that corner after it. */}
-    <Between from="r1b-loop+0.4" to="r1b-done-0.2">
+    <Between from="r1b-loop+0.4" to="r1b-loop+4.9">
       <ArchPip
         title="Every tick"
         corner="bottom-right"
         steps={[
-          { id: 'clock', label: 'read its clock', at: 'r1b-loop+1' },
-          { id: 'lower', label: 'spent: lower to 5', at: 'r1b-loop+2' },
-          { id: 'restore', label: 'new window: 30', at: 'r1b-loop+3' },
+          { id: 'clock', label: 'read its clock', at: 'r1b-loop+0.8' },
+          { id: 'lower', label: 'spent: lower to 5', at: 'r1b-loop+1.8' },
+          { id: 'restore', label: 'new window: 30', at: 'r1b-loop+2.8' },
         ]}
       />
     </Between>
+    {/* After the pip, while "priority five" is spoken. No tag: pane C can hold two groups (30f and 5f) on one long line. */}
+    <SweepAt at="r1b-loop+5.1" on={PANE_C_LINE} hold={1.8} />
     <SweepAt at="r1b-done" line="r1b-line" tone={color.pass} hold={2.6} />
     <TakeScoreboard cells={CELLS} from="r1b-done" />
   </DemoTake>
@@ -103,14 +112,14 @@ export const Window: React.FC = () => (
   <DemoTake scene="window">
     <Camera
       zooms={[
-        { at: 'status', box: row('status'), anchor: 'left', scale: 1.8, hold: 3.2 },
-        { at: 'slow-create', box: row('slow-create'), anchor: 'left', scale: 1.8, hold: 2.6 },
+        { at: 'status', box: row('status'), anchor: 'left', scale: 1.8, hold: 4.6 },
+        { at: 'slow-create-2.4', box: row('slow-create'), anchor: 'left', scale: 1.8, hold: 5 },
         { at: 'slow-flip', box: PANE_C_LINE, scale: 1.6, hold: 6 },
       ]}
     />
     <PaneDim />
     <SpeedBadge pos={BADGE_POS} />
-    <SweepAt at="status-dem" text="lowered, not stopped" hold={2.6} />
+    <SweepAt at="status-dem" line="status" text="lowered, not stopped" hold={3.9} />
     <SweepAt at="slow-create" text="window stretched to 1 s" hold={2.4} />
     <FlipStrip from="slow-flip" to="kill9" left={420} top={600} width={1080} />
   </DemoTake>
@@ -122,14 +131,16 @@ export const Kill: React.FC = () => (
     <Camera
       zooms={[
         // one hold on pane C from the moment it stays at 5f until it is back at 30f, about 7 s of film
-        { at: 'stuck', box: PANE_C_LINE, scale: 1.6, hold: 7.2 },
-        { at: 'no-group', box: NO_GROUP_ROW, anchor: 'left', scale: 1.7, hold: 2.6 },
+        { at: 'kill9-2.5', box: row('kill9'), anchor: 'left', scale: 1.8, hold: 3.4 },
+        { at: 'stuck', box: PANE_C_LINE, scale: 1.6, hold: 9.4 },
+        { at: 'no-group+1', box: NO_GROUP_ROW, anchor: 'left', scale: 1.7, hold: 3 },
       ]}
     />
     <PaneDim />
     <SpeedBadge pos={BADGE_POS} />
-    <SweepAt at="stuck" on={PANE_C_LINE} tone={color.fail} text="stuck at background priority" hold={2.6} />
-    <SweepAt at="restored" on={PANE_C_LINE} tone={color.pass} text="journal restores them" hold={2.4} />
+    <SweepAt at="kill9" on={KILL_ROWS} tone={color.fail} text="guard killed" hold={1.8} />
+    <SweepAt at="stuck+0.9" on={PANE_C_LINE} tone={color.fail} text="stuck at background priority" hold={2.6} />
+    <SweepAt at="restored+2.6" on={PANE_C_LINE} tone={color.pass} text="journal restores them" hold={3} />
     <SweepAt at="no-group" on={NO_GROUP_ROW} text="group must be recreated" hold={2.6} />
     <TakeScoreboard cells={CELLS} from={0} to="no-group-0.3" />
   </DemoTake>
@@ -141,14 +152,18 @@ export const Flood: React.FC = () => (
     <Camera
       zooms={[
         { at: 'flood-file', box: row('flood-file'), anchor: 'left', scale: 1.8, hold: 3 },
-        { at: 'r2-done', box: row('r2-line'), anchor: 'left', scale: 1.7, hold: 2.8 },
+        { at: 'flood-run-3.5', box: row('flood-run'), anchor: 'left', scale: 1.8, hold: 2.5 },
+        { at: 'r2-loop-0.9', box: row('r2-loop'), anchor: 'left', scale: 1.8, hold: 2.5 },
+        { at: 'flood-stop-1', box: row('flood-stop'), anchor: 'left', scale: 1.8, hold: 2.5 },
+        { at: 'r2-done', box: row('r2-line'), anchor: 'left', scale: 1.7, hold: 3.4 },
       ]}
     />
     <PaneDim />
     <SpeedBadge pos={BADGE_POS} />
     <SweepAt at="flood-file" text="work sent to a server" hold={2.8} />
+    <SweepAt at="flood-run-2.5" on={CAP_ROWS} text="both capped" hold={1.8} />
     <Timer from="r2-loop" to="r2-done" hide="r2-done+0.3" />
-    <SweepAt at="r2-done" line="r2-line" tone={color.fail} hold={2.6} />
+    <SweepAt at="r2-done" line="r2-line" tone={color.fail} hold={3.2} />
     <TakeScoreboard cells={CELLS} from="r2-loop" />
   </DemoTake>
 );
@@ -158,15 +173,16 @@ export const Senders: React.FC = () => (
   <DemoTake scene="senders">
     <Camera
       zooms={[
-        { at: 'senders', box: row('senders'), anchor: 'left', scale: 1.8, hold: 2.8 },
-        { at: 'r2b-done', box: row('r2b-line'), anchor: 'left', scale: 1.7, hold: 2.8 },
+        { at: 'senders-4', box: row('senders'), anchor: 'left', scale: 1.8, hold: 6.8 },
+        { at: 'r2b-loop-0.9', box: row('r2b-loop'), anchor: 'left', scale: 1.8, hold: 2.5 },
+        { at: 'r2b-done', box: row('r2b-line'), anchor: 'left', scale: 1.7, hold: 3.4 },
       ]}
     />
     <PaneDim />
     <SpeedBadge pos={BADGE_POS} />
     <SweepAt at="senders" text="senders lowered" hold={2.6} />
     <Timer from="r2b-loop" to="r2b-done" hide="r2b-done+0.3" />
-    <SweepAt at="r2b-done" line="r2b-line" tone={color.pass} hold={2.6} />
+    <SweepAt at="r2b-done" line="r2b-line" tone={color.pass} hold={3.6} />
     <TakeScoreboard cells={CELLS} from={0} />
   </DemoTake>
 );
