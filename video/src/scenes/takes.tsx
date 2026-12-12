@@ -131,8 +131,8 @@ export const Kill: React.FC = () => (
     <Camera
       zooms={[
         // one hold on pane C from the moment it stays at 5f until it is back at 30f, about 7 s of film
-        { at: 'kill9-2.5', box: row('kill9'), anchor: 'left', scale: 1.8, hold: 3.4 },
-        { at: 'stuck', box: PANE_C_LINE, scale: 1.6, hold: 9.4 },
+        { at: 'kill9-2.5', box: row('kill9'), anchor: 'left', scale: 1.8, hold: 3.6 },
+        { at: 'stuck+0.9', box: PANE_C_LINE, scale: 1.6, hold: 8.6 },
         { at: 'no-group+1', box: NO_GROUP_ROW, anchor: 'left', scale: 1.7, hold: 3 },
       ]}
     />
@@ -141,7 +141,7 @@ export const Kill: React.FC = () => (
     <SweepAt at="kill9" on={KILL_ROWS} tone={color.fail} text="guard killed" hold={1.8} />
     <SweepAt at="stuck+0.9" on={PANE_C_LINE} tone={color.fail} text="stuck at background priority" hold={2.6} />
     <SweepAt at="restored+2.6" on={PANE_C_LINE} tone={color.pass} text="journal restores them" hold={3} />
-    <SweepAt at="no-group" on={NO_GROUP_ROW} text="group must be recreated" hold={2.6} />
+    <SweepAt at="no-group+1.5" on={NO_GROUP_ROW} text="group must be recreated" hold={2.6} />
     <TakeScoreboard cells={CELLS} from={0} to="no-group-0.3" />
   </DemoTake>
 );
