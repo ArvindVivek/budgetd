@@ -49,7 +49,7 @@ For stress testing, a model writes workloads in a small hog language for my own 
 
 ### Challenges I ran into
 
-Honestly the hardest part was the IPC flood, because the obvious fixes both fail and I could only see why with the kernel's own event trace. Capping the hog does nothing since it spends almost no CPU, and capping the server fails too because the next message lifts it straight back to the sender's priority. A sender that queues behind a busy server lifts the server for the rest of that message and nothing from outside lowers it (probe D13), so Budgetd now keeps the senders of a capped server low while the server has a message in hand. In the two programs that used to break the loop, 0 of 112,528 releases were delayed by a lifted server after that change.
+The hardest part was the IPC flood, because the obvious fixes both fail and I could only see why with the kernel's own event trace. Capping the hog does nothing since it spends almost no CPU, and capping the server fails too because the next message lifts it straight back to the sender's priority. A sender that queues behind a busy server lifts the server for the rest of that message and nothing from outside lowers it (probe D13), so Budgetd now keeps the senders of a capped server low while the server has a message in hand. In the two programs that used to break the loop, 0 of 112,528 releases were delayed by a lifted server after that change.
 
 The other big one was timing on a virtual machine inside a virtual machine, where the host can take a virtual CPU away and the guest never sees it. So a small program called the canary sleeps to every tick next to every scenario, and each late release is reported as one of three kinds (the canary was late too, Budgetd's own events were late, or neither, which is blamed on the capped group) instead of being excused. The guest also turned up bugs in Budgetd itself, including a restore that read the whole thread list once per thread and made the loop miss 5,813 of 6,000 deadlines with 250 threads (now 0 of 6,000).
 
@@ -83,10 +83,10 @@ c, c11, qnx, qnx-sdp-8.0, qnx-os-8.0, qcc, posix, resource-manager, procfs, qemu
 **Image gallery** (in this order)
 
 1. `media/devpost/gallery-01.png`: Attack one, live on the QNX 8.0 guest: next to eight busy threads, the 10 ms control loop misses 572 of 1,000 deadlines.
-2. `media/devpost/gallery-02.png`: The same threads in a group capped at 2 ms in every 10 ms: Budgetd has lowered them to priority 5, and the loop misses none.
+2. `media/devpost/gallery-02.png`: Budgetd started and the same threads run again inside a group capped at 2 ms in every 10 ms: the loop's 1,000 jobs miss none, where next to the uncapped threads it missed 572.
 3. `media/devpost/gallery-03.png`: The window stretched to 1 s, so the cap can be watched: the threads run at priority 30 until the allowance is spent, then drop to 5.
 4. `media/devpost/gallery-04.png`: Attack three, a flood sent through a shared server: with the waiting senders lowered too, the loop misses none of 500 deadlines, where before it missed 395.
-5. `media/devpost/gallery-05.png`: The three attacks and their counts from the one recorded take, without and with Budgetd.
+5. `media/devpost/gallery-05.png`: The closing table of the three attacks, from the one recorded take: 572 missed without Budgetd and 0 with it for the neighbour, threads stuck at priority 5 and then restored (the group must be created again) for the killed guard, and 395 missed and 0 missed for the server flood.
 
 **Demo video**
 
@@ -165,7 +165,7 @@ Budgetd is a native QNX 8.0 program built with `qcc` from QNX SDP 8.0 and run on
 - **Priority inheritance in message passing.** This is both the attack (the IPC flood, scenarios S11a to S11c) and part of the fix, where Budgetd holds the senders of a capped server low (`holds_senders` and `begin_hold` in `target/core/group.c`).
 - **Shared memory.** The restart journal lives in `/dev/shmem` (`journal_open` in `target/qnx/plat_qnx.c`), and S8 kills Budgetd with SIGKILL while a group is lowered and shows the journal restoring all 3 threads (`evidence/final/S8/verdict.txt`).
 
-The evidence is in `evidence/final/summary.md` and `evidence/final/summary.csv`, with design section 8 (`docs/design.md`) listing every API with its documentation URL. The demo video is one continuous recording of three shells on the QNX 8.0 guest, cut only where the narration moves on. Approx. 0:12 to 1:11 shows the cap live (a neighbour's eight threads, then the same threads capped, then the window stretched to 1 s so the priority flips can be watched), approx. 1:11 to 1:29 names the three QNX interfaces and the timer finding, approx. 1:29 to 1:47 kills the guard and restarts it from its journal, and approx. 1:47 to 2:21 shows the IPC flood and the fix that lowers the waiting senders (times from the draft cut; the recorded voice moves them by a few seconds).
+The evidence is in `evidence/final/summary.md` and `evidence/final/summary.csv`, with design section 8 (`docs/design.md`) listing every API with its documentation URL. The demo video is built around one continuous recording of three shells on the QNX 8.0 guest, shown in the order it was typed. Approx. 0:00 to 0:12 introduces the 10 ms control task, approx. 0:12 to 1:09 shows the cap live (a neighbour's eight threads, then the same threads capped, then the window stretched to 1 s so the priority flips can be watched), approx. 1:09 to 1:25 names the three QNX interfaces and the timer finding, approx. 1:25 to 1:41 kills the guard and restarts it from its journal, approx. 1:41 to 2:18 shows the IPC flood and the fix that lowers the waiting senders, and approx. 2:18 to 2:51 gives the full-run numbers (60,000 releases without a miss, 1.39 ms longest start delay, 1.4% of one CPU, twenty attack programs). The times come from the planned scene lengths in `video/src/data.ts`; the recorded voice moves them by a few seconds.
 
 **Upstream project URL**
 
