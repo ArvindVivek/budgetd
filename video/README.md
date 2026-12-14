@@ -3,7 +3,7 @@
 The film is "Three attacks": a control loop on QNX 8.0 is attacked by a busy neighbour, by killing the guard
 itself, and by a flood sent through a shared server, and each round ends on the loop's own count of missed
 deadlines. It is a program: [Remotion](https://www.remotion.dev) (React) draws every frame, and one command
-renders the MP4. Nothing is edited by hand.
+renders the MP4. Nothing is edited by hand. The film runs 2:54.0 with my recorded voice (limit 2:58).
 
 - `footage/take.mp4`: one continuous screen recording (156 s) of three shells on the QNX 8.0 guest, typed by
   `take/demo.sh`. It is never cut or trimmed; `footage/take.events.json` logs its keystrokes and marks (with the
@@ -36,8 +36,8 @@ npm run studio        # optional: preview and scrub in the browser
 ## Record and rebuild on the Mac
 
 Everything the build needs is committed, including the take: it was recorded on the Windows PC that runs the
-QNX guest, and the Mac does not need the guest. On the Mac: record the voice, run `npm run voice`, then
-`npm run render`. To record the take again on the Windows PC, follow [take/README.md](take/README.md).
+QNX guest, and the Mac does not need the guest. On the Mac: run `npm run render`
+(the recorded voice, `voiceover.mp3`, is committed). To record the take again on the Windows PC, follow [take/README.md](take/README.md).
 
 ### 1. Prerequisites
 
@@ -137,15 +137,12 @@ stops with "voice-timing.json is stale" otherwise. To go back to estimated times
 
 ### 6. What was tested where
 
-The film "Three attacks" was checked on Windows 11 with the placeholder voice (`npm run voice -- --say`): 2:57.5,
-take share 63 %, every take paragraph fits, `npm test` and `npm run audit` pass, and a contact sheet of stills
-was reviewed. The voice step itself was tested with a synthetic voice (next section), not with a human recording. The pipeline uses only Node and
-Remotion's own ffmpeg, so it is meant to behave the same on macOS; the macOS-specific parts (the `say` placeholder, the
-arm64 ffmpeg package) have not been run on a Mac. Measured on an earlier five-scene cut with the test voice (about 2 s between 5 paragraphs, room
-noise): the step found 4 gaps for 5 paragraphs, the film came out at 2:54.0 (limit 2:58), 44 subtitle cues were written,
-every scene showed the right picture at its cue times in the rendered frames, the soundtrack file measured -16.1 LUFS
-integrated at a true peak of -1.5 dB, and the rendered no-subtitles MP4 measured -16.09 LUFS integrated, true peak -4.56 dB
-(the AAC mix is mono duplicated to stereo, which lowers each channel by 3 dB). The level is set by gain plus a short look-ahead
+The final film "Three attacks" was built on macOS on 2026-12-14 with my recorded voice, with caption timing
+from speech recognition (whisper-cpp large-v3-turbo). It runs 2:54.0 (limit 2:58); 106.2 s of it (61.0 %) is the real
+take; 46 caption cues were written; the voice measures -16.0 LUFS integrated at a true peak of -1.8 dB; the 18 video
+tests pass; and typecheck and `npm run audit` are clean. The Windows synthetic-voice pipeline (`scripts/dev/`, the
+Tests subsection below) is still how the splitter's accuracy was measured. The AAC mix is mono duplicated to stereo,
+which lowers each channel by 3 dB in the rendered MP4. The level is set by gain plus a short look-ahead
 limiter inside the voice step, checked with loudnorm's measurement, because loudnorm's own linear mode stops near -18 LUFS on
 speech whose peaks leave no headroom and Remotion's ffmpeg has no limiter filter.
 
@@ -215,6 +212,17 @@ record the take again.
 `assets/brand/qnx-logo.png` is the QNX logo (QNX's GitHub organization avatar). The kit shows it whole, in its
 own colours, never larger than its native size, through `QnxLogo` in `src/kit/UI.tsx`. No other logos are
 used; "QEMU", "KVM" and "Windows 11" are plain text.
+
+## Caption timing
+
+`npm run voice` times every caption word. When `whisper-cli` (whisper.cpp, `brew install whisper-cpp`) and its
+model `~/.cache/whisper-models/ggml-large-v3-turbo.bin` are installed, it transcribes each paragraph's take on this
+machine, matches the heard words to the script, and starts each clause at the pause the speaker actually made; the
+log says "word times from speech recognition (N of M script words heard)". `--asr off` or a missing tool falls back to
+the pauses alone ("word times from the pauses only"), which can put a caption up to about 2 s off. The captions'
+words always come from the script, never from the transcript. The committed `src/voice-timing.json` was made with
+speech recognition on a Mac; a rerun without it (for example on Windows) changes the caption times, so do not commit
+that run.
 
 ## Layout of the project
 
