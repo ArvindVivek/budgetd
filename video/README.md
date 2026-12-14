@@ -1,6 +1,6 @@
 # Demo video
 
-The film is "Three attacks": a control loop on QNX 8.0 is attacked by a busy neighbour, by killing the guard
+The film is "Three attacks": a control loop on QNX 8.0 is attacked by a busy neighbor, by killing the guard
 itself, and by a flood sent through a shared server, and each round ends on the loop's own count of missed
 deadlines. It is a program: [Remotion](https://www.remotion.dev) (React) draws every frame, and one command
 renders the MP4. Nothing is edited by hand. The film runs 2:54.0 with my recorded voice (limit 2:58).
@@ -169,7 +169,7 @@ The motif is the metronome: one 10 ms budget window is one second on screen. Eac
 runs from 0 to 2 ms (200 ms), the rest of the window greys and a "demoted" tag drops in, and the control
 loop's blue tick lands on the window boundary. Scene changes are hard cuts on a window boundary. The
 signature visual is `WindowStrip` (`src/kit/WindowStrip.tsx`): it opens the video at frame 0, shows the
-neighbour hogging the processor and the loop's ticks sliding late, then the capped strip, and it is the
+neighbor hogging the processor and the loop's ticks sliding late, then the capped strip, and it is the
 thumbnail.
 
 ## The worst-case bound is not in the video

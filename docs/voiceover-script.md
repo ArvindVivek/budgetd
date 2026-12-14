@@ -22,7 +22,7 @@ hundred and seventy-two" and "395" as "three hundred and ninety-five".
 > vision package from another company is then installed on the same controller.
 
 
-### Scene 2. Attack one: a neighbour
+### Scene 2. Attack one: a neighbor
 
 > Alone, the task runs five hundred jobs and misses no deadline. QNX 8.0 no longer has adaptive partitioning,
 > and what remains limits only threads that agree to be limited. Eight busy threads then start beside the

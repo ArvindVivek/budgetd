@@ -39,7 +39,7 @@ const baseScenes: SceneSpec[] = [
   },
   {
     id: 'neighbour',
-    label: 'Attack one: a neighbour',
+    label: 'Attack one: a neighbor',
     start: 12,
     end: 30,
     narration:
