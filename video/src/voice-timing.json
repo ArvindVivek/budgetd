@@ -1,1 +1,2466 @@
-{}
+{
+ "mode": "recording",
+ "fps": 30,
+ "tempo": 1,
+ "totalSeconds": 174,
+ "scenes": {
+  "metronome": {
+   "start": 0,
+   "end": 12.533333333333333,
+   "narration": "On a packaging line, a robot arm is steered by a control task that must run once every ten milliseconds. A vision package from another company is then installed on the same controller.",
+   "lead": 0.7,
+   "take": 11.27,
+   "rec": {
+    "from": 0.74,
+    "to": 12.01
+   },
+   "words": [
+    [
+     0.76,
+     0.82
+    ],
+    [
+     0.82,
+     0.88
+    ],
+    [
+     0.88,
+     1.43
+    ],
+    [
+     1.43,
+     1.82
+    ],
+    [
+     1.82,
+     1.96
+    ],
+    [
+     1.96,
+     2.44
+    ],
+    [
+     2.44,
+     2.76
+    ],
+    [
+     2.76,
+     3.11
+    ],
+    [
+     3.11,
+     3.692
+    ],
+    [
+     3.692,
+     3.82
+    ],
+    [
+     3.82,
+     3.93
+    ],
+    [
+     3.93,
+     4.3
+    ],
+    [
+     4.3,
+     4.848
+    ],
+    [
+     4.848,
+     4.96
+    ],
+    [
+     4.96,
+     5.46
+    ],
+    [
+     5.46,
+     5.98
+    ],
+    [
+     5.98,
+     6.29
+    ],
+    [
+     6.29,
+     6.618
+    ],
+    [
+     6.618,
+     6.88
+    ],
+    [
+     6.88,
+     7.5
+    ],
+    [
+     7.943,
+     7.99
+    ],
+    [
+     7.99,
+     8.34
+    ],
+    [
+     8.34,
+     8.74
+    ],
+    [
+     8.74,
+     8.97
+    ],
+    [
+     8.97,
+     9.37
+    ],
+    [
+     9.37,
+     9.77
+    ],
+    [
+     9.77,
+     9.88
+    ],
+    [
+     9.88,
+     10.11
+    ],
+    [
+     10.11,
+     10.63
+    ],
+    [
+     10.63,
+     10.91
+    ],
+    [
+     10.91,
+     11.032
+    ],
+    [
+     11.032,
+     11.17
+    ],
+    [
+     11.17,
+     11.85
+    ]
+   ],
+   "sentences": [
+    {
+     "text": "On a packaging line, a robot arm is steered by a control task that must run once every ten milliseconds.",
+     "start": 0.76,
+     "end": 7.5,
+     "w0": 0,
+     "w1": 20
+    },
+    {
+     "text": "A vision package from another company is then installed on the same controller.",
+     "start": 7.943,
+     "end": 11.85,
+     "w0": 20,
+     "w1": 33
+    }
+   ],
+   "cues": [
+    {
+     "start": 0.7666666666666667,
+     "end": 3.933333333333333,
+     "lines": [
+      "On a packaging line,",
+      "a robot arm is steered by a"
+     ]
+    },
+    {
+     "start": 3.933333333333333,
+     "end": 7.933333333333334,
+     "lines": [
+      "control task that must run",
+      "once every ten milliseconds."
+     ]
+    },
+    {
+     "start": 7.933333333333334,
+     "end": 9.866666666666667,
+     "lines": [
+      "A vision package from another company is"
+     ]
+    },
+    {
+     "start": 9.866666666666667,
+     "end": 12.166666666666666,
+     "lines": [
+      "then installed on the same controller."
+     ]
+    }
+   ]
+  },
+  "neighbour": {
+   "start": 12.533333333333333,
+   "end": 33.266666666666666,
+   "narration": "Alone, the task runs five hundred jobs and misses no deadline. QNX 8.0 no longer has adaptive partitioning, and what remains limits only threads that agree to be limited. Eight busy threads then start beside the task, and of its next thousand deadlines it misses 572.",
+   "lead": 0.35,
+   "take": 19.84,
+   "rec": {
+    "from": 14.24,
+    "to": 34.08
+   },
+   "words": [
+    [
+     0.41,
+     0.93
+    ],
+    [
+     0.93,
+     1.18
+    ],
+    [
+     1.18,
+     1.52
+    ],
+    [
+     1.52,
+     1.85
+    ],
+    [
+     1.85,
+     2.18
+    ],
+    [
+     2.18,
+     2.62
+    ],
+    [
+     2.62,
+     2.99
+    ],
+    [
+     2.99,
+     3.25
+    ],
+    [
+     3.25,
+     3.8
+    ],
+    [
+     3.8,
+     3.93
+    ],
+    [
+     3.93,
+     4.273
+    ],
+    [
+     4.698,
+     4.89
+    ],
+    [
+     4.89,
+     5.75
+    ],
+    [
+     5.75,
+     5.82
+    ],
+    [
+     5.82,
+     6.31
+    ],
+    [
+     6.31,
+     6.47
+    ],
+    [
+     6.47,
+     7.1
+    ],
+    [
+     7.1,
+     8.2
+    ],
+    [
+     8.2,
+     8.35
+    ],
+    [
+     8.35,
+     9.16
+    ],
+    [
+     9.16,
+     9.31
+    ],
+    [
+     9.31,
+     9.83
+    ],
+    [
+     9.83,
+     10.11
+    ],
+    [
+     10.11,
+     10.63
+    ],
+    [
+     10.63,
+     10.857
+    ],
+    [
+     10.857,
+     11.11
+    ],
+    [
+     11.11,
+     11.23
+    ],
+    [
+     11.23,
+     11.41
+    ],
+    [
+     11.41,
+     12.123
+    ],
+    [
+     13.069,
+     13.33
+    ],
+    [
+     13.33,
+     13.65
+    ],
+    [
+     13.65,
+     14.16
+    ],
+    [
+     14.16,
+     14.59
+    ],
+    [
+     14.59,
+     14.961
+    ],
+    [
+     14.961,
+     15.37
+    ],
+    [
+     15.37,
+     15.59
+    ],
+    [
+     15.59,
+     15.76
+    ],
+    [
+     16.065,
+     16.25
+    ],
+    [
+     16.25,
+     16.37
+    ],
+    [
+     16.37,
+     16.55
+    ],
+    [
+     16.55,
+     16.8
+    ],
+    [
+     16.8,
+     17.44
+    ],
+    [
+     17.44,
+     18.11
+    ],
+    [
+     18.11,
+     18.28
+    ],
+    [
+     18.28,
+     19.04
+    ],
+    [
+     19.04,
+     20.07
+    ]
+   ],
+   "sentences": [
+    {
+     "text": "Alone, the task runs five hundred jobs and misses no deadline.",
+     "start": 0.41,
+     "end": 4.273,
+     "w0": 0,
+     "w1": 11
+    },
+    {
+     "text": "QNX 8.0 no longer has adaptive partitioning, and what remains limits only threads that agree to be limited.",
+     "start": 4.698,
+     "end": 12.123,
+     "w0": 11,
+     "w1": 29
+    },
+    {
+     "text": "Eight busy threads then start beside the task, and of its next thousand deadlines it misses 572.",
+     "start": 13.069,
+     "end": 20.07,
+     "w0": 29,
+     "w1": 46
+    }
+   ],
+   "cues": [
+    {
+     "start": 12.933333333333334,
+     "end": 17.233333333333334,
+     "lines": [
+      "Alone, the task runs five hundred",
+      "jobs and misses no deadline."
+     ]
+    },
+    {
+     "start": 17.233333333333334,
+     "end": 20.733333333333334,
+     "lines": [
+      "QNX 8.0 no longer has",
+      "adaptive partitioning,"
+     ]
+    },
+    {
+     "start": 20.733333333333334,
+     "end": 24.966666666666665,
+     "lines": [
+      "and what remains limits only",
+      "threads that agree to be limited."
+     ]
+    },
+    {
+     "start": 25.6,
+     "end": 28.6,
+     "lines": [
+      "Eight busy threads then",
+      "start beside the task,"
+     ]
+    },
+    {
+     "start": 28.6,
+     "end": 32.9,
+     "lines": [
+      "and of its next thousand",
+      "deadlines it misses 572."
+     ]
+    }
+   ]
+  },
+  "cap": {
+   "start": 33.266666666666666,
+   "end": 52.53333333333333,
+   "narration": "Budgetd is started, and the operator allows that program two milliseconds of processor time in every ten. The same eight threads, started again inside that group, now switch between priority thirty and priority five as each window's allowance runs out. This time the task misses none of its thousand deadlines.",
+   "lead": 0.35,
+   "take": 18.35,
+   "rec": {
+    "from": 36.52,
+    "to": 54.87
+   },
+   "words": [
+    [
+     0.41,
+     0.92
+    ],
+    [
+     0.92,
+     1.08
+    ],
+    [
+     1.08,
+     1.8
+    ],
+    [
+     1.8,
+     1.85
+    ],
+    [
+     1.85,
+     2.07
+    ],
+    [
+     2.07,
+     2.51
+    ],
+    [
+     2.51,
+     2.96
+    ],
+    [
+     2.96,
+     3.05
+    ],
+    [
+     3.05,
+     3.472
+    ],
+    [
+     3.472,
+     3.753
+    ],
+    [
+     3.753,
+     4.35
+    ],
+    [
+     4.35,
+     4.48
+    ],
+    [
+     4.48,
+     5.03
+    ],
+    [
+     5.03,
+     5.35
+    ],
+    [
+     5.35,
+     5.47
+    ],
+    [
+     5.47,
+     5.873
+    ],
+    [
+     5.873,
+     6.195
+    ],
+    [
+     6.774,
+     6.82
+    ],
+    [
+     6.82,
+     6.872
+    ],
+    [
+     6.872,
+     6.93
+    ],
+    [
+     6.93,
+     7.55
+    ],
+    [
+     7.55,
+     7.96
+    ],
+    [
+     7.96,
+     8.41
+    ],
+    [
+     8.41,
+     8.78
+    ],
+    [
+     8.78,
+     9.08
+    ],
+    [
+     9.08,
+     9.497
+    ],
+    [
+     9.957,
+     10.198
+    ],
+    [
+     10.198,
+     10.53
+    ],
+    [
+     10.53,
+     10.89
+    ],
+    [
+     10.89,
+     11.464
+    ],
+    [
+     11.464,
+     11.95
+    ],
+    [
+     11.95,
+     12.25
+    ],
+    [
+     12.25,
+     12.77
+    ],
+    [
+     12.77,
+     13.13
+    ],
+    [
+     13.13,
+     13.29
+    ],
+    [
+     13.29,
+     13.7
+    ],
+    [
+     13.7,
+     14.22
+    ],
+    [
+     14.22,
+     14.64
+    ],
+    [
+     14.64,
+     14.9
+    ],
+    [
+     14.9,
+     15.054
+    ],
+    [
+     15.708,
+     15.804
+    ],
+    [
+     15.804,
+     15.899
+    ],
+    [
+     15.899,
+     15.984
+    ],
+    [
+     15.984,
+     16.08
+    ],
+    [
+     16.08,
+     16.47
+    ],
+    [
+     16.47,
+     16.73
+    ],
+    [
+     16.73,
+     16.86
+    ],
+    [
+     16.86,
+     17.233
+    ],
+    [
+     17.233,
+     17.84
+    ],
+    [
+     17.84,
+     18.58
+    ]
+   ],
+   "sentences": [
+    {
+     "text": "Budgetd is started, and the operator allows that program two milliseconds of processor time in every ten.",
+     "start": 0.41,
+     "end": 6.195,
+     "w0": 0,
+     "w1": 17
+    },
+    {
+     "text": "The same eight threads, started again inside that group, now switch between priority thirty and priority five as each window's allowance runs out.",
+     "start": 6.774,
+     "end": 15.054,
+     "w0": 17,
+     "w1": 40
+    },
+    {
+     "text": "This time the task misses none of its thousand deadlines.",
+     "start": 15.708,
+     "end": 18.58,
+     "w0": 40,
+     "w1": 50
+    }
+   ],
+   "cues": [
+    {
+     "start": 33.666666666666664,
+     "end": 36.733333333333334,
+     "lines": [
+      "Budgetd is started,",
+      "and the operator allows that program"
+     ]
+    },
+    {
+     "start": 36.733333333333334,
+     "end": 40.03333333333333,
+     "lines": [
+      "two milliseconds of",
+      "processor time in every ten."
+     ]
+    },
+    {
+     "start": 40.03333333333333,
+     "end": 44.166666666666664,
+     "lines": [
+      "The same eight threads, started again",
+      "inside that group, now switch between"
+     ]
+    },
+    {
+     "start": 44.166666666666664,
+     "end": 48.96666666666667,
+     "lines": [
+      "priority thirty and priority five as",
+      "each window's allowance runs out."
+     ]
+    },
+    {
+     "start": 48.96666666666667,
+     "end": 52.13333333333333,
+     "lines": [
+      "This time the task misses none",
+      "of its thousand deadlines."
+     ]
+    }
+   ]
+  },
+  "window": {
+   "start": 52.53333333333333,
+   "end": 70.86666666666666,
+   "narration": "The group status shows the threads at background priority five, lowered more than twenty thousand times but never stopped. The operator stretches the window to one second, with half of it allowed. The threads now run at priority thirty until the allowance is spent, then drop to five until the next window.",
+   "lead": 0.35,
+   "take": 17.43,
+   "rec": {
+    "from": 57.28,
+    "to": 74.71
+   },
+   "words": [
+    [
+     0.41,
+     0.52
+    ],
+    [
+     0.52,
+     0.87
+    ],
+    [
+     0.87,
+     1.27
+    ],
+    [
+     1.27,
+     1.45
+    ],
+    [
+     1.45,
+     1.62
+    ],
+    [
+     1.62,
+     2.08
+    ],
+    [
+     2.08,
+     2.28
+    ],
+    [
+     2.28,
+     2.75
+    ],
+    [
+     2.75,
+     3.186
+    ],
+    [
+     3.186,
+     3.488
+    ],
+    [
+     4.003,
+     4.29
+    ],
+    [
+     4.29,
+     4.53
+    ],
+    [
+     4.53,
+     4.786
+    ],
+    [
+     4.786,
+     5.1
+    ],
+    [
+     5.1,
+     5.47
+    ],
+    [
+     5.47,
+     5.95
+    ],
+    [
+     5.95,
+     6.05
+    ],
+    [
+     6.05,
+     6.28
+    ],
+    [
+     6.28,
+     6.763
+    ],
+    [
+     7.393,
+     7.441
+    ],
+    [
+     7.441,
+     7.52
+    ],
+    [
+     7.52,
+     8.27
+    ],
+    [
+     8.27,
+     8.34
+    ],
+    [
+     8.34,
+     8.75
+    ],
+    [
+     8.75,
+     8.88
+    ],
+    [
+     8.88,
+     9.08
+    ],
+    [
+     9.08,
+     9.62
+    ],
+    [
+     9.62,
+     9.89
+    ],
+    [
+     9.89,
+     10.25
+    ],
+    [
+     10.25,
+     10.335
+    ],
+    [
+     10.335,
+     10.42
+    ],
+    [
+     10.42,
+     11.22
+    ],
+    [
+     11.794,
+     11.844
+    ],
+    [
+     11.844,
+     11.92
+    ],
+    [
+     11.92,
+     12.26
+    ],
+    [
+     12.26,
+     12.31
+    ],
+    [
+     12.31,
+     12.44
+    ],
+    [
+     12.44,
+     12.96
+    ],
+    [
+     12.96,
+     13.4
+    ],
+    [
+     13.4,
+     13.74
+    ],
+    [
+     13.74,
+     13.94
+    ],
+    [
+     13.94,
+     14.63
+    ],
+    [
+     14.63,
+     14.69
+    ],
+    [
+     14.69,
+     15.222
+    ],
+    [
+     15.693,
+     15.752
+    ],
+    [
+     15.752,
+     15.81
+    ],
+    [
+     15.81,
+     16.016
+    ],
+    [
+     16.016,
+     16.28
+    ],
+    [
+     16.28,
+     16.57
+    ],
+    [
+     16.57,
+     16.76
+    ],
+    [
+     16.76,
+     17.05
+    ],
+    [
+     17.05,
+     17.66
+    ]
+   ],
+   "sentences": [
+    {
+     "text": "The group status shows the threads at background priority five, lowered more than twenty thousand times but never stopped.",
+     "start": 0.41,
+     "end": 6.763,
+     "w0": 0,
+     "w1": 19
+    },
+    {
+     "text": "The operator stretches the window to one second, with half of it allowed.",
+     "start": 7.393,
+     "end": 11.22,
+     "w0": 19,
+     "w1": 32
+    },
+    {
+     "text": "The threads now run at priority thirty until the allowance is spent, then drop to five until the next window.",
+     "start": 11.794,
+     "end": 17.66,
+     "w0": 32,
+     "w1": 52
+    }
+   ],
+   "cues": [
+    {
+     "start": 52.93333333333333,
+     "end": 56.53333333333333,
+     "lines": [
+      "The group status shows the threads",
+      "at background priority five,"
+     ]
+    },
+    {
+     "start": 56.53333333333333,
+     "end": 59.93333333333333,
+     "lines": [
+      "lowered more than twenty thousand",
+      "times but never stopped."
+     ]
+    },
+    {
+     "start": 59.93333333333333,
+     "end": 64.33333333333333,
+     "lines": [
+      "The operator stretches the window to",
+      "one second, with half of it allowed."
+     ]
+    },
+    {
+     "start": 64.33333333333333,
+     "end": 67.16666666666667,
+     "lines": [
+      "The threads now run at priority",
+      "thirty until the allowance"
+     ]
+    },
+    {
+     "start": 67.16666666666667,
+     "end": 70.5,
+     "lines": [
+      "is spent, then drop to five",
+      "until the next window."
+     ]
+    }
+   ]
+  },
+  "interfaces": {
+   "start": 70.86666666666666,
+   "end": 89.7,
+   "narration": "Budgetd needs no kernel module and no change to the program, only three QNX interfaces: another process's clock, priority set from outside, and process start and end events. A timer on that clock fired late, so the clock is read on every tick.",
+   "lead": 0.35,
+   "take": 17.94,
+   "rec": {
+    "from": 77.18,
+    "to": 95.12
+   },
+   "words": [
+    [
+     0.41,
+     1.07
+    ],
+    [
+     1.07,
+     1.58
+    ],
+    [
+     1.58,
+     1.78
+    ],
+    [
+     1.78,
+     2.4
+    ],
+    [
+     2.4,
+     3.07
+    ],
+    [
+     3.07,
+     3.23
+    ],
+    [
+     3.23,
+     3.35
+    ],
+    [
+     3.35,
+     3.75
+    ],
+    [
+     3.75,
+     3.81
+    ],
+    [
+     3.81,
+     3.97
+    ],
+    [
+     3.97,
+     4.62
+    ],
+    [
+     4.932,
+     5.71
+    ],
+    [
+     5.71,
+     6.06
+    ],
+    [
+     6.06,
+     6.35
+    ],
+    [
+     6.35,
+     7.238
+    ],
+    [
+     7.636,
+     8.214
+    ],
+    [
+     8.214,
+     8.84
+    ],
+    [
+     8.84,
+     9.188
+    ],
+    [
+     9.661,
+     9.97
+    ],
+    [
+     9.97,
+     10.19
+    ],
+    [
+     10.19,
+     10.49
+    ],
+    [
+     10.49,
+     11.046
+    ],
+    [
+     11.228,
+     11.48
+    ],
+    [
+     11.48,
+     12.3
+    ],
+    [
+     12.3,
+     12.62
+    ],
+    [
+     12.62,
+     12.732
+    ],
+    [
+     12.732,
+     12.843
+    ],
+    [
+     12.843,
+     12.997
+    ],
+    [
+     13.818,
+     13.87
+    ],
+    [
+     13.87,
+     14.28
+    ],
+    [
+     14.28,
+     14.44
+    ],
+    [
+     14.44,
+     14.84
+    ],
+    [
+     14.84,
+     15.18
+    ],
+    [
+     15.18,
+     15.66
+    ],
+    [
+     15.66,
+     15.976
+    ],
+    [
+     16.231,
+     16.361
+    ],
+    [
+     16.361,
+     16.51
+    ],
+    [
+     16.51,
+     16.91
+    ],
+    [
+     16.91,
+     17.085
+    ],
+    [
+     17.085,
+     17.31
+    ],
+    [
+     17.31,
+     17.47
+    ],
+    [
+     17.47,
+     17.87
+    ],
+    [
+     17.87,
+     18.17
+    ]
+   ],
+   "sentences": [
+    {
+     "text": "Budgetd needs no kernel module and no change to the program, only three QNX interfaces: another process's clock, priority set from outside, and process start and end events.",
+     "start": 0.41,
+     "end": 12.997,
+     "w0": 0,
+     "w1": 28
+    },
+    {
+     "text": "A timer on that clock fired late, so the clock is read on every tick.",
+     "start": 13.818,
+     "end": 18.17,
+     "w0": 28,
+     "w1": 43
+    }
+   ],
+   "cues": [
+    {
+     "start": 71.26666666666667,
+     "end": 74.63333333333334,
+     "lines": [
+      "Budgetd needs no kernel",
+      "module and no change"
+     ]
+    },
+    {
+     "start": 74.63333333333334,
+     "end": 78.5,
+     "lines": [
+      "to the program, only three QNX interfaces:"
+     ]
+    },
+    {
+     "start": 78.5,
+     "end": 82.1,
+     "lines": [
+      "another process's clock,",
+      "priority set from outside,"
+     ]
+    },
+    {
+     "start": 82.1,
+     "end": 84.16666666666667,
+     "lines": [
+      "and process start and end events."
+     ]
+    },
+    {
+     "start": 84.7,
+     "end": 89.33333333333333,
+     "lines": [
+      "A timer on that clock fired late,",
+      "so the clock is read on every tick."
+     ]
+    }
+   ]
+  },
+  "kill": {
+   "start": 89.7,
+   "end": 105.6,
+   "narration": "While the program is lowered, the guard itself is killed. Its threads stay at priority five, because nothing remains to raise them. When Budgetd is started again, it replays its journal and restores them to thirty, but the group is gone and has to be created again.",
+   "lead": 0.35,
+   "take": 15.01,
+   "rec": {
+    "from": 97.63,
+    "to": 112.64
+   },
+   "words": [
+    [
+     0.41,
+     0.67
+    ],
+    [
+     0.67,
+     0.73
+    ],
+    [
+     0.73,
+     1.06
+    ],
+    [
+     1.06,
+     1.15
+    ],
+    [
+     1.15,
+     1.68
+    ],
+    [
+     1.68,
+     1.82
+    ],
+    [
+     1.82,
+     2.08
+    ],
+    [
+     2.08,
+     2.46
+    ],
+    [
+     2.46,
+     2.6
+    ],
+    [
+     2.6,
+     2.917
+    ],
+    [
+     3.487,
+     3.64
+    ],
+    [
+     3.64,
+     3.87
+    ],
+    [
+     3.87,
+     4.13
+    ],
+    [
+     4.13,
+     4.26
+    ],
+    [
+     4.26,
+     4.727
+    ],
+    [
+     4.727,
+     5.05
+    ],
+    [
+     5.05,
+     5.47
+    ],
+    [
+     5.47,
+     6.34
+    ],
+    [
+     6.34,
+     6.56
+    ],
+    [
+     6.56,
+     6.75
+    ],
+    [
+     6.75,
+     7.008
+    ],
+    [
+     7.008,
+     7.24
+    ],
+    [
+     7.85,
+     8.244
+    ],
+    [
+     8.244,
+     8.77
+    ],
+    [
+     8.77,
+     8.89
+    ],
+    [
+     8.89,
+     9.44
+    ],
+    [
+     9.44,
+     9.542
+    ],
+    [
+     9.701,
+     10.03
+    ],
+    [
+     10.03,
+     10.53
+    ],
+    [
+     10.53,
+     11.1
+    ],
+    [
+     11.1,
+     11.32
+    ],
+    [
+     11.32,
+     11.45
+    ],
+    [
+     11.45,
+     12.01
+    ],
+    [
+     12.01,
+     12.34
+    ],
+    [
+     12.34,
+     12.411
+    ],
+    [
+     12.411,
+     12.522
+    ],
+    [
+     13.019,
+     13.15
+    ],
+    [
+     13.15,
+     13.288
+    ],
+    [
+     13.288,
+     13.46
+    ],
+    [
+     13.46,
+     13.57
+    ],
+    [
+     13.57,
+     13.81
+    ],
+    [
+     13.81,
+     13.99
+    ],
+    [
+     13.99,
+     14.17
+    ],
+    [
+     14.17,
+     14.29
+    ],
+    [
+     14.29,
+     14.49
+    ],
+    [
+     14.49,
+     14.83
+    ],
+    [
+     14.83,
+     15.24
+    ]
+   ],
+   "sentences": [
+    {
+     "text": "While the program is lowered, the guard itself is killed.",
+     "start": 0.41,
+     "end": 2.917,
+     "w0": 0,
+     "w1": 10
+    },
+    {
+     "text": "Its threads stay at priority five, because nothing remains to raise them.",
+     "start": 3.487,
+     "end": 7.24,
+     "w0": 10,
+     "w1": 22
+    },
+    {
+     "text": "When Budgetd is started again, it replays its journal and restores them to thirty, but the group is gone and has to be created again.",
+     "start": 7.85,
+     "end": 15.24,
+     "w0": 22,
+     "w1": 47
+    }
+   ],
+   "cues": [
+    {
+     "start": 90.1,
+     "end": 93.2,
+     "lines": [
+      "While the program is lowered,",
+      "the guard itself is killed."
+     ]
+    },
+    {
+     "start": 93.2,
+     "end": 97.53333333333333,
+     "lines": [
+      "Its threads stay at priority five,",
+      "because nothing remains to raise them."
+     ]
+    },
+    {
+     "start": 97.53333333333333,
+     "end": 101.7,
+     "lines": [
+      "When Budgetd is started again,",
+      "it replays its journal and restores"
+     ]
+    },
+    {
+     "start": 101.7,
+     "end": 105.23333333333333,
+     "lines": [
+      "them to thirty, but the group is",
+      "gone and has to be created again."
+     ]
+    }
+   ]
+  },
+  "flood": {
+   "start": 105.6,
+   "end": 122.3,
+   "narration": "The hardest case does little work itself and asks a shared server to work for it instead. The program and the server are both capped, yet each message lifts the server to the priority of the thread that sent it, so of its five hundred deadlines the task misses 395.",
+   "lead": 0.35,
+   "take": 15.79,
+   "rec": {
+    "from": 114.56,
+    "to": 130.35
+   },
+   "words": [
+    [
+     0.41,
+     0.54
+    ],
+    [
+     0.54,
+     0.98
+    ],
+    [
+     0.98,
+     1.26
+    ],
+    [
+     1.26,
+     1.48
+    ],
+    [
+     1.48,
+     1.86
+    ],
+    [
+     1.86,
+     2.17
+    ],
+    [
+     2.17,
+     2.61
+    ],
+    [
+     2.61,
+     2.75
+    ],
+    [
+     2.75,
+     3.12
+    ],
+    [
+     3.12,
+     3.2
+    ],
+    [
+     3.2,
+     3.8
+    ],
+    [
+     3.8,
+     4.32
+    ],
+    [
+     4.32,
+     4.41
+    ],
+    [
+     4.41,
+     4.87
+    ],
+    [
+     4.87,
+     4.96
+    ],
+    [
+     4.96,
+     5.09
+    ],
+    [
+     5.09,
+     5.673
+    ],
+    [
+     6.188,
+     6.35
+    ],
+    [
+     6.35,
+     6.78
+    ],
+    [
+     6.78,
+     7.08
+    ],
+    [
+     7.08,
+     7.14
+    ],
+    [
+     7.14,
+     7.51
+    ],
+    [
+     7.51,
+     7.69
+    ],
+    [
+     7.69,
+     7.99
+    ],
+    [
+     7.99,
+     8.263
+    ],
+    [
+     8.555,
+     8.68
+    ],
+    [
+     8.68,
+     9.02
+    ],
+    [
+     9.02,
+     9.62
+    ],
+    [
+     9.62,
+     9.68
+    ],
+    [
+     9.68,
+     9.87
+    ],
+    [
+     9.87,
+     10.25
+    ],
+    [
+     10.25,
+     10.37
+    ],
+    [
+     10.37,
+     10.69
+    ],
+    [
+     10.69,
+     11.11
+    ],
+    [
+     11.11,
+     11.24
+    ],
+    [
+     11.24,
+     11.44
+    ],
+    [
+     11.44,
+     11.84
+    ],
+    [
+     11.84,
+     12.1
+    ],
+    [
+     12.1,
+     12.36
+    ],
+    [
+     12.36,
+     12.405
+    ],
+    [
+     12.88,
+     13.015
+    ],
+    [
+     13.015,
+     13.15
+    ],
+    [
+     13.15,
+     13.305
+    ],
+    [
+     13.305,
+     13.478
+    ],
+    [
+     13.478,
+     13.71
+    ],
+    [
+     13.71,
+     14.56
+    ],
+    [
+     14.56,
+     14.61
+    ],
+    [
+     14.61,
+     14.87
+    ],
+    [
+     14.87,
+     15.27
+    ],
+    [
+     15.27,
+     16.02
+    ]
+   ],
+   "sentences": [
+    {
+     "text": "The hardest case does little work itself and asks a shared server to work for it instead.",
+     "start": 0.41,
+     "end": 5.673,
+     "w0": 0,
+     "w1": 17
+    },
+    {
+     "text": "The program and the server are both capped, yet each message lifts the server to the priority of the thread that sent it, so of its five hundred deadlines the task misses 395.",
+     "start": 6.188,
+     "end": 16.02,
+     "w0": 17,
+     "w1": 50
+    }
+   ],
+   "cues": [
+    {
+     "start": 106,
+     "end": 108.36666666666666,
+     "lines": [
+      "The hardest case does",
+      "little work itself and"
+     ]
+    },
+    {
+     "start": 108.36666666666666,
+     "end": 111.8,
+     "lines": [
+      "asks a shared server to",
+      "work for it instead."
+     ]
+    },
+    {
+     "start": 111.8,
+     "end": 114.16666666666667,
+     "lines": [
+      "The program and the",
+      "server are both capped,"
+     ]
+    },
+    {
+     "start": 114.16666666666667,
+     "end": 116.3,
+     "lines": [
+      "yet each message lifts the server to the"
+     ]
+    },
+    {
+     "start": 116.3,
+     "end": 118.46666666666667,
+     "lines": [
+      "priority of the thread that sent it,"
+     ]
+    },
+    {
+     "start": 118.46666666666667,
+     "end": 121.93333333333334,
+     "lines": [
+      "so of its five hundred",
+      "deadlines the task misses 395."
+     ]
+    }
+   ]
+  },
+  "senders": {
+   "start": 122.3,
+   "end": 137.56666666666666,
+   "narration": "Budgetd can also lower the threads that are waiting to send to a server, so the server's group is created again with that option. The same flood is started again, and this time, of its five hundred deadlines, the task misses none.",
+   "lead": 0.35,
+   "take": 14.38,
+   "rec": {
+    "from": 132.67,
+    "to": 147.05
+   },
+   "words": [
+    [
+     0.41,
+     1.28
+    ],
+    [
+     1.28,
+     1.56
+    ],
+    [
+     1.56,
+     1.93
+    ],
+    [
+     1.93,
+     2.38
+    ],
+    [
+     2.38,
+     2.67
+    ],
+    [
+     2.67,
+     3.419
+    ],
+    [
+     3.419,
+     3.6
+    ],
+    [
+     3.6,
+     3.79
+    ],
+    [
+     3.79,
+     4.12
+    ],
+    [
+     4.12,
+     4.29
+    ],
+    [
+     4.29,
+     4.59
+    ],
+    [
+     4.59,
+     4.69
+    ],
+    [
+     4.69,
+     4.76
+    ],
+    [
+     4.76,
+     5.187
+    ],
+    [
+     5.587,
+     5.63
+    ],
+    [
+     5.63,
+     5.86
+    ],
+    [
+     5.86,
+     6.12
+    ],
+    [
+     6.12,
+     6.42
+    ],
+    [
+     6.42,
+     6.55
+    ],
+    [
+     6.55,
+     6.98
+    ],
+    [
+     6.98,
+     7.3
+    ],
+    [
+     7.3,
+     7.54
+    ],
+    [
+     7.54,
+     7.79
+    ],
+    [
+     7.79,
+     8.428
+    ],
+    [
+     8.992,
+     9.071
+    ],
+    [
+     9.071,
+     9.161
+    ],
+    [
+     9.161,
+     9.26
+    ],
+    [
+     9.26,
+     9.4
+    ],
+    [
+     9.4,
+     9.91
+    ],
+    [
+     9.91,
+     10.41
+    ],
+    [
+     10.41,
+     10.63
+    ],
+    [
+     10.63,
+     10.91
+    ],
+    [
+     10.91,
+     11.35
+    ],
+    [
+     11.35,
+     11.49
+    ],
+    [
+     11.49,
+     11.733
+    ],
+    [
+     11.733,
+     12.006
+    ],
+    [
+     12.006,
+     12.37
+    ],
+    [
+     12.37,
+     13.17
+    ],
+    [
+     13.17,
+     13.38
+    ],
+    [
+     13.38,
+     13.68
+    ],
+    [
+     13.68,
+     14.18
+    ],
+    [
+     14.18,
+     14.61
+    ]
+   ],
+   "sentences": [
+    {
+     "text": "Budgetd can also lower the threads that are waiting to send to a server, so the server's group is created again with that option.",
+     "start": 0.41,
+     "end": 8.428,
+     "w0": 0,
+     "w1": 24
+    },
+    {
+     "text": "The same flood is started again, and this time, of its five hundred deadlines, the task misses none.",
+     "start": 8.992,
+     "end": 14.61,
+     "w0": 24,
+     "w1": 42
+    }
+   ],
+   "cues": [
+    {
+     "start": 122.7,
+     "end": 127.9,
+     "lines": [
+      "Budgetd can also lower the threads",
+      "that are waiting to send to a server,"
+     ]
+    },
+    {
+     "start": 127.9,
+     "end": 131.3,
+     "lines": [
+      "so the server's group is",
+      "created again with that option."
+     ]
+    },
+    {
+     "start": 131.3,
+     "end": 133.63333333333333,
+     "lines": [
+      "The same flood is started again,",
+      "and this time,"
+     ]
+    },
+    {
+     "start": 133.63333333333333,
+     "end": 137.2,
+     "lines": [
+      "of its five hundred deadlines,",
+      "the task misses none."
+     ]
+    }
+   ]
+  },
+  "runs": {
+   "start": 137.56666666666666,
+   "end": 155.63333333333333,
+   "narration": "In the full runs with the cap, the task completed sixty thousand releases without a miss, with the longest start delay of 1.39 milliseconds. Budgetd used 1.4 percent of one processor, and twenty attack programs failed to escape the cap.",
+   "lead": 0.35,
+   "take": 17.15,
+   "rec": {
+    "from": 149.42,
+    "to": 166.57
+   },
+   "words": [
+    [
+     0.41,
+     0.47
+    ],
+    [
+     0.47,
+     0.65
+    ],
+    [
+     0.65,
+     0.88
+    ],
+    [
+     0.88,
+     1.17
+    ],
+    [
+     1.17,
+     1.34
+    ],
+    [
+     1.34,
+     1.52
+    ],
+    [
+     1.52,
+     1.813
+    ],
+    [
+     2.163,
+     2.303
+    ],
+    [
+     2.303,
+     2.46
+    ],
+    [
+     2.46,
+     3.084
+    ],
+    [
+     3.084,
+     3.53
+    ],
+    [
+     3.53,
+     4.11
+    ],
+    [
+     4.11,
+     4.62
+    ],
+    [
+     4.62,
+     4.91
+    ],
+    [
+     4.91,
+     4.97
+    ],
+    [
+     4.97,
+     5.377
+    ],
+    [
+     5.851,
+     5.956
+    ],
+    [
+     5.956,
+     6.05
+    ],
+    [
+     6.05,
+     6.71
+    ],
+    [
+     6.71,
+     7.03
+    ],
+    [
+     7.03,
+     7.815
+    ],
+    [
+     7.815,
+     8.14
+    ],
+    [
+     8.14,
+     8.93
+    ],
+    [
+     8.93,
+     10.114
+    ],
+    [
+     10.945,
+     11.096
+    ],
+    [
+     11.096,
+     11.21
+    ],
+    [
+     11.21,
+     11.699
+    ],
+    [
+     11.699,
+     12.15
+    ],
+    [
+     12.15,
+     12.32
+    ],
+    [
+     12.32,
+     12.67
+    ],
+    [
+     12.67,
+     13.44
+    ],
+    [
+     13.44,
+     13.829
+    ],
+    [
+     13.829,
+     14.363
+    ],
+    [
+     14.363,
+     14.898
+    ],
+    [
+     14.898,
+     15.56
+    ],
+    [
+     15.56,
+     16.12
+    ],
+    [
+     16.12,
+     16.3
+    ],
+    [
+     16.3,
+     16.9
+    ],
+    [
+     16.9,
+     17.14
+    ],
+    [
+     17.14,
+     17.38
+    ]
+   ],
+   "sentences": [
+    {
+     "text": "In the full runs with the cap, the task completed sixty thousand releases without a miss, with the longest start delay of 1.39 milliseconds.",
+     "start": 0.41,
+     "end": 10.114,
+     "w0": 0,
+     "w1": 24
+    },
+    {
+     "text": "Budgetd used 1.4 percent of one processor, and twenty attack programs failed to escape the cap.",
+     "start": 10.945,
+     "end": 17.38,
+     "w0": 24,
+     "w1": 40
+    }
+   ],
+   "cues": [
+    {
+     "start": 137.96666666666667,
+     "end": 142.2,
+     "lines": [
+      "In the full runs with the cap,",
+      "the task completed sixty thousand releases"
+     ]
+    },
+    {
+     "start": 142.2,
+     "end": 147.96666666666667,
+     "lines": [
+      "without a miss, with the longest",
+      "start delay of 1.39 milliseconds."
+     ]
+    },
+    {
+     "start": 148.5,
+     "end": 151,
+     "lines": [
+      "Budgetd used 1.4 percent of one processor,"
+     ]
+    },
+    {
+     "start": 151,
+     "end": 155.23333333333332,
+     "lines": [
+      "and twenty attack programs",
+      "failed to escape the cap."
+     ]
+    }
+   ]
+  },
+  "close": {
+   "start": 155.63333333333333,
+   "end": 171,
+   "narration": "Budgetd guards processor time for programs that cannot be trusted to limit themselves, without a kernel change. Each number shown can be rebuilt from the published code, evidence and scripts, under the Apache 2.0 license.",
+   "lead": 0.35,
+   "take": 14.46,
+   "rec": {
+    "from": 169.11,
+    "to": 183.57
+   },
+   "words": [
+    [
+     0.41,
+     0.97
+    ],
+    [
+     0.97,
+     1.66
+    ],
+    [
+     1.66,
+     2.33
+    ],
+    [
+     2.33,
+     2.77
+    ],
+    [
+     2.77,
+     2.9
+    ],
+    [
+     2.9,
+     3.54
+    ],
+    [
+     3.54,
+     3.97
+    ],
+    [
+     3.97,
+     4.46
+    ],
+    [
+     4.46,
+     4.61
+    ],
+    [
+     4.61,
+     5.31
+    ],
+    [
+     5.31,
+     5.36
+    ],
+    [
+     5.36,
+     5.63
+    ],
+    [
+     5.63,
+     6.35
+    ],
+    [
+     6.35,
+     6.94
+    ],
+    [
+     6.94,
+     7.02
+    ],
+    [
+     7.02,
+     7.256
+    ],
+    [
+     7.256,
+     7.491
+    ],
+    [
+     8.179,
+     8.56
+    ],
+    [
+     8.56,
+     8.97
+    ],
+    [
+     8.97,
+     9.1
+    ],
+    [
+     9.1,
+     9.51
+    ],
+    [
+     9.51,
+     9.77
+    ],
+    [
+     9.77,
+     10.16
+    ],
+    [
+     10.16,
+     10.4
+    ],
+    [
+     10.4,
+     10.71
+    ],
+    [
+     10.71,
+     11.22
+    ],
+    [
+     11.22,
+     11.325
+    ],
+    [
+     11.554,
+     12.4
+    ],
+    [
+     12.4,
+     12.5
+    ],
+    [
+     12.5,
+     12.754
+    ],
+    [
+     13.18,
+     13.31
+    ],
+    [
+     13.31,
+     13.47
+    ],
+    [
+     13.47,
+     13.79
+    ],
+    [
+     13.79,
+     14.13
+    ],
+    [
+     14.13,
+     14.69
+    ]
+   ],
+   "sentences": [
+    {
+     "text": "Budgetd guards processor time for programs that cannot be trusted to limit themselves, without a kernel change.",
+     "start": 0.41,
+     "end": 7.491,
+     "w0": 0,
+     "w1": 17
+    },
+    {
+     "text": "Each number shown can be rebuilt from the published code, evidence and scripts, under the Apache 2.0 license.",
+     "start": 8.179,
+     "end": 14.69,
+     "w0": 17,
+     "w1": 35
+    }
+   ],
+   "cues": [
+    {
+     "start": 156.03333333333333,
+     "end": 160.1,
+     "lines": [
+      "Budgetd guards processor time",
+      "for programs that cannot"
+     ]
+    },
+    {
+     "start": 160.1,
+     "end": 163.8,
+     "lines": [
+      "be trusted to limit themselves,",
+      "without a kernel change."
+     ]
+    },
+    {
+     "start": 163.8,
+     "end": 167.2,
+     "lines": [
+      "Each number shown can be rebuilt",
+      "from the published code,"
+     ]
+    },
+    {
+     "start": 167.2,
+     "end": 170.63333333333333,
+     "lines": [
+      "evidence and scripts,",
+      "under the Apache 2.0 license."
+     ]
+    }
+   ]
+  },
+  "end": {
+   "start": 171,
+   "end": 174,
+   "narration": "",
+   "sentences": [],
+   "cues": []
+  }
+ }
+}

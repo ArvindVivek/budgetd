@@ -59,7 +59,7 @@ const baseScenes: SceneSpec[] = [
     start: 49,
     end: 69,
     narration:
-      "The group's status shows the threads at background priority five, lowered more than twenty thousand times but never stopped. The operator stretches the window to one second, with half of it allowed. The threads now run at priority thirty until the allowance is spent, then drop to five until the next window.",
+      "The group status shows the threads at background priority five, lowered more than twenty thousand times but never stopped. The operator stretches the window to one second, with half of it allowed. The threads now run at priority thirty until the allowance is spent, then drop to five until the next window.",
   },
   {
     id: 'interfaces',
@@ -67,7 +67,7 @@ const baseScenes: SceneSpec[] = [
     start: 69,
     end: 85,
     narration:
-      "Budgetd needs no kernel module and no change to the program, only three QNX interfaces: another process's clock, priorities set from outside, and process start and end events. A timer on that clock fired late, so the clock is read on every tick.",
+      "Budgetd needs no kernel module and no change to the program, only three QNX interfaces: another process's clock, priority set from outside, and process start and end events. A timer on that clock fired late, so the clock is read on every tick.",
   },
   {
     id: 'kill',
@@ -99,7 +99,7 @@ const baseScenes: SceneSpec[] = [
     start: 138,
     end: 156,
     narration:
-      "In the full runs with the cap, the task completed sixty thousand releases without a miss, with a longest start delay of 1.39 milliseconds. Budgetd used 1.4 percent of one processor, and twenty attack programs failed to escape the cap.",
+      "In the full runs with the cap, the task completed sixty thousand releases without a miss, with the longest start delay of 1.39 milliseconds. Budgetd used 1.4 percent of one processor, and twenty attack programs failed to escape the cap.",
   },
   {
     id: 'close',
