@@ -36,7 +36,7 @@ const NODE_W = 420;
 const NODE_H = 150;
 const ARROWS = [
   { phrase: "another process's clock", label: "another process's clock", dir: 1 },
-  { phrase: 'priorities set from', label: 'priority set from outside', dir: -1 },
+  { phrase: 'priority set from', label: 'priority set from outside', dir: -1 },
   { phrase: 'process start and', label: 'start and end events', dir: 1 },
 ];
 export const Interfaces: React.FC = () => {

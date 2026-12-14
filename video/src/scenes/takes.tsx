@@ -141,7 +141,7 @@ export const Kill: React.FC = () => (
     <SpeedBadge pos={BADGE_POS} />
     <SweepAt at="kill9" on={KILL_ROWS} tone={color.fail} text="guard killed" hold={1.8} />
     <SweepAt at="stuck+0.9" on={PANE_C_LINE} tone={color.fail} text="stuck at background priority" hold={2.6} />
-    <SweepAt at="restored+2.6" on={PANE_C_LINE} tone={color.pass} text="journal restores them" hold={3} />
+    <SweepAt at="restored+2.6" on={PANE_C_LINE} tone={color.pass} text="journal restores them" hold={2.2} />
     <SweepAt at="no-group+1.5" on={NO_GROUP_ROW} text="group must be recreated" hold={2.6} />
     <TakeScoreboard cells={CELLS} from={0} to="no-group-0.3" />
   </DemoTake>
