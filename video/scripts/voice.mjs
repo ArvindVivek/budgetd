@@ -11,7 +11,8 @@
 //      listing the gaps it found; video/voice-splits.json overrides the split points;
 //   3. trims each take (-42 dB) and sets its loudness; if the film would be too long it speeds the voice up
 //      by at most 10 percent (pitch kept);
-//   4. finds each sentence's start from the pauses inside the take (dynamic program);
+//   4. times every word: whisper.cpp hears the take when whisper-cli and its model are installed, and the
+//      pauses inside the take fix where each clause starts (dynamic program); --asr off|<model path>;
 //   5. scene length = lead + take + tail; writes src/voice-timing.json (commit it), out/voice-clean.wav
 //      (the soundtrack: takes with tidy gaps, -16 LUFS) and out/<name>.srt (subtitles for YouTube);
 //   6. prints a table and fails if the film is over the limit.
@@ -248,8 +249,47 @@ function findSpans(srcWav, samples, N, minSilence, splitsFile) {
   return spans.map((s) => ({ ...s, lo: Math.max(0, s.a - 0.15), hi: Math.min(dur, s.b + 0.3) }));
 }
 
+// ---- heard words (local speech recognition) ----------------------------------------------------
+// whisper.cpp (`brew install whisper-cpp`, model ggml-large-v3-turbo.bin) hears each take and gives word
+// times. Only the times are used, never the heard text: script word i takes the time of the heard word it
+// matches (longest common subsequence on letters and digits), so a word the model mishears ("ten" heard as
+// "10") is simply unmatched and timed between its neighbors. Without whisper-cli or the model, null.
+let ASR;
+function findAsr(modelOpt) {
+  if (modelOpt === 'off') return null;
+  const model = modelOpt ?? path.join(process.env.HOME ?? process.env.USERPROFILE ?? '', '.cache', 'whisper-models', 'ggml-large-v3-turbo.bin');
+  if (!fs.existsSync(model)) return null;
+  const probe = spawnSync('whisper-cli', ['--help'], { encoding: 'utf8' });
+  return probe.error ? null : { bin: 'whisper-cli', model };
+}
+const wnorm = (w) => w.toLowerCase().replace(/[^a-z0-9]/g, '');
+function heardWords(file, ws) {
+  if (!ASR) return null;
+  const base = file.replace(/\.wav$/, '.asr');
+  ff(['-y', '-i', file, '-ar', '16000', '-ac', '1', '-c:a', 'pcm_s16le', `${base}.wav`], 'resample for speech recognition');
+  const r = spawnSync(ASR.bin, ['-m', ASR.model, '-f', `${base}.wav`, '-ojf', '-of', base, '-ml', '1', '-sow', '-np', '-l', 'en'], { encoding: 'utf8', maxBuffer: 1 << 26 });
+  if (r.status !== 0 || !fs.existsSync(`${base}.json`)) return null;
+  const heard = JSON.parse(fs.readFileSync(`${base}.json`, 'utf8'))
+    .transcription.map((s) => ({ w: wnorm(s.text), a: s.offsets.from / 1000, e: s.offsets.to / 1000 }))
+    .filter((h) => h.w);
+  const sw = ws.map(wnorm);
+  // longest common subsequence, then walk it back
+  const n = sw.length;
+  const m = heard.length;
+  const L = Array.from({ length: n + 1 }, () => new Int16Array(m + 1));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i][j] = sw[i] && sw[i] === heard[j].w ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+  const out = new Array(n).fill(null);
+  for (let i = 0, j = 0; i < n && j < m; ) {
+    if (sw[i] && sw[i] === heard[j].w) { out[i] = [heard[j].a, heard[j].e]; i++; j++; }
+    else if (L[i + 1][j] >= L[i][j + 1]) i++;
+    else j++;
+  }
+  const hit = out.filter(Boolean).length;
+  return hit >= 0.6 * n ? { times: out, hit } : null;
+}
+
 // ---- sentences, subtitles ----------------------------------------------------------------------
-const weight = (s) => s.replace(/[^A-Za-z]/g, '').length + 4 * s.replace(/[^0-9]/g, '').length + 5;
+const weight =(s) => s.replace(/[^A-Za-z]/g, '').length + 4 * s.replace(/[^0-9]/g, '').length + 5;
 function splitSentences(text) {
   return text
     .replace(/U\.S\./g, 'U․S․')
@@ -265,6 +305,8 @@ function splitSentences(text) {
  */
 function alignWords(text, file, D) {
   const ws = text.split(/\s+/);
+  const heard = heardWords(file, ws);
+  const ht = heard?.times;
   const wt = ws.map(weight);
   const cum = [0];
   wt.forEach((w, i) => cum.push(cum[i] + w));
@@ -274,7 +316,14 @@ function alignWords(text, file, D) {
     if (/[.?!]["')]?$/.test(w)) bounds.push({ after: i, kind: 'sentence' });
     else if (/[,;:]$/.test(w)) bounds.push({ after: i, kind: 'clause' });
   });
+  // A breath splits one pause into pieces a few hundredths apart; join pieces under 0.1 s apart.
   const sil = silencesOf(file, -34, 0.14)
+    .reduce((acc, g) => {
+      const last = acc[acc.length - 1];
+      if (last && g.start - last.end < 0.1) last.end = g.end;
+      else acc.push({ ...g });
+      return acc;
+    }, [])
     .map((g) => ({ ...g, mid: (g.start + g.end) / 2, dur: g.end - g.start }))
     .filter((g) => g.start > 0.2 && g.end < D - 0.2);
   // Where each pause should be if the pace were even, counting the pauses themselves (a sentence end is
@@ -284,10 +333,18 @@ function alignWords(text, file, D) {
   const pcum = [0];
   pw.forEach((p, i) => pcum.push(pcum[i] + p));
   const totalUnits = cum[ws.length] + pcum[ws.length];
-  const expect = bounds.map((b) => (D * (cum[b.after + 1] + pcum[b.after] + pw[b.after] / 2)) / totalUnits);
+  // With heard words the pause is expected where the heard word before it ends; that is far closer than the
+  // even pace, so distance weighs more.
+  const expect = bounds.map((b) =>
+    ht?.[b.after] && ht[b.after + 1] ? (ht[b.after][1] + ht[b.after + 1][0]) / 2 : (D * (cum[b.after + 1] + pcum[b.after] + pw[b.after] / 2)) / totalUnits,
+  );
   const SKIP = { sentence: 1.2, clause: 0.2 };
-  // Distance in seconds from where the even pace puts the pause is the main cost; a longer pause is a better candidate.
-  const cost = (k, j) => Math.abs(sil[j].mid - expect[k]) * 0.8 - Math.min(sil[j].dur, 0.8) * 1.2;
+  // Distance in seconds from where the pause is expected is the main cost; a longer pause is a better candidate.
+  // Heard word edges can be about 0.4 s off, so with heard words the distance is to the nearest edge of the
+  // pause, and a pause that close always beats skipping the boundary.
+  const cost = ht
+    ? (k, j) => Math.max(0, sil[j].start - expect[k], expect[k] - sil[j].end) * 2.5 - Math.min(sil[j].dur, 0.8) * 1.2 - 0.3
+    : (k, j) => Math.abs(sil[j].mid - expect[k]) * 0.8 - Math.min(sil[j].dur, 0.8) * 1.2;
   let layer = new Map([[-1, { c: 0, pick: [] }]]);
   bounds.forEach((b, k) => {
     const next = new Map();
@@ -311,13 +368,25 @@ function alignWords(text, file, D) {
     t0 = sil[j].end;
   });
   runs.push({ w0, w1: ws.length, start: t0, end: Math.max(t0 + 0.1, D - 0.12) });
+  // Inside a run, heard word starts are anchors (kept in order and inside the run); the words between two
+  // anchors are spread by length.
   const words = new Array(ws.length);
   for (const r of runs) {
-    const sum = cum[r.w1] - cum[r.w0];
-    for (let i = r.w0; i < r.w1; i++) {
-      const a = r.start + ((cum[i] - cum[r.w0]) / sum) * (r.end - r.start);
-      const e = r.start + ((cum[i + 1] - cum[r.w0]) / sum) * (r.end - r.start);
-      words[i] = [a, e];
+    const anchors = [[r.w0, r.start]];
+    for (let i = r.w0 + 1; i < r.w1; i++) {
+      // the model often starts a word at the end of the word before, inside the pause: move it to the pause end
+      let a = ht?.[i]?.[0];
+      const inPause = a === undefined ? null : sil.find((g) => a >= g.start - 0.02 && a < g.end);
+      if (inPause) a = inPause.end;
+      const prev = anchors[anchors.length - 1];
+      if (a !== undefined && a > prev[1] + 0.04 * (i - prev[0]) && a < r.end - 0.04 * (r.w1 - i)) anchors.push([i, a]);
+    }
+    anchors.push([r.w1, r.end]);
+    for (let q = 0; q + 1 < anchors.length; q++) {
+      const [i0, t0] = anchors[q];
+      const [i1, t1] = anchors[q + 1];
+      const sum = cum[i1] - cum[i0];
+      for (let i = i0; i < i1; i++) words[i] = [t0 + ((cum[i] - cum[i0]) / sum) * (t1 - t0), t0 + ((cum[i + 1] - cum[i0]) / sum) * (t1 - t0)];
     }
   }
   const sents = [];
@@ -328,7 +397,7 @@ function alignWords(text, file, D) {
       s0 = i + 1;
     }
   });
-  return { words, sents };
+  return { words, sents, heard: heard?.hit ?? 0 };
 }
 
 function breakAt(text, limit) {
@@ -481,6 +550,7 @@ async function main() {
 
   T = findTools();
   console.log(`voice: ffmpeg from ${T.source}`);
+  ASR = say ? null : findAsr(opt('--asr') ?? vcfg.asr);
   const base = loadScenes();
   const voiced = base.filter((s) => s.narration.trim());
   const N = voiced.length;
@@ -576,6 +646,7 @@ async function main() {
   const audio = new Int16Array(Math.round(total * SR));
   let cursor = 0;
   const rows = [];
+  let heardCount = 0;
   k = 0;
   base.forEach((s, idx) => {
     const startF = cursor;
@@ -591,7 +662,8 @@ async function main() {
     const D = take.samples.length / SR;
     const L = leadOf(k);
     const text = s.narration.trim();
-    const { words: wtimes, sents } = alignWords(text, take.file, D);
+    const { words: wtimes, sents, heard } = alignWords(text, take.file, D);
+    heardCount += heard;
     const myCues = [];
     let wi = 0;
     for (const se of sents) {
@@ -630,6 +702,11 @@ async function main() {
   }
   const flat = Object.values(scenesOut).flatMap((s) => s.cues);
   for (const c of flat) if (c.lines.length > 2) fail(`subtitle over two lines: ${c.lines.join(' / ')}`);
+  console.log(
+    heardCount
+      ? `voice: word times from speech recognition (${heardCount} of ${words} script words heard) and the pauses`
+      : `voice: word times from the pauses only${say ? '' : ' (no whisper-cli or model; see "Caption timing" in video/README.md)'}`,
+  );
 
   // 5. table and the length check
   console.log('\n  scene          script   new start   voice    scene    words');
