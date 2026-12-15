@@ -206,7 +206,7 @@ from a shared host unless a row says `evidence/final/`):
 | W7 | done | S11 (a) and (b) fail, (c) passes, on the guest |
 | W8 | development pass done | the saved 2026-11-29 batch (10 model programs and 10 random ones) and 2 regression programs judged on the guest; no live generation run (needs the owner's go-ahead and money) |
 | W9 | clips and chart data recorded | `video/clips/`, `media/`; the animated video is built later |
-| W10 | with the owner | `submission/SUBMISSION.md` is ready except for the video URL |
+| W10 | done | Submitted 2026-12-14; the links are in `submission/SUBMISSION.md` |
 
 Status (2026-12-01, end of the Windows phase): the quiet-machine run is done
 (`evidence/final/`, commit `e99e5b3`, `scripts/host/quiet_run.sh`, about 62

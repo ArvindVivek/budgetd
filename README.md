@@ -3,6 +3,8 @@
 CPU budget caps as a service for QNX 8.0. Cap whole processes you didn't
 write, with a bound written down in advance and an honest map of what leaks.
 
+[Demo video](https://youtu.be/KtWR9PZPxo0) (under 3 minutes) · [Devpost page](https://devpost.com/software/budgetd-cpu-budget-caps-for-whole-processes-on-qnx-8-0)
+
 ```
 budget create hungry -w 10ms -b 2ms     # 2 ms of CPU every 10 ms
 budget run -g hungry -- ./someone-elses-program

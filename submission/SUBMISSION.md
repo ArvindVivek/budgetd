@@ -13,11 +13,10 @@ Everything to upload is in this folder, `/Users/arvind/Documents/Hackathons/QNX 
 | `devpost-thumbnail.png` | Devpost thumbnail (1500x1000) |
 | `gallery-01.png` to `gallery-05.png` | Devpost image gallery, in that order |
 
-## Before you submit
+## Submitted (2026-12-14)
 
-- [ ] The video is on YouTube as **Public**, with its captions and thumbnail (Part 1).
-- [ ] Its URL is pasted under "Demo video URL" in Part 2 and into the Devpost form.
-- [ ] The Devpost thumbnail and the 5 gallery images are uploaded.
+- Devpost: https://devpost.com/software/budgetd-cpu-budget-caps-for-whole-processes-on-qnx-8-0
+- YouTube: https://youtu.be/KtWR9PZPxo0
 
 # Part 1: YouTube
 
@@ -147,7 +146,7 @@ c, c11, qnx, qnx-sdp-8.0, qnx-os-8.0, qcc, posix, resource-manager, procfs, qemu
 
 **Demo video**
 
-[paste the YouTube URL after upload; it must be Public]
+https://youtu.be/KtWR9PZPxo0
 
 ## 3. Additional info (seen by judges only)
 
