@@ -25,7 +25,7 @@ first render and ships its own ffmpeg. The fonts (Archivo, Archivo Narrow, Inter
 cd video
 npm ci
 npm run render        # writes out/budgetd-demo-draft.mp4 (1920x1080, 30 fps, H.264)
-npm run thumbnail     # writes ../media/thumbnail.png (1280x720)
+npm run thumbnail     # writes ../submission/youtube-thumbnail.png (1280x720)
 npm run frames        # optional: review frames every 5 s into out/frames/
 npm run studio        # optional: preview and scrub in the browser
 ```

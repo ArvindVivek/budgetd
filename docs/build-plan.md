@@ -7,7 +7,7 @@ video are done. The no-voice draft (2:55, an untracked local render) included th
 final review (`qnx-hackathon/docs/14-final-review.md`); the screenshots are regenerated from it and
 `video/src/voice-timing.json` is `{}`. What remains is on the Mac: record `video/voiceover.mp3` as one
 file with a pause of about 2 s between paragraphs, run `npm run render` in `video/` (see "Record and
-rebuild on the Mac" in `video/README.md`), upload the video, and submit from `docs/SUBMISSION.md` (YouTube sheet in `docs/YOUTUBE.md`).
+rebuild on the Mac" in `video/README.md`), upload the video, and submit from `submission/SUBMISSION.md`.
 
 **Status 2026-12-11: the film is now "Three attacks".** It is cut from one continuous recording on the QNX 8.0 guest (`video/footage/take.mp4`, 2:36, three shells), with graphics for the metronome, the three interfaces, the full runs and the close. The draft cut runs 2:55 with a 63 % take share; `npm test` (18) and `npm run audit` pass, and the screenshots, gallery and thumbnails are rendered from it. The Mac steps are unchanged: record the voice, `npm run voice`, `npm run render` (see `video/README.md`).
 
@@ -206,7 +206,7 @@ from a shared host unless a row says `evidence/final/`):
 | W7 | done | S11 (a) and (b) fail, (c) passes, on the guest |
 | W8 | development pass done | the saved 2026-11-29 batch (10 model programs and 10 random ones) and 2 regression programs judged on the guest; no live generation run (needs the owner's go-ahead and money) |
 | W9 | clips and chart data recorded | `video/clips/`, `media/`; the animated video is built later |
-| W10 | with the owner | `docs/SUBMISSION.md` is ready except for the video URL |
+| W10 | with the owner | `submission/SUBMISSION.md` is ready except for the video URL |
 
 Status (2026-12-01, end of the Windows phase): the quiet-machine run is done
 (`evidence/final/`, commit `e99e5b3`, `scripts/host/quiet_run.sh`, about 62

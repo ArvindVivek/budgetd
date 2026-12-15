@@ -1,0 +1,222 @@
+1
+00:00:00,767 --> 00:00:03,933
+On a packaging line,
+a robot arm is steered by a
+
+2
+00:00:03,933 --> 00:00:07,933
+control task that must run
+once every ten milliseconds.
+
+3
+00:00:07,933 --> 00:00:09,867
+A vision package from another company is
+
+4
+00:00:09,867 --> 00:00:12,167
+then installed on the same controller.
+
+5
+00:00:12,933 --> 00:00:17,233
+Alone, the task runs five hundred
+jobs and misses no deadline.
+
+6
+00:00:17,233 --> 00:00:20,733
+QNX 8.0 no longer has
+adaptive partitioning,
+
+7
+00:00:20,733 --> 00:00:24,967
+and what remains limits only
+threads that agree to be limited.
+
+8
+00:00:25,600 --> 00:00:28,600
+Eight busy threads then
+start beside the task,
+
+9
+00:00:28,600 --> 00:00:32,900
+and of its next thousand
+deadlines it misses 572.
+
+10
+00:00:33,667 --> 00:00:36,733
+Budgetd is started,
+and the operator allows that program
+
+11
+00:00:36,733 --> 00:00:40,033
+two milliseconds of
+processor time in every ten.
+
+12
+00:00:40,033 --> 00:00:44,167
+The same eight threads, started again
+inside that group, now switch between
+
+13
+00:00:44,167 --> 00:00:48,967
+priority thirty and priority five as
+each window's allowance runs out.
+
+14
+00:00:48,967 --> 00:00:52,133
+This time the task misses none
+of its thousand deadlines.
+
+15
+00:00:52,933 --> 00:00:56,533
+The group status shows the threads
+at background priority five,
+
+16
+00:00:56,533 --> 00:00:59,933
+lowered more than twenty thousand
+times but never stopped.
+
+17
+00:00:59,933 --> 00:01:04,333
+The operator stretches the window to
+one second, with half of it allowed.
+
+18
+00:01:04,333 --> 00:01:07,167
+The threads now run at priority
+thirty until the allowance
+
+19
+00:01:07,167 --> 00:01:10,500
+is spent, then drop to five
+until the next window.
+
+20
+00:01:11,267 --> 00:01:14,633
+Budgetd needs no kernel
+module and no change
+
+21
+00:01:14,633 --> 00:01:18,500
+to the program, only three QNX interfaces:
+
+22
+00:01:18,500 --> 00:01:22,100
+another process's clock,
+priority set from outside,
+
+23
+00:01:22,100 --> 00:01:24,167
+and process start and end events.
+
+24
+00:01:24,700 --> 00:01:29,333
+A timer on that clock fired late,
+so the clock is read on every tick.
+
+25
+00:01:30,100 --> 00:01:33,200
+While the program is lowered,
+the guard itself is killed.
+
+26
+00:01:33,200 --> 00:01:37,533
+Its threads stay at priority five,
+because nothing remains to raise them.
+
+27
+00:01:37,533 --> 00:01:41,700
+When Budgetd is started again,
+it replays its journal and restores
+
+28
+00:01:41,700 --> 00:01:45,233
+them to thirty, but the group is
+gone and has to be created again.
+
+29
+00:01:46,000 --> 00:01:48,367
+The hardest case does
+little work itself and
+
+30
+00:01:48,367 --> 00:01:51,800
+asks a shared server to
+work for it instead.
+
+31
+00:01:51,800 --> 00:01:54,167
+The program and the
+server are both capped,
+
+32
+00:01:54,167 --> 00:01:56,300
+yet each message lifts the server to the
+
+33
+00:01:56,300 --> 00:01:58,467
+priority of the thread that sent it,
+
+34
+00:01:58,467 --> 00:02:01,933
+so of its five hundred
+deadlines the task misses 395.
+
+35
+00:02:02,700 --> 00:02:07,900
+Budgetd can also lower the threads
+that are waiting to send to a server,
+
+36
+00:02:07,900 --> 00:02:11,300
+so the server's group is
+created again with that option.
+
+37
+00:02:11,300 --> 00:02:13,633
+The same flood is started again,
+and this time,
+
+38
+00:02:13,633 --> 00:02:17,200
+of its five hundred deadlines,
+the task misses none.
+
+39
+00:02:17,967 --> 00:02:22,200
+In the full runs with the cap,
+the task completed sixty thousand releases
+
+40
+00:02:22,200 --> 00:02:27,967
+without a miss, with the longest
+start delay of 1.39 milliseconds.
+
+41
+00:02:28,500 --> 00:02:31,000
+Budgetd used 1.4 percent of one processor,
+
+42
+00:02:31,000 --> 00:02:35,233
+and twenty attack programs
+failed to escape the cap.
+
+43
+00:02:36,033 --> 00:02:40,100
+Budgetd guards processor time
+for programs that cannot
+
+44
+00:02:40,100 --> 00:02:43,800
+be trusted to limit themselves,
+without a kernel change.
+
+45
+00:02:43,800 --> 00:02:47,200
+Each number shown can be rebuilt
+from the published code,
+
+46
+00:02:47,200 --> 00:02:50,633
+evidence and scripts,
+under the Apache 2.0 license.

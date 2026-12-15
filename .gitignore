@@ -32,3 +32,6 @@ qnxsdp-env.*
 
 # Video project dependencies
 node_modules/
+
+# The video for YouTube: too big for git, rebuilt from video/
+submission/*.mp4
